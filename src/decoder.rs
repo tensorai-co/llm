@@ -1,0 +1,195 @@
+use std::path::Path;
+
+use nn::{DType, Device, Embedding, Linear, Pages, RmsNorm, Tensor, add};
+
+use crate::{Error, Result, models};
+
+/// How a layer looks at other positions.
+pub(crate) trait Mixer: Send + Sync {
+    /// Reads and extends `cache`.
+    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor>;
+
+    /// An empty cache with room for `positions`.
+    fn cache(&self, positions: usize) -> nn::Result<LayerCache>;
+}
+
+/// What a layer does with each position on its own.
+pub(crate) trait FeedForward: Send + Sync {
+    fn forward(&self, x: &Tensor) -> nn::Result<Tensor>;
+}
+
+pub(crate) struct Layer {
+    pub mixer_norm: RmsNorm,
+    pub mixer: Box<dyn Mixer>,
+    pub feed_forward_norm: RmsNorm,
+    pub feed_forward: Box<dyn FeedForward>,
+}
+
+impl Layer {
+    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+        let y = self.mixer_norm.forward(x)?;
+        let x = add(x, &self.mixer.forward(&y, pages, cache)?)?;
+        let y = self.feed_forward_norm.forward(&x)?;
+        add(&x, &self.feed_forward.forward(&y)?)
+    }
+}
+
+/// What one layer remembers about earlier positions.
+#[derive(Debug)]
+pub(crate) struct LayerCache {
+    /// `[1, heads, positions, head_dim]`
+    pub keys: Tensor,
+    /// `[1, heads, positions, head_dim]`
+    pub values: Tensor,
+}
+
+/// What a [`Decoder`] remembers about the tokens it has seen.
+///
+/// Several sequences can share one cache. [`nn::Pages`] says which part belongs
+/// to which sequence.
+#[derive(Debug)]
+pub struct Cache {
+    layers: Vec<LayerCache>,
+    positions: usize,
+}
+
+impl Cache {
+    /// How many positions fit, for all sequences together.
+    pub fn positions(&self) -> usize {
+        self.positions
+    }
+}
+
+/// How to open a model. Start with [`Decoder::options`].
+#[derive(Debug, Clone)]
+pub struct Options {
+    device: Device,
+    dtype: DType,
+}
+
+impl Options {
+    /// Where to run. The default is [`Device::best`].
+    pub fn device(mut self, device: &Device) -> Self {
+        self.device = device.clone();
+        self
+    }
+
+    /// The type to calculate in. The default is `BF16`, which most models are
+    /// made for. `F32` is slower, needs twice the memory and is more exact.
+    pub fn dtype(mut self, dtype: DType) -> Self {
+        self.dtype = dtype;
+        self
+    }
+
+    /// Opens a folder with `config.json` and safetensors files.
+    pub fn open(&self, folder: impl AsRef<Path>) -> Result<Decoder> {
+        if !self.dtype.is_float() {
+            let dtype = self.dtype;
+            return Err(Error::Input(format!("a model cannot run in {dtype}")));
+        }
+        models::open(folder.as_ref(), self.dtype, &self.device)
+    }
+}
+
+/// A model that turns tokens into scores for the next token.
+///
+/// This is the lowest level of `llm`. It runs one step for any number of
+/// sequences. Choosing tokens and handing out cache pages is up to the caller.
+pub struct Decoder {
+    pub(crate) embedding: Embedding,
+    pub(crate) layers: Vec<Layer>,
+    pub(crate) norm: RmsNorm,
+    pub(crate) head: Linear,
+    pub(crate) device: Device,
+    pub(crate) vocabulary: usize,
+    pub(crate) context: usize,
+}
+
+impl Decoder {
+    /// Opens a model on the best device.
+    pub fn open(folder: impl AsRef<Path>) -> Result<Self> {
+        Self::options().open(folder)
+    }
+
+    /// Chooses a device or a type before opening.
+    pub fn options() -> Options {
+        Options {
+            device: Device::best(),
+            dtype: DType::BF16,
+        }
+    }
+
+    /// Where the model runs.
+    pub fn device(&self) -> &Device {
+        &self.device
+    }
+
+    /// How many different tokens there are.
+    pub fn vocabulary(&self) -> usize {
+        self.vocabulary
+    }
+
+    /// The most tokens in one sequence that the model was made for.
+    pub fn context(&self) -> usize {
+        self.context
+    }
+
+    /// An empty cache with room for `positions`, for all sequences together.
+    pub fn cache(&self, positions: usize) -> Result<Cache> {
+        let layers: nn::Result<_> = self
+            .layers
+            .iter()
+            .map(|l| l.mixer.cache(positions))
+            .collect();
+        Ok(Cache {
+            layers: layers?,
+            positions,
+        })
+    }
+
+    /// Runs the new tokens of all sequences through the model.
+    ///
+    /// `tokens` is `I32` and holds the new tokens of each sequence, one sequence
+    /// after the other, as described by `pages`. Each token has to be below
+    /// [`vocabulary`](Self::vocabulary). The CPU checks this, GPUs do not.
+    ///
+    /// The result has one row for each token, which [`scores`](Self::scores)
+    /// turns into scores. On GPUs, this does not wait for the result.
+    pub fn forward(&self, tokens: &Tensor, pages: &Pages, cache: &Cache) -> Result<Tensor> {
+        if tokens.shape() != pages.positions().shape() {
+            return Err(Error::Input(format!(
+                "the pages have {} new positions, but the tokens have the shape {:?}",
+                pages.positions().len(),
+                tokens.shape()
+            )));
+        }
+        if cache.layers.len() != self.layers.len() {
+            return Err(Error::Input("the cache is from another model".into()));
+        }
+        let mut x = self.embedding.forward(tokens)?;
+        for (layer, cache) in self.layers.iter().zip(&cache.layers) {
+            x = layer.forward(&x, pages, cache)?;
+        }
+        Ok(self.norm.forward(&x)?)
+    }
+
+    /// How likely each token is to come next, as `[rows, vocabulary]`. Higher is
+    /// more likely.
+    ///
+    /// To save time, pass only the rows you need. [`nn::embedding`] picks them.
+    #[doc(alias = "logits")]
+    pub fn scores(&self, rows: &Tensor) -> Result<Tensor> {
+        Ok(self.head.forward(rows)?)
+    }
+}
+
+impl std::fmt::Debug for Decoder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Decoder")
+            .field("device", &self.device)
+            .field("layers", &self.layers.len())
+            .field("vocabulary", &self.vocabulary)
+            .field("context", &self.context)
+            .finish_non_exhaustive()
+    }
+}

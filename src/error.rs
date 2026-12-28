@@ -1,0 +1,63 @@
+use std::{fmt, io, path::PathBuf};
+
+/// What went wrong.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum Error {
+    /// A file could not be read.
+    Io {
+        /// The file
+        path: PathBuf,
+        /// The reason
+        source: io::Error,
+    },
+    /// `config.json` is wrong, or asks for something `llm` does not support.
+    Config(String),
+    /// A weight is missing, not used by the model, or has the wrong shape or
+    /// type.
+    Weight(String),
+    /// The input does not fit the model or the cache.
+    Input(String),
+    /// A weight file is not valid.
+    Safetensors(safetensors::Error),
+    /// An operation failed, for example because the device is out of memory.
+    Nn(nn::Error),
+}
+
+/// A result with this crate's [`Error`].
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io { path, .. } => write!(f, "cannot read {}", path.display()),
+            Self::Config(message) => write!(f, "config.json: {message}"),
+            Self::Weight(message) | Self::Input(message) => f.write_str(message),
+            Self::Safetensors(_) => f.write_str("cannot read the weights"),
+            Self::Nn(_) => f.write_str("cannot run the model"),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            Self::Safetensors(source) => Some(source),
+            Self::Nn(source) => Some(source),
+            Self::Config(_) | Self::Weight(_) | Self::Input(_) => None,
+        }
+    }
+}
+
+impl From<safetensors::Error> for Error {
+    fn from(error: safetensors::Error) -> Self {
+        Self::Safetensors(error)
+    }
+}
+
+impl From<nn::Error> for Error {
+    fn from(error: nn::Error) -> Self {
+        Self::Nn(error)
+    }
+}

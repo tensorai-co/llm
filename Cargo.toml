@@ -1,0 +1,33 @@
+[package]
+name = "tensorai-llm"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Run large language models in Rust"
+repository = "https://github.com/tensorai-co/llm"
+keywords = ["llm", "inference", "language-model", "gpu", "cuda"]
+categories = ["science", "text-processing"]
+exclude = ["/.github"]
+
+[lib]
+name = "llm"
+
+[features]
+# NVIDIA GPUs
+cuda = ["nn/cuda"]
+# Download NVIDIA's compiler when no CUDA toolkit is installed
+fetch = ["nn/fetch"]
+
+[dependencies]
+nn = { package = "tensorai-nn", git = "https://github.com/tensorai-co/nn" }
+safetensors = { package = "tensorai-safetensors", git = "https://github.com/tensorai-co/safetensors", default-features = false }
+serde = "1"
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
