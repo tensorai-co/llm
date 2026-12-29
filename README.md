@@ -221,8 +221,27 @@ keep a state of fixed size for each sequence, which cannot be shared.
 
 | Model | `model_type` |
 |---|---|
+| DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 | `deepseek_v3` |
+| Falcon H1 | `falcon_h1` |
+| FlexOlmo | `flex_olmo` |
+| Gemma 4, with and without experts | `gemma4` |
+| Gemma 4 12B | `gemma4_unified` |
 | gpt-oss, with weights in MXFP4 | `gpt_oss` |
+| Granite 3.2 to 4.2, also in FP8 | `granite` |
+| Granite 4.0, with and without Mamba-2 layers and experts, also in FP8 | `granitemoehybrid` |
+| Granite Swash | `granite_swa` |
+| The same with experts | `granitemoe_swa` |
+| LFM2 and LFM2.5 | `lfm2` |
+| The same with experts, also in FP8 | `lfm2_moe` |
+| LFM3 | `lfm3` |
 | Llama 3, and others with the same layout | `llama` |
+| Ministral 3 and Devstral 2, also in FP8 | `ministral3` |
+| Mistral Small 3 and Magistral Small | `mistral` |
+| Nemotron 3 and Nemotron Nano 2, also in FP8 | `nemotron_h` |
+| OLMo 2 | `olmo2` |
+| Olmo 3 | `olmo3` |
+| Olmo Hybrid | `olmo_hybrid` |
+| OLMoE | `olmoe` |
 | Qwen3.5, Qwen3.6 and Qwen3.8, also in FP8 | `qwen3_5` |
 | The same with experts | `qwen3_5_moe` |
 | Qwen3-Next and Qwen3-Coder-Next, also in FP8 | `qwen3_next` |
@@ -255,7 +274,7 @@ it.
 
 ## Speed
 
-Seconds until all requests are done, on an NVIDIA L40S. Lower is better.
+Seconds until all requests are done. Lower is better. On an NVIDIA L40S:
 
 | Model | Requests × prompt tokens | `llm` | vLLM | llama.cpp |
 |---|---|---|---|---|
@@ -272,9 +291,24 @@ Seconds until all requests are done, on an NVIDIA L40S. Lower is better.
 | | 256 × 512, writes 128 | 21.32 | 8.94 | 16.45 |
 | | 32 × 2048, writes 1 | 6.18 | 2.80 | 4.62 |
 
+On an NVIDIA A40:
+
+| Model | Requests × prompt tokens | `llm` | vLLM | llama.cpp |
+|---|---|---|---|---|
+| Qwen3.5-4B | 1 × 128, writes 256 | 4.96 | 4.38 | 4.17 |
+| | 64 × 128, writes 256 | 10.22 | 8.75 | 10.81 |
+| | 256 × 512, writes 128 | 26.89 | 21.98 | 29.01 |
+| | 32 × 2048, writes 1 | 7.13 | 5.53 | 7.26 |
+| Qwen3.5-35B-A3B, FP8 | 1 × 128, writes 256 | 3.53 | 2.34 | 2.37 |
+| | 64 × 128, writes 256 | 19.9 | 16.4 | 16.3 |
+| | 256 × 512, writes 128 | 61.2 | 43.6 | |
+| | 32 × 2048, writes 1 | 11.1 | 6.42 | 9.98 |
+
 - **Same work for all:** prompts of the same lengths, always the most likely token,
   `BF16`, and no prompt that starts like another. gpt-oss-20b keeps its 4-bit
   weights.
+- **Qwen3.5-35B-A3B** in llama.cpp has `Q8_0` weights, which also have 8 bits. There, 256
+  requests at once gave no result. vLLM ran up to 224 at once.
 - **Versions:** vLLM 0.36.0, and llama.cpp at commit `4ce0974` with its
   `llama-batched-bench` and GGUF files from Unsloth.
 - **Models with experts,** such as gpt-oss, are still slower here than in the other

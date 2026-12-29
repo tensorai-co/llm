@@ -50,7 +50,8 @@ impl Experts {
 
 impl FeedForward for Experts {
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
-        mixture(x, &self.router, self.per_token, |x, experts| {
+        let scores = self.router.forward(x)?;
+        mixture(x, &scores, self.per_token, None, |x, experts| {
             let y = grouped_linear(x, &self.gate_up, experts)?;
             let y = add(&y, &embedding(experts, &self.gate_up_bias)?)?;
             let y = grouped_linear(&self.activation(&y)?, &self.down, experts)?;

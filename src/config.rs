@@ -7,9 +7,11 @@ use crate::{Error, Result};
 
 /// Settings that do not change what a model computes.
 const IGNORED: &[&str] = &[
+    "_attn_implementation_autoset",
     "_name_or_path",
     "architectures",
     "attention_dropout", // only for training
+    "auto_map",          // Python code in the same folder, which never runs here
     "bos_token_id",
     "dtype",
     "embd_pdrop", // only for training
@@ -25,6 +27,38 @@ const IGNORED: &[&str] = &[
     "use_cache",
 ];
 
+/// Settings of the parts of a larger model that read pictures or listen.
+const PICTURES: &[&str] = &[
+    "audio_config",
+    "eoa_token_index",
+    "image_token_index",
+    "multimodal_projector_bias",
+    "projector_hidden_act",
+    "spatial_merge_size",
+    "vision_config",
+    "vision_feature_layer",
+    "vision_soft_tokens_per_image",
+];
+
+/// The setting that says how the weights were made smaller
+const QUANTIZATION: &str = "quantization_config";
+
+/// The same from the file where NVIDIA's `modelopt` has it.
+fn quantization(folder: &Path) -> Result<Option<Map<String, Value>>> {
+    let path = folder.join("hf_quant_config.json");
+    if !path.exists() {
+        return Ok(None);
+    }
+    let text = std::fs::read(&path).map_err(|source| Error::Io { path, source })?;
+    let wrong = |error: serde_json::Error| Error::Config(format!("hf_quant_config.json: {error}"));
+    let mut file: Map<String, Value> = serde_json::from_slice(&text).map_err(wrong)?;
+    let Some(Value::Object(mut group)) = file.remove("quantization") else {
+        return Ok(None);
+    };
+    group.insert("quant_method".into(), "modelopt".into());
+    Ok(Some(group))
+}
+
 /// The contents of `config.json`.
 ///
 /// Each setting is taken out when it is read. [`finish`](Self::finish) fails if
@@ -39,7 +73,16 @@ impl Settings {
         let mut values: Map<String, Value> =
             serde_json::from_slice(&text).map_err(|error| Error::Config(error.to_string()))?;
         values.retain(|name, _| !IGNORED.contains(&name.as_str()));
+        if !values.contains_key(QUANTIZATION)
+            && let Some(group) = quantization(folder)?
+        {
+            values.insert(QUANTIZATION.into(), group.into());
+        }
         Ok(Self(values))
+    }
+
+    pub fn from_map(values: Map<String, Value>) -> Self {
+        Self(values)
     }
 
     /// A setting that may be missing or `null`.
@@ -80,22 +123,31 @@ impl Settings {
         self.0.retain(|name, _| !names.contains(&name.as_str()));
     }
 
+    /// The same for all settings that start like this.
+    pub fn ignore_parts(&mut self, start: &str) {
+        self.0.retain(|name, _| !name.starts_with(start));
+    }
+
     /// Leaves only what is about text, if the model can also read pictures or sound.
     pub fn text(mut self) -> Result<Self> {
         let Some(mut text) = self.group("text_config")? else {
             return Ok(self);
         };
         text.0.retain(|name, _| !IGNORED.contains(&name.as_str()));
-        for name in ["model_type", "tie_word_embeddings", "quantization_config"] {
+        for name in ["tie_word_embeddings", QUANTIZATION] {
             if let Some(value) = self.0.remove(name) {
                 text.0.insert(name.into(), value);
             }
         }
+        // The text part can have a type of its own.
+        if let Some(kind) = self.0.remove("model_type") {
+            text.0.entry("model_type").or_insert(kind);
+        }
+        self.ignore(PICTURES);
         self.only("language_model_only", false)?;
         // Tokens that stand for pictures
         let is_token = |name: &str| name.ends_with("_token_id");
-        self.0
-            .retain(|name, _| name != "vision_config" && !is_token(name));
+        self.0.retain(|name, _| !is_token(name));
         self.finish()?;
         Ok(text)
     }
@@ -137,28 +189,103 @@ impl Settings {
         }
     }
 
-    /// The blocks that share a scale, if the weights are in FP8 as DeepSeek
-    /// introduced it.
-    pub fn fp8(&mut self) -> Result<Option<[usize; 2]>> {
-        const NAME: &str = "quantization_config";
-        let method = self.0.get(NAME).and_then(|group| group.get("quant_method"));
-        if method.and_then(Value::as_str) != Some("fp8") {
-            return Ok(None);
-        }
-        let mut group: Self = self.required(NAME).map(Self)?;
-        group.only("fmt", "e4m3")?;
-        group.only("weight_per_tensor", false)?;
-        group.only("act_per_tensor", false)?;
+    /// Which values share a scale, if the weights are in FP8.
+    pub fn fp8(&mut self) -> Result<Option<Fp8>> {
+        let method = self
+            .0
+            .get(QUANTIZATION)
+            .and_then(|group| group.get("quant_method"));
+        let method = method.and_then(Value::as_str).map(str::to_owned);
+        let name = match method.as_deref() {
+            Some(name @ ("fp8" | "compressed-tensors" | "modelopt")) => name,
+            _ => return Ok(None),
+        };
+        let mut group: Self = self.required(QUANTIZATION).map(Self)?;
         // The type of each weight in the file says whether it was converted.
         // Inputs stay in the type the model runs in, which is more exact.
-        group.ignore(&[
-            "quant_method",
-            "modules_to_not_convert",
-            "activation_scheme",
-        ]);
-        let block = group.required("weight_block_size")?;
+        group.ignore(&["quant_method", "modules_to_not_convert", "ignore"]);
+        let fp8 = if name == "modelopt" {
+            group.only("quant_algo", "FP8")?;
+            // Which of its two files has the settings changes how much is there.
+            group.modelopt()?;
+            Fp8::Matrix
+        } else if name == "fp8" {
+            group.only("fmt", "e4m3")?;
+            // Each scale is a power of two, but the files have it as a plain number.
+            group.only("scale_fmt", "ue8m0")?;
+            group.only("weight_per_tensor", false)?;
+            group.only("act_per_tensor", false)?;
+            group.only("dequantize", false)?;
+            group.ignore(&["activation_scheme"]);
+            match group.optional("weight_block_size")? {
+                Some(block) => Fp8::Block(block),
+                None => Fp8::Matrix,
+            }
+        } else {
+            group.compressed_tensors()?
+        };
         group.finish()?;
-        Ok(Some(block))
+        Ok(Some(fp8))
+    }
+
+    /// Fails if these weights are not in FP8.
+    fn modelopt(&mut self) -> Result<()> {
+        self.ignore(&["exclude_modules", "group_size", "kv_cache_quant_algo"]);
+        self.ignore(&["kv_cache_scheme", "producer"]);
+        let groups: Option<Map<String, Value>> = self.optional("config_groups")?;
+        for (_, group) in groups.unwrap_or_default() {
+            let weights = group.get("weights").and_then(Value::as_object);
+            let mut weights = Self(weights.cloned().unwrap_or_default());
+            weights.only("type", "float")?;
+            weights.only("num_bits", 8)?;
+            weights.only("dynamic", false)?;
+            weights.finish()?;
+        }
+        Ok(())
+    }
+
+    /// Fails if these weights are not in FP8, or not all in the same way.
+    fn compressed_tensors(&mut self) -> Result<Fp8> {
+        self.only("format", "float-quantized")?;
+        self.only("quantization_status", "compressed")?;
+        self.ignore(&["global_compression_ratio", "version"]);
+        for name in ["sparsity_config", "transform_config"] {
+            self.only(name, Value::Object(Map::new()))?;
+        }
+        let groups: Map<String, Value> = self.required("config_groups")?;
+        let mut found = None;
+        for (_, group) in groups {
+            let mut group: Self = serde_json::from_value(group)
+                .map(Self)
+                .map_err(|error| Error::Config(error.to_string()))?;
+            let mut weights = group.required("weights").map(Self)?;
+            weights.only("type", "float")?;
+            weights.only("num_bits", 8)?;
+            let block = weights.optional("block_structure")?;
+            let fp8 = match block {
+                Some(block) => {
+                    weights.only("strategy", "block")?;
+                    Fp8::Block(block)
+                }
+                None => {
+                    weights.only("strategy", "channel")?;
+                    Fp8::Row
+                }
+            };
+            if *found.get_or_insert(fp8) != fp8 {
+                let message = "`config_groups` has several kinds of FP8, which is not supported";
+                return Err(Error::Config(message.into()));
+            }
+            weights.only("symmetric", true)?;
+            weights.only("dynamic", false)?;
+            // How the scales were found
+            weights.ignore(&["actorder", "observer", "observer_kwargs"]);
+            weights.finish()?;
+            group.only("format", "float-quantized")?;
+            group.ignore(&["input_activations", "targets"]);
+            group.finish()?;
+        }
+        found.ok_or_else(|| Error::Config("`config_groups` is empty".into()))
     }
 
     /// Fails if there is a setting that nothing has asked for.
@@ -177,6 +304,17 @@ impl Settings {
 
 pub(crate) fn unknown_layer(kind: &str) -> Error {
     Error::Config(format!("the layer type `{kind}` is not supported"))
+}
+
+/// Which values of an FP8 weight share a scale.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fp8 {
+    /// Blocks of this many rows and columns, as DeepSeek introduced it
+    Block([usize; 2]),
+    /// Each row, as the library `compressed-tensors` stores it
+    Row,
+    /// The whole matrix, as Mistral and NVIDIA have it
+    Matrix,
 }
 
 /// How the normalization layers of a model work.
@@ -201,6 +339,19 @@ pub(crate) struct Sizes {
     pub norm: Norm,
     /// Whether the embedding is also the head
     pub tied: bool,
+    pub factors: Factors,
+}
+
+/// Fixed numbers that some models multiply with, so that training works the same in
+/// every size.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Factors {
+    pub embedding: f32,
+    /// For what each part of a layer adds
+    pub residual: f32,
+    pub scores: f32,
+    /// If there is one, scores come close to it, but do not go beyond.
+    pub limit: Option<f32>,
 }
 
 impl Sizes {
@@ -226,6 +377,12 @@ impl Sizes {
                 from_one: false,
             },
             tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
+            factors: Factors {
+                embedding: 1.0,
+                residual: 1.0,
+                scores: 1.0,
+                limit: None,
+            },
         })
     }
 }

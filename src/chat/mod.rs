@@ -7,7 +7,7 @@ mod stop;
 mod template;
 
 pub(crate) use answer::{Answer, Piece};
-pub(crate) use format::{Format, OpenFormat, Part, Reader, think};
+pub(crate) use format::{Format, OpenFormat, Part, Reader, between, think};
 pub use message::{Message, Messages, Role};
 pub(crate) use stop::StopWords;
 pub(crate) use template::{Arguments, Template, json};

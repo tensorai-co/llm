@@ -1,0 +1,129 @@
+//! Gemma 4 from Google.
+
+mod attention;
+mod config;
+mod experts;
+mod extra;
+
+use nn::{DType, RmsNorm, Tensor, add};
+
+use self::{
+    attention::Attention,
+    config::{Config, Kind},
+    experts::Experts,
+    extra::{AddExtra, PerLayer},
+};
+use super::ModelKind;
+use crate::{
+    Decoder, Result,
+    chat::between,
+    config::Settings,
+    decoder::{FeedForward, Layer, LayerCache, Room, Step, times},
+    layers::{Activation, Gated},
+    weights::Weights,
+};
+
+pub(super) const MODEL: ModelKind = ModelKind {
+    model_type: "gemma4",
+    compared: &[
+        "https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+        "https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37",
+    ],
+    build,
+    format: |tokenizer| between(tokenizer, ["<|channel>", "<channel|>"], true),
+};
+
+/// A layer that normalizes both what its parts get and what they give.
+struct Gemma {
+    attention: Attention,
+    /// Before and after attention
+    attention_norms: [RmsNorm; 2],
+    gated: Gated,
+    /// The same for the feed-forward part
+    gated_norms: [RmsNorm; 2],
+    /// Next to `gated`, and what normalizes the result of that one
+    experts: Option<(Experts, RmsNorm)>,
+    extra: Option<AddExtra>,
+    factor: f32,
+}
+
+impl Gemma {
+    fn open(weights: &Weights, layer: &str, index: usize, config: &Config) -> Result<Self> {
+        let sizes = &config.sizes;
+        let name = |part: &str| format!("{layer}.{part}");
+        let norm = |part| weights.rms_norm(&name(part), sizes.hidden, sizes.norm);
+        let attention = match config.kinds[index] {
+            Kind::Sliding => &config.sliding,
+            Kind::Full => &config.full,
+        };
+        let inner = if index < config.first_shared {
+            config.inner
+        } else {
+            config.inner_shared
+        };
+        let experts = |experts| -> Result<_> {
+            let experts = Experts::open(weights, layer, experts, sizes)?;
+            Ok((experts, norm("post_feedforward_layernorm_1")?))
+        };
+        let extra = |size| AddExtra::open(weights, layer, sizes, size);
+        let factor = weights.tensor_as(&name("layer_scalar"), &[1], DType::F32)?;
+        Ok(Self {
+            attention: Attention::open(
+                weights,
+                &name("self_attn"),
+                (attention.clone(), sizes),
+                (index, config.source(index)),
+            )?,
+            attention_norms: [norm("input_layernorm")?, norm("post_attention_layernorm")?],
+            gated: Gated::open(weights, &name("mlp"), sizes.hidden, inner)?
+                .activation(Activation::GeluTanh),
+            gated_norms: [
+                norm("pre_feedforward_layernorm")?,
+                norm("post_feedforward_layernorm")?,
+            ],
+            experts: config.experts.as_ref().map(experts).transpose()?,
+            extra: config.extra.map(extra).transpose()?,
+            factor: factor.to_vec::<f32>()?[0],
+        })
+    }
+}
+
+impl Layer for Gemma {
+    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor> {
+        let [before, after] = &self.attention_norms;
+        let y = self.attention.forward(&before.forward(x)?, step)?;
+        let x = add(x, &after.forward(&y)?)?;
+
+        let [before, after] = &self.gated_norms;
+        let mut y = self.gated.forward(&before.forward(&x)?)?;
+        if let Some((experts, norm)) = &self.experts {
+            y = add(&norm.forward(&y)?, &experts.forward(&x)?)?;
+        }
+        let mut x = add(&x, &after.forward(&y)?)?;
+
+        if let (Some(layer), Some(extra)) = (&self.extra, step.extra) {
+            x = layer.forward(&x, index, extra)?;
+        }
+        times(x, self.factor)
+    }
+
+    fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>> {
+        self.attention.cache(room)
+    }
+}
+
+pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+    let config = Config::read(settings, weights.device())?;
+    // For pictures and sound
+    let others = ["audio_tower", "vision_tower", "vision_embedder"];
+    for name in others.into_iter().chain(["embed_audio", "embed_vision"]) {
+        weights.ignore_parts(&[&format!("model.{name}.")]);
+    }
+    let decoder = Decoder::build_layers(&config.sizes, weights, |index, name| {
+        Ok(Box::new(Gemma::open(weights, name, index, &config)?))
+    })?;
+    let Some(size) = config.extra else {
+        return Ok(decoder);
+    };
+    Ok(decoder.with_extra(PerLayer::open(weights, &config.sizes, size)?))
+}

@@ -32,7 +32,7 @@ models:
     experts: 128
     layers: [attention, mamba, moe]
     weights: [BF16, NVFP4]
-    support: planned
+    support: untested
 
   - name: Nemotron-Labs-3-Puzzle-75B-A9B
     page: nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-BF16
@@ -54,7 +54,7 @@ models:
     experts: 512
     layers: [attention, mamba, moe]
     weights: [BF16, NVFP4]
-    support: planned
+    support: untested
 
   - name: Nemotron-3-Super-120B-A12B
     page: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16
@@ -64,7 +64,7 @@ models:
     context: 262144
     experts: 512
     weights: [BF16, NVFP4, FP8]
-    support: planned
+    support: untested
 
   - name: Nemotron-3-Nano-4B
     page: nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
@@ -73,7 +73,7 @@ models:
     parameters: 3.97B
     context: 262144
     weights: [BF16, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: Nemotron-3-Nano-30B-A3B
     page: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
@@ -83,7 +83,7 @@ models:
     context: 262144
     experts: 128
     weights: [BF16, NVFP4, FP8]
-    support: planned
+    support: compared
 
   - name: Nemotron-Flash-1B
     page: nvidia/Nemotron-Flash-1B
@@ -102,7 +102,7 @@ models:
     parameters: 8.89B
     context: 131072
     weights: [BF16, NVFP4, FP8]
-    support: planned
+    support: compared
 
   - name: Nemotron-Flash-3B
     page: nvidia/Nemotron-Flash-3B

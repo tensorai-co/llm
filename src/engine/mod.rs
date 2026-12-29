@@ -29,6 +29,9 @@ const PAGE: usize = 64;
 const CPU_CACHE: usize = 8192;
 /// How many states there are on those
 const CPU_STATES: usize = 16;
+/// If memory is short, there are as many requests at once as fit with this many tokens
+/// each. Some will need more, and others less.
+const REQUEST_TOKENS: usize = 1024;
 
 /// Settings for an [`Engine`]. Start with [`Engine::options`].
 #[derive(Debug, Clone)]
@@ -133,16 +136,20 @@ impl EngineOptions {
         if !has_states {
             return Ok((small.fits(Per::Position, left) / PAGE, self.requests));
         }
-        let for_states = match pages {
-            Some(pages) => left.saturating_sub(small.needs(Per::Position, pages * PAGE)),
-            None => left / 2,
+        if let Some(pages) = pages {
+            let left = left.saturating_sub(small.needs(Per::Position, pages * PAGE));
+            let sequences = small.fits(Per::Sequence, left).min(self.requests);
+            return Ok((pages, sequences));
+        }
+        let needs = |count| {
+            small.needs(Per::Sequence, count) + small.needs(Per::Position, count * REQUEST_TOKENS)
         };
-        let sequences = small.fits(Per::Sequence, for_states).min(self.requests);
-        let pages = pages.unwrap_or_else(|| {
-            let left = left - small.needs(Per::Sequence, sequences);
-            small.fits(Per::Position, left) / PAGE
-        });
-        Ok((pages, sequences))
+        let sequences = (1..=self.requests)
+            .rev()
+            .find(|&count| needs(count) <= left);
+        let sequences = sequences.unwrap_or(1);
+        let left = left.saturating_sub(small.needs(Per::Sequence, sequences));
+        Ok((small.fits(Per::Position, left) / PAGE, sequences))
     }
 
     /// The bytes that the cache can have, if the device has its own memory.

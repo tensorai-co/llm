@@ -1,6 +1,6 @@
 use std::f64::consts::PI;
 
-use nn::{Device, Tensor, affine, rope};
+use nn::{Device, Embedding, Tensor, affine, mul, rope, rope_interleaved};
 
 use crate::{
     Error, Result,
@@ -11,9 +11,17 @@ use crate::{
 /// grows with their position.
 #[derive(Clone)]
 pub(crate) struct Rope {
+    base: f64,
     frequencies: Tensor,
     /// Multiplies the result
     scale: f32,
+    /// See [`score_scale`](Self::score_scale)
+    score_scale: f32,
+    /// Whether each value turns together with the one next to it, and not with the one
+    /// half of the size further
+    neighbors: bool,
+    /// One more factor for the queries at each position
+    sharpness: Option<Embedding>,
 }
 
 impl Rope {
@@ -21,8 +29,8 @@ impl Rope {
     pub fn read(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Self> {
         let mut base: Option<f64> = settings.optional("rope_theta")?;
         // Some models turn only the first part of each query and key.
-        const PART: &str = "partial_rotary_factor";
         let mut part: Option<f64> = settings.optional(PART)?;
+        let neighbors = settings.optional("rope_interleave")?.unwrap_or(false);
         let mut scaling = None;
         for name in ["rope_scaling", "rope_parameters"] {
             if let Some(mut group) = settings.group(name)? {
@@ -35,35 +43,98 @@ impl Rope {
             }
         }
         let base = base.ok_or_else(|| Error::Config("`rope_theta` is missing".into()))?;
-        let dim = (sizes.head_dim as f64 * part.unwrap_or(1.0)) as usize;
-        if dim < 2 || dim > sizes.head_dim {
-            return Err(Error::Config(format!(
-                "`{PART}` does not fit the head size"
-            )));
-        }
-        let (frequencies, scale) = match scaling {
+        let dim = turned(sizes.head_dim, part)?;
+        let sharpness = scaling
+            .as_mut()
+            .map(|group| sharpness(group, sizes, device));
+        let sharpness = sharpness.transpose()?.flatten();
+        let (frequencies, scale, score_scale) = match scaling {
             Some(scaling) => scaled(scaling, dim, base)?,
-            None => (plain(dim, base), 1.0),
+            None => (plain(dim, base), 1.0, 1.0),
         };
         let frequencies: Vec<_> = frequencies.into_iter().map(|value| value as f32).collect();
         Ok(Self {
+            base,
             frequencies: Tensor::from_slice(&frequencies, [frequencies.len()], device)?,
             scale: scale as f32,
+            score_scale: score_scale as f32,
+            neighbors,
+            sharpness,
         })
     }
 
-    pub fn device(&self) -> &Device {
-        self.frequencies.device()
+    /// For models with different settings for some of the layers.
+    pub fn of_layers(mut settings: Settings, head_dim: usize, device: &Device) -> Result<Self> {
+        let base: f64 = settings.required("rope_theta")?;
+        let kind: Option<String> = settings.optional("rope_type")?;
+        let part = settings.optional(PART)?;
+        settings.finish()?;
+        let mut frequencies = plain(head_dim, base);
+        match kind.as_deref() {
+            None | Some("default") if part.is_none() => {}
+            // The other pairs stay as they are.
+            Some("proportional") => frequencies[turned(head_dim, part)? / 2..].fill(0.0),
+            _ => {
+                let kind = kind.unwrap_or_else(|| "default".into());
+                let message = format!("`rope_type` is \"{kind}\", which is not supported here");
+                return Err(Error::Config(message));
+            }
+        }
+        let frequencies: Vec<_> = frequencies.into_iter().map(|value| value as f32).collect();
+        Ok(Self {
+            base,
+            frequencies: Tensor::from_slice(&frequencies, [frequencies.len()], device)?,
+            scale: 1.0,
+            score_scale: 1.0,
+            neighbors: false,
+            sharpness: None,
+        })
+    }
+
+    /// The setting `rope_theta`
+    pub fn base(&self) -> f64 {
+        self.base
+    }
+
+    /// Multiplies the products of queries and keys, to make up for more positions. Only
+    /// DeepSeek's attention uses it.
+    pub fn score_scale(&self) -> f32 {
+        self.score_scale
+    }
+
+    /// The same as [`forward`](Self::forward), for queries.
+    pub fn forward_queries(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
+        let y = self.forward(x, positions)?;
+        match &self.sharpness {
+            Some(factors) => mul(&y, &factors.forward(positions)?.cast(y.dtype())?),
+            None => Ok(y),
+        }
     }
 
     /// `x` is `[1, heads, length, head_dim]`.
     pub fn forward(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
-        let y = rope(x, positions, &self.frequencies)?;
+        let y = if self.neighbors {
+            rope_interleaved(x, positions, &self.frequencies)?
+        } else {
+            rope(x, positions, &self.frequencies)?
+        };
         if self.scale == 1.0 {
             return Ok(y);
         }
         affine(&y, self.scale, 0.0)
     }
+}
+
+const PART: &str = "partial_rotary_factor";
+
+/// How many values of each query and key turn.
+fn turned(head_dim: usize, part: Option<f64>) -> Result<usize> {
+    let dim = (head_dim as f64 * part.unwrap_or(1.0)) as usize;
+    if dim < 2 || dim > head_dim {
+        let message = format!("`{PART}` does not fit the head size");
+        return Err(Error::Config(message));
+    }
+    Ok(dim)
 }
 
 /// How far each pair of values turns from one position to the next.
@@ -74,12 +145,28 @@ fn plain(head_dim: usize, base: f64) -> Vec<f64> {
         .collect()
 }
 
-/// Slower turns, for more positions than the model was first trained on.
-fn scaled(mut settings: Settings, head_dim: usize, base: f64) -> Result<(Vec<f64>, f64)> {
+/// Later positions can get sharper attention, in steps of the length that the model was
+/// first trained on.
+fn sharpness(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Option<Embedding>> {
+    let Some(beta) = settings.optional::<f64>("llama_4_scaling_beta")? else {
+        return Ok(None);
+    };
+    const STEP: &str = "original_max_position_embeddings";
+    let step = settings.size(STEP)?;
+    settings.default(STEP, step);
+    let factor = |position| (1.0 + beta * (1.0 + (position / step) as f64).ln()) as f32;
+    let factors: Vec<_> = (0..sizes.context).map(factor).collect();
+    let factors = Tensor::from_slice(&factors, [sizes.context, 1], device)?;
+    Ok(Some(Embedding::new(factors)))
+}
+
+/// Slower turns, for more positions than the model was first trained on. And the factors
+/// for what is turned, and for the scores.
+fn scaled(mut settings: Settings, head_dim: usize, base: f64) -> Result<(Vec<f64>, f64, f64)> {
     let mut frequencies = plain(head_dim, base);
     let old_name: Option<String> = settings.optional("type")?;
     let kind = settings.optional("rope_type")?.or(old_name);
-    let mut scale = 1.0;
+    let (mut scale, mut score_scale) = (1.0, 1.0);
     match kind.as_deref() {
         None | Some("default") => {}
         Some("llama3") => {
@@ -101,10 +188,13 @@ fn scaled(mut settings: Settings, head_dim: usize, base: f64) -> Result<(Vec<f64
             let fast: f64 = settings.optional("beta_fast")?.unwrap_or(32.0);
             let slow: f64 = settings.optional("beta_slow")?.unwrap_or(1.0);
             let truncate = settings.optional("truncate")?.unwrap_or(true);
-            let default = if factor > 1.0 {
-                0.1 * factor.ln() + 1.0
-            } else {
-                1.0
+            let size = |scale: f64| 0.1 * scale * factor.max(1.0).ln() + 1.0;
+            let part: Option<f64> = settings.optional("mscale")?;
+            let all: Option<f64> = settings.optional("mscale_all_dim")?;
+            score_scale = size(all.unwrap_or(0.0)).powi(2);
+            let default = match (part, all) {
+                (Some(part), Some(all)) if part != 0.0 && all != 0.0 => size(part) / size(all),
+                _ => size(1.0),
             };
             scale = settings.optional("attention_factor")?.unwrap_or(default);
 
@@ -131,5 +221,5 @@ fn scaled(mut settings: Settings, head_dim: usize, base: f64) -> Result<(Vec<f64
         }
     }
     settings.finish()?;
-    Ok((frequencies, scale))
+    Ok((frequencies, scale, score_scale))
 }

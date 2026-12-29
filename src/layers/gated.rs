@@ -1,12 +1,32 @@
-use nn::{Linear, Tensor, swiglu};
+use nn::{Linear, Tensor, gelu_tanh, mul, swiglu};
 
 use crate::{Result, decoder::FeedForward, weights::Weights};
+
+/// What happens to the layer that decides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Activation {
+    Silu,
+    GeluTanh,
+}
+
+impl Activation {
+    /// Splits the gates from the values they apply to, and multiplies them.
+    pub fn forward(self, gate_up: &Tensor) -> nn::Result<Tensor> {
+        let inner = gate_up.shape()[1] / 2;
+        let gate = gate_up.slice(1, 0..inner)?;
+        let up = gate_up.slice(1, inner..2 * inner)?;
+        match self {
+            Self::Silu => swiglu(&gate, &up),
+            Self::GeluTanh => mul(&gelu_tanh(&gate)?, &up),
+        }
+    }
+}
 
 /// Two layers side by side, where one decides how much of the other to keep.
 pub(crate) struct Gated {
     gate_up: Linear,
     down: Linear,
-    inner: usize,
+    activation: Activation,
 }
 
 impl Gated {
@@ -15,7 +35,22 @@ impl Gated {
         Ok(Self {
             gate_up: weights.joined(&[part("gate_proj"), part("up_proj")], hidden, false)?,
             down: weights.linear(&format!("{name}.down_proj"), hidden, inner, false)?,
-            inner,
+            activation: Activation::Silu,
+        })
+    }
+
+    pub fn activation(mut self, activation: Activation) -> Self {
+        self.activation = activation;
+        self
+    }
+
+    /// The same as [`open`](Self::open), for files that already have the first two matrices as one.
+    pub fn open_joined(weights: &Weights, name: &str, hidden: usize, inner: usize) -> Result<Self> {
+        let part = |part: &str| format!("{name}.{part}");
+        Ok(Self {
+            gate_up: weights.linear(&part("input_linear"), 2 * inner, hidden, false)?,
+            down: weights.linear(&part("output_linear"), hidden, inner, false)?,
+            activation: Activation::Silu,
         })
     }
 }
@@ -23,8 +58,6 @@ impl Gated {
 impl FeedForward for Gated {
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
         let both = self.gate_up.forward(x)?;
-        let gate = both.slice(1, 0..self.inner)?;
-        let up = both.slice(1, self.inner..2 * self.inner)?;
-        self.down.forward(&swiglu(&gate, &up)?)
+        self.down.forward(&self.activation.forward(&both)?)
     }
 }

@@ -41,7 +41,7 @@ models:
     context: 262144
     experts: 256
     weights: [BF16, GGUF, FP8]
-    support: planned
+    support: untested
 
   - name: GigaChat3.1-10B-A1.8B
     page: ai-sage/GigaChat3.1-10B-A1.8B-bf16
@@ -51,4 +51,4 @@ models:
     context: 262144
     experts: 64
     weights: [BF16, GGUF, FP8]
-    support: planned
+    support: compared

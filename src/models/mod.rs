@@ -7,8 +7,27 @@ use nn::{DType, Device};
 
 use crate::{Decoder, Error, Result, chat::OpenFormat, config::Settings, weights::Weights};
 
+mod deepseek_v3;
+mod falcon_h1;
+mod flex_olmo;
+mod gemma4;
+mod gemma4_unified;
 mod gpt_oss;
+mod granite;
+mod granite_swa;
+mod granitemoe_swa;
+mod granitemoehybrid;
+mod lfm2;
+mod lfm2_moe;
+mod lfm3;
 mod llama;
+mod ministral3;
+mod mistral;
+mod nemotron_h;
+mod olmo2;
+mod olmo3;
+mod olmo_hybrid;
+mod olmoe;
 mod qwen2;
 mod qwen3;
 mod qwen3_5;
@@ -34,8 +53,27 @@ pub struct ModelKind {
 
 /// All kinds of models that `llm` can open.
 pub const MODELS: &[ModelKind] = &[
+    deepseek_v3::MODEL,
+    falcon_h1::MODEL,
+    flex_olmo::MODEL,
+    gemma4::MODEL,
+    gemma4_unified::MODEL,
     gpt_oss::MODEL,
+    granite::MODEL,
+    granite_swa::MODEL,
+    granitemoe_swa::MODEL,
+    granitemoehybrid::MODEL,
+    lfm2::MODEL,
+    lfm2_moe::MODEL,
+    lfm3::MODEL,
     llama::MODEL,
+    ministral3::MODEL,
+    mistral::MODEL,
+    nemotron_h::MODEL,
+    olmo2::MODEL,
+    olmo3::MODEL,
+    olmo_hybrid::MODEL,
+    olmoe::MODEL,
     qwen2::MODEL,
     qwen3::MODEL,
     qwen3_5::MODEL,

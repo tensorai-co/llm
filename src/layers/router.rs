@@ -1,0 +1,91 @@
+use nn::{DType, Linear, Tensor, add, affine, div, embedding, gather, sigmoid, sum, top_k};
+
+use crate::{Error, Result, weights::Weights};
+
+/// What differs between models in [`Router`].
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RouterConfig {
+    /// What the shares of the chosen experts add up to
+    pub total: f32,
+    /// Keeps the shares finite if all scores are 0
+    pub eps: f32,
+    /// If the experts are in groups: how many there are, and how many each position can
+    /// use
+    pub groups: Option<[usize; 2]>,
+}
+
+/// Chooses experts with a score for each one that does not depend on the others, as
+/// DeepSeek introduced it.
+pub(crate) struct Router {
+    scores: Linear,
+    /// Added when the experts are chosen, but not to their shares
+    preference: Tensor,
+    /// The numbers of the experts in each group, as `F32`
+    groups: Option<Tensor>,
+    per_token: usize,
+    config: RouterConfig,
+}
+
+impl Router {
+    pub fn open(
+        weights: &Weights,
+        name: &str,
+        [count, hidden]: [usize; 2],
+        per_token: usize,
+        config: RouterConfig,
+    ) -> Result<Self> {
+        // Close scores need all digits.
+        let exact =
+            |part, shape: &[usize]| weights.tensor_as(&format!("{name}.{part}"), shape, DType::F32);
+        let groups = |[groups, chosen]: [usize; 2]| {
+            let size = count / groups.max(1);
+            // The best two experts decide how good a group is.
+            if groups * size != count || size < 2 || chosen > groups || chosen * size < per_token {
+                let message = format!("{count} experts do not fit into {groups} groups");
+                return Err(Error::Config(message));
+            }
+            let numbers: Vec<_> = (0..count).map(|expert| expert as f32).collect();
+            Ok(Tensor::from_slice(
+                &numbers,
+                [groups, size],
+                weights.device(),
+            )?)
+        };
+        Ok(Self {
+            groups: config.groups.map(groups).transpose()?,
+            scores: Linear::new(exact("weight", &[count, hidden])?, None),
+            preference: exact("e_score_correction_bias", &[count])?,
+            per_token,
+            config,
+        })
+    }
+
+    /// The experts for each row of `x`, and their shares, for
+    /// [`share_out`](super::share_out).
+    pub fn forward(&self, x: &Tensor) -> nn::Result<(Tensor, Tensor)> {
+        let scores = sigmoid(&self.scores.forward(&x.cast(DType::F32)?)?)?;
+        let ranked = add(&scores, &self.preference)?;
+        let experts = match &self.groups {
+            Some(groups) => self.within_groups(&ranked, groups)?,
+            None => top_k(&ranked, self.per_token)?.1,
+        };
+        let shares = gather(&scores, &experts)?;
+        let all = sum(&shares, 1)?.reshape([x.shape()[0], 1])?;
+        let RouterConfig { total, eps, .. } = self.config;
+        let shares = div(&shares, &affine(&all, 1.0, eps)?)?;
+        Ok((experts, affine(&shares, total, 0.0)?))
+    }
+
+    /// The best experts of the best groups.
+    fn within_groups(&self, ranked: &Tensor, groups: &Tensor) -> nn::Result<Tensor> {
+        let (rows, [count, size]) = (ranked.shape()[0], [groups.shape()[0], groups.shape()[1]]);
+        let (best, _) = top_k(&ranked.reshape([rows, count, size])?, 2)?;
+        let chosen = self.config.groups.map_or(count, |[_, chosen]| chosen);
+        let (_, chosen) = top_k(&sum(&best, 2)?, chosen)?;
+        let members = embedding(&chosen, groups)?;
+        let members = members.reshape([rows, chosen.shape()[1] * size])?;
+        let ranked = gather(ranked, &members.cast(DType::I32)?)?;
+        let (_, places) = top_k(&ranked, self.per_token)?;
+        gather(&members, &places)?.cast(DType::I32)
+    }
+}

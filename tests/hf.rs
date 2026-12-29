@@ -56,8 +56,8 @@ fn takes_the_compared_version() {
 #[test]
 fn other_models_open_too() {
     let cache = tempfile::tempdir().unwrap();
-    add(&cache, "Qwen/Qwen3-1.7B", VERSION, ALL);
-    open(&cache, "Qwen/Qwen3-1.7B").unwrap();
+    add(&cache, "maker/model", VERSION, ALL);
+    open(&cache, "maker/model").unwrap();
     assert!(matches!(open(&cache, "Qwen"), Err(Error::Hf(_))));
 }
 

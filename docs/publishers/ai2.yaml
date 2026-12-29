@@ -70,7 +70,7 @@ models:
     context: 32768
     layers: [full_attention, linear_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: Olmo-3.1-32B
     page: allenai/Olmo-3.1-32B-Instruct
@@ -80,7 +80,7 @@ models:
     context: 65536
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: untested
 
   - name: Olmo-3-7B
     page: allenai/Olmo-3-7B-Instruct
@@ -90,7 +90,7 @@ models:
     context: 65536
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: FlexOlmo-7x7B-1T
     page: allenai/FlexOlmo-7x7B-1T
@@ -100,7 +100,7 @@ models:
     context: 4096
     experts: 7
     weights: [F32]
-    support: planned
+    support: untested
 
   - name: OLMo-2-0425-1B
     page: allenai/OLMo-2-0425-1B-Instruct
@@ -109,7 +109,7 @@ models:
     parameters: 1.48B
     context: 4096
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: OLMo-2-0325-32B
     page: allenai/OLMo-2-0325-32B-Instruct
@@ -118,7 +118,7 @@ models:
     parameters: 32.2B
     context: 4096
     weights: [BF16, GGUF]
-    support: planned
+    support: untested
 
   - name: OLMoE-1B-7B-0125
     page: allenai/OLMoE-1B-7B-0125-Instruct
@@ -128,4 +128,4 @@ models:
     context: 4096
     experts: 64
     weights: [BF16, GGUF]
-    support: planned
+    support: compared

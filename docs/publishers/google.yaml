@@ -11,7 +11,7 @@ models:
     context: 262144
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: untested
 
   - name: gemma-4-31B
     page: google/gemma-4-31B-it
@@ -21,7 +21,7 @@ models:
     context: 262144
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: untested
 
   - name: gemma-4-26B-A4B
     page: google/gemma-4-26B-A4B-it
@@ -32,7 +32,7 @@ models:
     experts: 128
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: untested
 
   - name: gemma-4-E4B
     page: google/gemma-4-E4B-it
@@ -42,7 +42,7 @@ models:
     context: 131072
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: gemma-4-E2B
     page: google/gemma-4-E2B-it
@@ -52,7 +52,7 @@ models:
     context: 131072
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: vaultgemma-1b
     page: google/vaultgemma-1b

@@ -7,6 +7,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "qwen3_5_moe",
     compared: &[
         "https://huggingface.co/Qwen/Qwen3.6-35B-A3B-FP8/tree/c653bba46dfa06e9658dcc0b0dc87fe4685f14a2",
+        "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-FP8/tree/9d1823d2dee688a6b25e77009dc727688c44936e",
     ],
     build,
     format: think,

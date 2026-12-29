@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
 
 import torch
@@ -20,10 +21,29 @@ from transformers import (
     AutoConfig,
     AutoModelForCausalLM,
     AutoTokenizer,
+    DeepseekV3Config,
+    FalconH1Config,
+    FlexOlmoConfig,
     FineGrainedFP8Config,
+    Gemma4TextConfig,
+    Gemma4UnifiedTextConfig,
     GptOssConfig,
+    GraniteConfig,
+    GraniteMoeHybridConfig,
+    GraniteMoeSWAConfig,
+    GraniteSWAConfig,
+    Lfm2Config,
+    Lfm2MoeConfig,
+    Lfm3Config,
     LlamaConfig,
+    Ministral3Config,
+    MistralConfig,
     Mxfp4Config,
+    NemotronHConfig,
+    Olmo2Config,
+    Olmo3Config,
+    OlmoeConfig,
+    OlmoHybridConfig,
     Qwen2Config,
     Qwen3_5MoeTextConfig,
     Qwen3_5TextConfig,
@@ -32,6 +52,11 @@ from transformers import (
     Qwen3NextConfig,
 )
 from transformers.integrations.mxfp4 import convert_moe_packed_tensors
+from transformers.models.falcon_h1.modeling_falcon_h1 import compute_mup_vector
+
+def without(sizes, name):
+    return {key: value for key, value in sizes.items() if key != name}
+
 
 SIZES = dict(
     vocab_size=64,
@@ -62,12 +87,38 @@ LINEAR = dict(
 )
 
 
-def fp8(weights):
-    """Converts the attention and the experts, as Qwen does."""
+GRANITE = dict(
+    embedding_multiplier=3.0,
+    residual_multiplier=0.4,
+    attention_multiplier=0.1,
+    logits_scaling=5.0,
+    tie_word_embeddings=True,
+)
+GEMMA = dict(
+    num_hidden_layers=6,
+    layer_types=["sliding_attention", "full_attention"] * 3,
+    sliding_window=8,
+    global_head_dim=32,
+    final_logit_softcapping=30.0,
+    use_bidirectional_attention="vision",
+    tie_word_embeddings=True,
+)
+WINDOW = dict(
+    num_hidden_layers=3,
+    layer_types=["full_attention", "sliding_attention", "full_attention"],
+    sliding_window=8,
+)
+
+
+AI2 = without(SIZES, "head_dim") | dict(pad_token_id=None)
+
+
+def fp8(weights, parts=r"self_attn\.._proj|experts?\.|in_proj_qkvz|out_proj"):
+    """Converts the attention and the experts, as Qwen does. DeepSeek uses it for more."""
     block, new = 16, {}
     for name, weight in weights.items():
         new[name] = weight
-        if re.search(r"self_attn\.._proj|experts?\.|in_proj_qkvz|out_proj", name):
+        if re.search(parts, name):
             rows, columns = weight.shape
             shape = (-(-rows // block), -(-columns // block))
             scales = torch.rand(shape) * 0.004 + 0.002
@@ -83,6 +134,89 @@ def fp8(weights):
         "fmt": "e4m3",
         "activation_scheme": "dynamic",
         "weight_block_size": [block, block],
+        "modules_to_not_convert": ["lm_head"],
+    }
+    return weights, new, settings
+
+
+def fp8_codes(weight, scales):
+    """Codes that fit, and what they stand for."""
+    codes = (weight / scales).clamp(-448, 448).to(torch.float8_e4m3fn)
+    return codes, codes.float() * scales
+
+
+def compressed(kind):
+    """Settings of the library `compressed-tensors`."""
+    return {
+        "quant_method": "compressed-tensors",
+        "format": "float-quantized",
+        "quantization_status": "compressed",
+        "config_groups": {
+            "group_0": {
+                "format": "float-quantized",
+                "input_activations": {"dynamic": True, "num_bits": 8, "type": "float"},
+                "output_activations": None,
+                "targets": ["Linear"],
+                "weights": kind
+                | {
+                    "dynamic": False,
+                    "num_bits": 8,
+                    "observer": "memoryless_minmax",
+                    "observer_kwargs": {},
+                    "symmetric": True,
+                    "type": "float",
+                },
+            }
+        },
+        "ignore": ["lm_head"],
+        "sparsity_config": {},
+        "transform_config": {},
+        "version": "0.14.0.1",
+    }
+
+
+def fp8_liquid(weights):
+    """The same as Liquid AI stores it."""
+    weights, plain, _ = fp8(weights, r"self_attn\.\w+_proj|\.w\d\.")
+    new = {name.replace("_scale_inv", "_scale"): weight for name, weight in plain.items()}
+    settings = compressed({"strategy": "block", "block_structure": [16, 16]})
+    return weights, new, settings
+
+
+def liquid_rope(weights):
+    """Changes only the settings, in `tiny`."""
+    return weights, weights, None
+
+
+def fp8_rows(weights):
+    """Converts all layers with one scale for each row, as IBM does."""
+    new = {}
+    for name, weight in weights.items():
+        new[name] = weight
+        if re.search("proj|_linear|router", name):
+            scales = torch.rand(*weight.shape[:-1], 1) * 0.004 + 0.002
+            new[name], weights[name] = fp8_codes(weight, scales)
+            new[name.removesuffix(".weight") + ".weight_scale"] = scales
+    settings = compressed({"strategy": "channel"})
+    return weights, new, settings
+
+
+def fp8_whole(weights, parts="_proj"):
+    """Converts all layers with one scale for each, as Mistral does."""
+    new = {}
+    for name, weight in weights.items():
+        new[name] = weight
+        if re.search(parts, name):
+            scale = torch.tensor(0.004)
+            new[name], weights[name] = fp8_codes(weight, scale)
+            new[name + "_scale_inv"] = scale
+            start = name.removesuffix("weight")
+            new[start + "activation_scale"] = torch.tensor(3.0)
+    settings = {
+        "quant_method": "fp8",
+        "activation_scheme": "static",
+        "dequantize": False,
+        "weight_block_size": None,
         "modules_to_not_convert": ["lm_head"],
     }
     return weights, new, settings
@@ -107,10 +241,6 @@ def mxfp4(weights):
     return weights, new, settings
 
 
-def without(sizes, name):
-    return {key: value for key, value in sizes.items() if key != name}
-
-
 def nested(weights):
     """Puts the model into a larger one, which could also read pictures."""
     new, experts = {}, {}
@@ -132,8 +262,156 @@ def nested(weights):
     return weights, new, None
 
 
+def nested_before(weights):
+    """The same for the names that Mistral uses."""
+    weights, new, settings = fp8_whole(weights)
+    new = {"language_model." + name: weight for name, weight in new.items()}
+    new["vision_tower.patch_conv.weight"] = torch.ones(3)
+    new["multi_modal_projector.norm.weight"] = torch.ones(3)
+    return weights, new, settings
+
+
+def nested_gemma(weights):
+    """The same for Google."""
+    new = {re.sub(r"^model\.", "model.language_model.", n): w for n, w in weights.items()}
+    for name in "vision_tower.norm", "audio_tower.norm", "embed_audio.projection":
+        new[f"model.{name}.weight"] = torch.ones(3)
+    return weights, new, None
+
+
+def granite_names(weights):
+    """The names that IBM uses."""
+    weights, plain, settings = fp8_rows(weights)
+    new = {}
+    for name, weight in plain.items():
+        for part, old in {"gate_up": "input", "down": "output"}.items():
+            name = name.replace(f"experts.{part}_proj.weight", f"{old}_linear.weight")
+            name = re.sub(f"experts.{part}_proj$", f"{old}_linear.weight", name)
+        new[name.replace(".router.weight", ".router.layer.weight")] = weight
+    return weights, new, settings
+
+
+def nvidia_names(weights):
+    """The names that NVIDIA uses."""
+    plain = {}
+    for name, weight in weights.items():
+        name = re.sub("^model\\.", "backbone.", name)
+        experts = re.fullmatch(r"(.*\.experts)\.(\w+_proj)", name)
+        if not experts:
+            plain[name] = weight
+            continue
+        for i, one in enumerate(weight):
+            plain[f"{experts[1]}.{i}.{experts[2]}.weight"] = one.contiguous()
+    # Attention and the narrow layers around the experts stay as they are.
+    plain, new, _ = fp8_whole(plain, r"mixer\.(in|out|up|down)_proj|experts")
+    for name in list(new):
+        old = re.sub("scale_inv$", "scale", name).replace("activation_scale", "input_scale")
+        new[old] = new.pop(name)
+    for name in list(plain):
+        experts = re.fullmatch(r"(.*\.experts)\.0\.(\w+_proj)\.weight", name)
+        if experts:
+            start, part = experts.groups()
+            names = [f"{start}.{i}.{part}.weight" for i in range(6)]
+            stack = [plain.pop(name) for name in names]
+            plain[f"{start}.{part}"] = torch.stack(stack)
+    plain = {re.sub("^backbone\\.", "model.", n): w.contiguous() for n, w in plain.items()}
+    new["mtp.norm.weight"] = torch.ones(3)
+    new["backbone.layers.2.mixer.k_proj.k_scale"] = torch.tensor(3.0)
+    return plain, new, {"quant_algo": "FP8", "group_size": 16}
+
+
+def ai2_names(weights):
+    """The names that Ai2 uses."""
+    norms = {"attention_layer_norm": "input_layernorm"}
+    norms["feedforward_layer_norm"] = "post_attention_layernorm"
+    new = {}
+    for name, weight in weights.items():
+        for old, norm in norms.items():
+            name = name.replace(f".{old}.", f".{norm}.")
+        new[name] = weight
+    return weights, new, None
+
+
 # The settings, and how the files differ from what Transformers would write
 TINY = {
+    "deepseek_v3": (
+        DeepseekV3Config(
+            **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
+            kv_lora_rank=24,
+            q_lora_rank=16,
+            qk_nope_head_dim=16,
+            qk_rope_head_dim=8,
+            v_head_dim=12,
+            n_routed_experts=12,
+            n_group=4,
+            topk_group=2,
+            n_shared_experts=2,
+            moe_intermediate_size=32,
+            first_k_dense_replace=1,
+            routed_scaling_factor=1.5,
+            rms_norm_eps=1e-5,
+            rope_parameters={
+                "rope_type": "yarn",
+                "rope_theta": 10000.0,
+                "factor": 4.0,
+                "original_max_position_embeddings": 32,
+                "beta_fast": 32.0,
+                "beta_slow": 1.0,
+                "mscale": 1.0,
+                "mscale_all_dim": 1.0,
+            },
+        ),
+        lambda weights: fp8(weights, "_proj"),
+    ),
+    "falcon_h1": (
+        FalconH1Config(
+            **SIZES,
+            mamba_n_heads=4,
+            mamba_d_head=12,
+            mamba_d_ssm=48,
+            mamba_d_state=32,
+            mamba_n_groups=2,
+            mamba_rms_norm=True,
+            mamba_norm_before_gate=False,
+            embedding_multiplier=2.0,
+            lm_head_multiplier=0.3,
+            attention_in_multiplier=0.9,
+            attention_out_multiplier=0.7,
+            key_multiplier=0.6,
+            ssm_in_multiplier=1.2,
+            ssm_out_multiplier=0.4,
+            ssm_multipliers=[0.5, 0.6, 0.7, 0.8, 0.9],
+            mlp_multipliers=[0.8, 0.5],
+        ),
+        None,
+    ),
+    "flex_olmo": (
+        FlexOlmoConfig(**AI2 | EXPERTS, num_experts=3),
+        None,
+    ),
+    "gemma4": (
+        Gemma4TextConfig(
+            **SIZES | GEMMA,
+            hidden_size_per_layer_input=8,
+            vocab_size_per_layer_input=64,
+            num_kv_shared_layers=2,
+            use_double_wide_mlp=True,
+            enable_moe_block=True,
+            num_experts=6,
+            top_k_experts=3,
+            moe_intermediate_size=32,
+        ),
+        nested_gemma,
+    ),
+    "gemma4_unified": (
+        Gemma4UnifiedTextConfig(
+            **SIZES | GEMMA,
+            hidden_size_per_layer_input=0,
+            attention_k_eq_v=True,
+            num_global_key_value_heads=1,
+        ),
+        nested_gemma,
+    ),
     "gpt_oss": (
         GptOssConfig(
             **SIZES
@@ -151,6 +429,70 @@ TINY = {
         ),
         mxfp4,
     ),
+    "granite": (GraniteConfig(**without(SIZES, "head_dim") | GRANITE), None),
+    "granite_swa": (
+        GraniteSWAConfig(**without(SIZES, "head_dim") | GRANITE | WINDOW),
+        None,
+    ),
+    "granitemoe_swa": (
+        GraniteMoeSWAConfig(
+            **without(SIZES, "head_dim") | GRANITE | EXPERTS | WINDOW,
+            num_local_experts=6,
+            shared_intermediate_size=40,
+        ),
+        None,
+    ),
+    "granitemoehybrid": (
+        GraniteMoeHybridConfig(
+            **without(SIZES, "head_dim") | GRANITE | EXPERTS,
+            layer_types=["linear_attention", "full_attention", "linear_attention"],
+            position_embedding_type=None,
+            num_local_experts=6,
+            shared_intermediate_size=40,
+            mamba_n_heads=4,
+            mamba_d_head=16,
+            mamba_d_state=32,
+            mamba_expand=2,
+        ),
+        granite_names,
+    ),
+    "lfm2": (
+        Lfm2Config(
+            **without(SIZES, "head_dim"),
+            layer_types=["conv", "full_attention"],
+            block_auto_adjust_ff_dim=True,
+            block_ffn_dim_multiplier=1.5,
+            block_multiple_of=16,
+        ),
+        None,
+    ),
+    "lfm2_moe": (
+        Lfm2MoeConfig(
+            **without(SIZES, "head_dim") | EXPERTS,
+            layer_types=["conv", "full_attention", "conv"],
+            num_dense_layers=1,
+            num_experts=6,
+            moe_intermediate_size=32,
+            routed_scaling_factor=1.5,
+        ),
+        fp8_liquid,
+    ),
+    "lfm3": (
+        Lfm3Config(
+            **SIZES | dict(num_hidden_layers=4, sliding_window=8),
+            pad_token_id=None,
+            layer_types=["conv", "full_attention", "conv", "sliding_attention"],
+            rope_parameters={
+                "full_attention": {
+                    "rope_type": "proportional",
+                    "rope_theta": 10000.0,
+                    "partial_rotary_factor": 0.5,
+                },
+                "sliding_attention": {"rope_type": "default", "rope_theta": 100.0},
+            },
+        ),
+        liquid_rope,
+    ),
     "llama": (
         LlamaConfig(
             **without(SIZES, "head_dim"),
@@ -164,6 +506,77 @@ TINY = {
                 "original_max_position_embeddings": 64,
             },
         ),
+        None,
+    ),
+    "ministral3": (
+        Ministral3Config(
+            **SIZES,
+            rope_parameters={
+                "rope_type": "yarn",
+                "rope_theta": 10000.0,
+                "factor": 4.0,
+                "original_max_position_embeddings": 16,
+                "beta_fast": 32.0,
+                "beta_slow": 1.0,
+                "mscale": 1.0,
+                "mscale_all_dim": 1.0,
+                "llama_4_scaling_beta": 0.5,
+            },
+        ),
+        nested_before,
+    ),
+    "mistral": (MistralConfig(**SIZES, sliding_window=None), nested_before),
+    "nemotron_h": (
+        NemotronHConfig(
+            **without(SIZES | EXPERTS, "num_hidden_layers"),
+            layers_block_type=[
+                "linear_attention",
+                "moe",
+                "full_attention",
+                "mlp",
+                "linear_attention",
+            ],
+            mamba_num_heads=4,
+            mamba_head_dim=16,
+            ssm_state_size=32,
+            n_groups=2,
+            n_routed_experts=6,
+            moe_intermediate_size=32,
+            moe_shared_expert_intermediate_size=40,
+            moe_latent_size=24,
+            routed_scaling_factor=2.5,
+        ),
+        nvidia_names,
+    ),
+    "olmo2": (Olmo2Config(**AI2), None),
+    "olmo3": (
+        Olmo3Config(
+            **AI2 | WINDOW,
+            rope_parameters={
+                "sliding_attention": {"rope_type": "default", "rope_theta": 10000.0},
+                "full_attention": {
+                    "rope_type": "yarn",
+                    "rope_theta": 10000.0,
+                    "factor": 4.0,
+                    "original_max_position_embeddings": 16,
+                    "attention_factor": 1.2,
+                    "beta_fast": 32.0,
+                    "beta_slow": 1.0,
+                },
+            },
+        ),
+        None,
+    ),
+    "olmo_hybrid": (
+        OlmoHybridConfig(
+            **AI2
+            | without(LINEAR | dict(linear_num_key_heads=4), "rope_parameters"),
+            rope_parameters={"rope_theta": None},
+        ),
+        ai2_names,
+    ),
+    "olmoe": (
+        OlmoeConfig(**AI2 | EXPERTS, num_experts=6),
         None,
     ),
     "qwen2": (Qwen2Config(**without(SIZES, "head_dim")), None),
@@ -204,6 +617,9 @@ def tiny(*names):
                     weight.normal_(std=0.3)
                 else:
                     weight.uniform_(0.5, 1.5)
+            for name, weight in model.named_buffers():
+                if name.endswith(("layer_scalar", "score_correction_bias", "expert_bias")):
+                    weight.uniform_(0.5, 1.5)
         model.save_pretrained(folder)
         (folder / "generation_config.json").unlink()
         if convert:
@@ -215,9 +631,13 @@ def tiny(*names):
                 model = AutoModelForCausalLM.from_pretrained(plain, **options).eval()
             save_file(new, file, {"format": "pt"})
             config = json.loads((folder / "config.json").read_text())
-            if settings:
-                config["quantization_config"] = settings
-            else:
+            # Newer versions of Transformers write this in another way than Google.
+            for sizes in config.pop("per_layer_config", {}).values():
+                config["global_head_dim"] = sizes["head_dim"]
+                config["num_global_key_value_heads"] = sizes.get("num_key_value_heads")
+            if config["model_type"] == "lfm3":
+                config["rope_parameters"]["full_attention"]["rope_type"] = "default"
+            if any("vision" in name or "visual" in name for name in new):
                 kind = config["model_type"].removesuffix("_text")
                 config = {
                     "model_type": kind,
@@ -226,14 +646,33 @@ def tiny(*names):
                     "image_token_id": 60,
                     "tie_word_embeddings": config["tie_word_embeddings"],
                 }
+            if settings and "quant_method" not in settings:
+                # NVIDIA has them in another file.
+                settings = {"producer": {"name": "modelopt"}, "quantization": settings}
+                other = folder / "hf_quant_config.json"
+                other.write_text(json.dumps(settings, indent=2) + "\n")
+            elif settings:
+                config["quantization_config"] = settings
             (folder / "config.json").write_text(json.dumps(config, indent=2) + "\n")
         tokens = torch.randint(0, SIZES["vocab_size"], (40,))
         found = {"tokens": tokens.int(), "scores": scores(model, tokens)}
         save_file(found, folder / "expected.data")
 
 
+def read_tokens(folder, text):
+    text = Path(text).read_text()
+    file = Path(folder, "tokenizer.model")
+    if file.exists() and not Path(folder, "tokenizer.json").exists():
+        # Transformers cannot read all of these.
+        from sentencepiece import SentencePieceProcessor
+
+        return SentencePieceProcessor(model_file=str(file)).encode(text, add_bos=True)
+    tokenizer = AutoTokenizer.from_pretrained(folder, config=open_config(folder))
+    return tokenizer(text).input_ids
+
+
 def real(folder, text, out):
-    tokens = AutoTokenizer.from_pretrained(folder)(Path(text).read_text()).input_ids
+    tokens = read_tokens(folder, text)
     tokens = torch.tensor(tokens)
     found = {"tokens": tokens.int()}
     # Small codes become plain values, so that nothing else is rounded.
@@ -243,6 +682,7 @@ def real(folder, text, out):
     for name in "float32", "bfloat16":
         model = AutoModelForCausalLM.from_pretrained(
             folder,
+            config=open_config(folder),
             dtype=getattr(torch, name),
             attn_implementation="eager",
             experts_implementation="eager",
@@ -254,52 +694,117 @@ def real(folder, text, out):
     save_file(found, out)
 
 
-def layers(folder, text, out):
+def open_config(folder):
+    settings = json.loads(Path(folder, "config.json").read_text())
+    if settings.get("routed_scaling_factor") == 1:
+        # Transformers does not accept this as a whole number.
+        settings["routed_scaling_factor"] = 1.0
+        config = AutoConfig.for_model(**settings)
+    else:
+        config = AutoConfig.from_pretrained(folder)
+    if config.model_type == "lfm3":
+        # Transformers 5.27 turns the whole of each key here. In Liquid AI's own code, the
+        # setting for a part of it counts. Transformers has that under another name.
+        rope = config.rope_parameters["full_attention"]
+        if rope.get("partial_rotary_factor", 1.0) < 1.0:
+            rope["rope_type"] = "proportional"
+    return config
+
+
+def common(name):
+    """The name that Transformers uses for a weight."""
+    name = re.sub(r"^model\.language_model\.", "model.", name)
+    name = re.sub(r"^language_model\.", "", name)
+    name = re.sub(r"^backbone\.", "model.", name)
+    for part, new in {"input": "gate_up", "output": "down"}.items():
+        old = f"block_sparse_moe.{part}_linear.weight"
+        name = name.replace(old, f"block_sparse_moe.experts.{new}_proj")
+    return name.replace(".router.layer.", ".router.")
+
+
+class Stack:
+    """The weights of all experts of a layer. Each is only there while it is used,
+    because all of them in `F32` can be too large for the memory."""
+
+    def __init__(self, read):
+        self.read = read
+
+    def __getitem__(self, expert):
+        return self.read(int(expert)).float()
+
+
+def layers(folder, text, out, device="cuda"):
     """The same as `real` for models that are too large for the memory. Each layer is
     only there while it runs. For plain weights and FP8."""
-    tokens = AutoTokenizer.from_pretrained(folder)(Path(text).read_text()).input_ids
+    tokens = read_tokens(folder, text)
     tokens = torch.tensor(tokens)
     found = {"tokens": tokens.int()}
-    config = AutoConfig.from_pretrained(folder)
+    config = open_config(folder)
     config = getattr(config, "text_config", None) or config
     files = [safe_open(file, "pt") for file in sorted(Path(folder).glob("*.safetensors"))]
     where = {
-        name.replace("model.language_model.", "model."): (file, name)
+        common(name): (file, name)
         for file in files
         for name in file.keys()
     }
 
     def read(name):
         file, stored = where[name]
-        weight = file.get_tensor(stored).cuda()
-        if name + "_scale_inv" not in where:
+        weight = file.get_tensor(stored).to(device)
+        scales = [name + end for end in ("_scale", "_scale_inv") if name + end in where]
+        if not scales:
             return weight
-        scales = read(name + "_scale_inv").float()
-        block = [-(-size // count) for size, count in zip(weight.shape, scales.shape)]
-        assert all(size in (weight.shape[i], 128) for i, size in enumerate(block))
-        wide = scales.repeat_interleave(block[0], 0).repeat_interleave(block[1], 1)
+        scales = read(scales[0]).float()
+        if scales.dim() == 0 or scales.shape[-1] == 1:
+            return weight.float() * scales  # one for each row or each matrix
+        assert all(-(-size // 128) == n for size, n in zip(weight.shape, scales.shape))
+        wide = scales.repeat_interleave(128, 0).repeat_interleave(128, 1)
         return weight.float() * wide[: weight.shape[0], : weight.shape[1]]
 
+    def expert(name, i):
+        """Transformers has all experts of a layer in one weight."""
+        start, part = name.rsplit(".", 1)
+        assert start.endswith(".experts"), name
+        parts = {"gate_up_proj": ["gate_proj", "up_proj"]}.get(part, [part])
+        if f"{start}.0.w1.weight" in where:
+            parts = {"gate_up_proj": ["w1", "w3"], "down_proj": ["w2"]}[part]
+        return torch.cat([read(f"{start}.{i}.{part}.weight") for part in parts])
+
     def fill(module, prefix, dtype):
-        module.to_empty(device="cuda")
-        for name, target in module.named_parameters():
+        for name, part in module.named_modules():
+            first = f"{prefix}{name}.0.down_proj.weight_scale_inv"
+            if first in where and dtype == torch.float32:
+                for weight in "gate_up_proj", "down_proj":
+                    del part._parameters[weight]
+                    stack = Stack(partial(expert, f"{prefix}{name}.{weight}"))
+                    setattr(part, weight, stack)
+        module.to_empty(device=device)
+        # Fixed numbers that are not in the files
+        for part in module.modules():
+            if hasattr(part, "scalar_embed_scale"):
+                part.embed_scale.fill_(part.scalar_embed_scale)
+            if hasattr(part, "mup_vector"):
+                part.mup_vector.copy_(compute_mup_vector(config))
+        weights = [*module.named_parameters()]
+        weights += [pair for pair in module.named_buffers() if prefix + pair[0] in where]
+        for name, target in weights:
             name = prefix + name
             if name in where:
-                weight = read(name)
+                pairs = [(target.data, read(name))]
             else:
-                # Transformers has all experts of a layer in one weight.
-                start, part = name.rsplit(".", 1)
-                assert start.endswith(".experts"), name
-                parts = {"gate_up_proj": ["gate", "up"], "down_proj": ["down"]}[part]
-                one = lambda i: torch.cat(
-                    [read(f"{start}.{i}.{part}_proj.weight") for part in parts]
-                )
-                weight = torch.stack([one(i) for i in range(target.shape[0])])
-            assert target.shape == weight.shape, name
-            target.data.copy_(weight)
+                pairs = ((to, expert(name, i)) for i, to in enumerate(target.data))
+            for to, weight in pairs:
+                assert to.shape == weight.shape, name
+                to.copy_(weight)
 
-    for name in "float32", "bfloat16":
-        dtype = getattr(torch, name)
+    def empty(layer, *_):
+        for part in layer.modules():
+            if isinstance(getattr(part, "down_proj", None), Stack):
+                part.gate_up_proj = part.down_proj = None
+        layer.to("meta")
+
+    for kind in "float32", "bfloat16":
+        dtype = getattr(torch, kind)
         options = dict(
             dtype=dtype,
             attn_implementation="eager",
@@ -307,19 +812,21 @@ def layers(folder, text, out):
         )
         with torch.device("meta"):
             model = AutoModelForCausalLM.from_config(config, **options).eval()
-        rope = model.model.rotary_emb
-        model.model.rotary_emb = type(rope)(config=config).cuda()
-        fill(model.model.embed_tokens, "model.embed_tokens.", dtype)
-        fill(model.model.norm, "model.norm.", dtype)
+        for place, rope in list(model.model.named_modules()):
+            if type(rope).__name__.endswith("RotaryEmbedding"):
+                model.model.set_submodule(place, type(rope)(config=rope.config).to(device))
+        for name, part in model.model.named_children():
+            if name != "layers" and not name.startswith("rotary_emb"):
+                fill(part, f"model.{name}.", dtype)
         head = "lm_head." if "lm_head.weight" in where else "model.embed_tokens."
         fill(model.lm_head, head, dtype)
         for i, layer in enumerate(model.model.layers):
             prefix = f"model.layers.{i}."
             before = lambda layer, _, prefix=prefix: fill(layer, prefix, dtype)
             layer.register_forward_pre_hook(before)
-            layer.register_forward_hook(lambda layer, *_: layer.to("meta") and None)
+            layer.register_forward_hook(empty)
         with torch.inference_mode():
-            found[name] = model(tokens[None].cuda(), use_cache=False).logits[0].float().cpu()
+            found[kind] = model(tokens[None].to(device), use_cache=False).logits[0].float().cpu()
         del model
     save_file(found, out)
 

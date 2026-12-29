@@ -1,8 +1,13 @@
 use std::path::Path;
 
-use nn::{DType, Device, Embedding, Linear, Pages, RmsNorm, Tensor, add};
+use nn::{DType, Device, Embedding, Linear, Pages, RmsNorm, Tensor, add, affine, tanh};
 
-use crate::{Error, Result, config::Sizes, models, weights::Weights};
+use crate::{
+    Error, Result,
+    config::{Factors, Sizes},
+    models,
+    weights::Weights,
+};
 
 /// How a layer looks at other positions.
 pub(crate) trait Mixer: Send + Sync {
@@ -21,20 +26,131 @@ pub(crate) trait FeedForward: Send + Sync {
 /// The two parts of a layer that differ between models.
 pub(crate) type Parts = (Box<dyn Mixer>, Box<dyn FeedForward>);
 
-struct Layer {
-    mixer_norm: RmsNorm,
-    mixer: Box<dyn Mixer>,
-    feed_forward_norm: RmsNorm,
-    feed_forward: Box<dyn FeedForward>,
+/// What all layers get in one step.
+pub(crate) struct Step<'a> {
+    pub pages: &'a Pages,
+    /// Of all layers, because some read what another one has written
+    pub caches: &'a [Vec<LayerCache>],
+    /// See [`Extra`]
+    pub extra: Option<&'a Tensor>,
 }
 
-impl Layer {
-    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
-        let y = self.mixer_norm.forward(x)?;
-        let x = add(x, &self.mixer.forward(&y, pages, cache)?)?;
-        let y = self.feed_forward_norm.forward(&x)?;
-        add(&x, &self.feed_forward.forward(&y)?)
+/// One layer of a model.
+pub(crate) trait Layer: Send + Sync {
+    /// `index` is the number of this layer.
+    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor>;
+
+    /// An empty cache for each part that needs one.
+    fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>>;
+}
+
+/// Something that is made from the tokens once, for all layers.
+pub(crate) trait Extra: Send + Sync {
+    /// `x` is what the first layer gets.
+    fn forward(&self, tokens: &Tensor, x: &Tensor) -> nn::Result<Tensor>;
+}
+
+/// Which weights normalize what a part of a layer gets, and what it gives
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct NormNames {
+    pub before: Option<&'static str>,
+    pub after: Option<&'static str>,
+}
+
+/// The names of most models, which normalize what each part gets
+pub(crate) const BEFORE: [NormNames; 2] = [
+    NormNames {
+        before: Some("input_layernorm"),
+        after: None,
+    },
+    NormNames {
+        before: Some("post_attention_layernorm"),
+        after: None,
+    },
+];
+
+/// The two norms of [`NormNames`]
+struct Norms {
+    before: Option<RmsNorm>,
+    after: Option<RmsNorm>,
+}
+
+/// The layer of most models. The result of each part is added.
+pub(crate) struct Common {
+    mixer: Box<dyn Mixer>,
+    mixer_norms: Norms,
+    feed_forward: Box<dyn FeedForward>,
+    feed_forward_norms: Norms,
+    /// For what each part adds
+    factor: f32,
+}
+
+impl Common {
+    /// The weights of the layer start with `name`. `norms` are for the first and for the
+    /// second part.
+    pub fn open(
+        weights: &Weights,
+        name: &str,
+        sizes: &Sizes,
+        norms: &[NormNames; 2],
+        (mixer, feed_forward): Parts,
+    ) -> Result<Self> {
+        let norm = |part| weights.rms_norm(&format!("{name}.{part}"), sizes.hidden, sizes.norm);
+        let open = |names: NormNames| -> Result<_> {
+            Ok(Norms {
+                before: names.before.map(norm).transpose()?,
+                after: names.after.map(norm).transpose()?,
+            })
+        };
+        Ok(Self {
+            mixer,
+            mixer_norms: open(norms[0])?,
+            feed_forward,
+            feed_forward_norms: open(norms[1])?,
+            factor: sizes.factors.residual,
+        })
     }
+
+    /// Runs one part, and adds what it gives.
+    fn add(
+        &self,
+        x: &Tensor,
+        norms: &Norms,
+        part: impl Fn(&Tensor) -> nn::Result<Tensor>,
+    ) -> nn::Result<Tensor> {
+        let mut y = match &norms.before {
+            Some(norm) => part(&norm.forward(x)?)?,
+            None => part(x)?,
+        };
+        if let Some(norm) = &norms.after {
+            y = norm.forward(&y)?;
+        }
+        add(x, &times(y, self.factor)?)
+    }
+}
+
+impl Layer for Common {
+    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor> {
+        let cache = &step.caches[index][0];
+        let x = self.add(x, &self.mixer_norms, |x| {
+            self.mixer.forward(x, step.pages, cache)
+        })?;
+        self.add(&x, &self.feed_forward_norms, |x| {
+            self.feed_forward.forward(x)
+        })
+    }
+
+    fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>> {
+        Ok(vec![self.mixer.cache(room)?])
+    }
+}
+
+/// Most models multiply with 1, which needs no work.
+pub(crate) fn times(x: Tensor, factor: f32) -> nn::Result<Tensor> {
+    if factor == 1.0 {
+        return Ok(x);
+    }
+    affine(&x, factor, 0.0)
 }
 
 /// What fits into a cache, for all sequences together.
@@ -53,7 +169,7 @@ pub(crate) enum Per {
     Sequence,
 }
 
-/// What one layer remembers about earlier positions.
+/// What one part of a layer remembers about earlier positions.
 #[derive(Debug)]
 pub(crate) struct LayerCache {
     pub per: Per,
@@ -67,7 +183,7 @@ pub(crate) struct LayerCache {
 /// to which sequence.
 #[derive(Debug)]
 pub struct Cache {
-    layers: Vec<LayerCache>,
+    layers: Vec<Vec<LayerCache>>,
     room: Room,
 }
 
@@ -80,7 +196,7 @@ impl Cache {
     /// How many sequences fit, if some layers keep a state for each of them.
     /// Otherwise there is no limit.
     pub fn sequences(&self) -> Option<usize> {
-        let mut layers = self.layers.iter();
+        let mut layers = self.layers.iter().flatten();
         let has_states = layers.any(|layer| layer.per == Per::Sequence);
         has_states.then_some(self.room.sequences)
     }
@@ -91,7 +207,11 @@ impl Cache {
             Per::Position => self.room.positions,
             Per::Sequence => self.room.sequences,
         };
-        let layers = self.layers.iter().filter(move |layer| layer.per == per);
+        let layers = self
+            .layers
+            .iter()
+            .flatten()
+            .filter(move |layer| layer.per == per);
         let parts = layers.flat_map(|layer| &layer.parts);
         parts.map(move |x| x.len() * x.dtype().size() / count.max(1))
     }
@@ -164,9 +284,13 @@ impl Options {
         self.open(self.fetch(name)?)
     }
 
-    /// Downloads a model if necessary, and returns its folder.
+    /// Downloads a model if necessary, and returns its folder. [`open`](Self::open) can
+    /// open it later.
+    ///
+    /// Before it gets the weights, it checks that there is code for the model.
     #[cfg(feature = "hf")]
-    pub(crate) fn fetch(&self, name: &str) -> Result<std::path::PathBuf> {
+    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
+    pub fn fetch(&self, name: &str) -> Result<std::path::PathBuf> {
         self.check()?;
         models::fetch(name, &self.hf)
     }
@@ -186,9 +310,11 @@ impl Options {
 /// sequences. Choosing tokens and handing out cache pages is up to the caller.
 pub struct Decoder {
     embedding: Embedding,
-    layers: Vec<Layer>,
+    extra: Option<Box<dyn Extra>>,
+    layers: Vec<Box<dyn Layer>>,
     norm: RmsNorm,
     head: Linear,
+    factors: Factors,
     device: Device,
     vocabulary: usize,
     context: usize,
@@ -226,12 +352,24 @@ impl Decoder {
 
     /// Puts a model together. `parts` gives the two parts of layer number
     /// `index`, whose weights start with `name`.
-    ///
-    /// The names of the other weights are the same in all models so far.
     pub(crate) fn build(
         sizes: &Sizes,
         weights: &Weights,
         parts: impl Fn(usize, &str) -> Result<Parts>,
+    ) -> Result<Self> {
+        Self::build_layers(sizes, weights, |index, name| {
+            let parts = parts(index, name)?;
+            Ok(Box::new(Common::open(
+                weights, name, sizes, &BEFORE, parts,
+            )?))
+        })
+    }
+
+    /// The same for models with layers of another shape.
+    pub(crate) fn build_layers(
+        sizes: &Sizes,
+        weights: &Weights,
+        layer: impl Fn(usize, &str) -> Result<Box<dyn Layer>>,
     ) -> Result<Self> {
         let table = [sizes.vocabulary, sizes.hidden];
         let embedding = weights.tensor("model.embed_tokens.weight", &table)?;
@@ -242,26 +380,24 @@ impl Decoder {
         } else {
             weights.tensor("lm_head.weight", &table)?
         };
-        let norm = |name: &str| weights.rms_norm(name, sizes.hidden, sizes.norm);
-        let layer = |index| {
-            let name = format!("model.layers.{index}");
-            let (mixer, feed_forward) = parts(index, &name)?;
-            Ok(Layer {
-                mixer_norm: norm(&format!("{name}.input_layernorm"))?,
-                mixer,
-                feed_forward_norm: norm(&format!("{name}.post_attention_layernorm"))?,
-                feed_forward,
-            })
-        };
+        let layer = |index| layer(index, &format!("model.layers.{index}"));
         Ok(Self {
             embedding: Embedding::new(embedding),
+            extra: None,
             layers: (0..sizes.layers).map(layer).collect::<Result<_>>()?,
-            norm: norm("model.norm")?,
+            norm: weights.rms_norm("model.norm", sizes.hidden, sizes.norm)?,
             head: Linear::new(head, None),
+            factors: sizes.factors,
             device: weights.device().clone(),
             vocabulary: sizes.vocabulary,
             context: sizes.context,
         })
+    }
+
+    /// Adds something that all layers get.
+    pub(crate) fn with_extra(mut self, extra: impl Extra + 'static) -> Self {
+        self.extra = Some(Box::new(extra));
+        self
     }
 
     /// Where the model runs.
@@ -289,7 +425,7 @@ impl Decoder {
             positions,
             sequences,
         };
-        let layers = self.layers.iter().map(|layer| layer.mixer.cache(room));
+        let layers = self.layers.iter().map(|layer| layer.cache(room));
         Ok(Cache {
             layers: layers.collect::<nn::Result<_>>()?,
             room,
@@ -315,9 +451,16 @@ impl Decoder {
         if cache.layers.len() != self.layers.len() {
             return Err(Error::Input("the cache is from another model".into()));
         }
-        let mut x = self.embedding.forward(tokens)?;
-        for (layer, cache) in self.layers.iter().zip(&cache.layers) {
-            x = layer.forward(&x, pages, cache)?;
+        let mut x = times(self.embedding.forward(tokens)?, self.factors.embedding)?;
+        let extra = self.extra.as_ref();
+        let extra = extra.map(|extra| extra.forward(tokens, &x)).transpose()?;
+        let step = Step {
+            pages,
+            caches: &cache.layers,
+            extra: extra.as_ref(),
+        };
+        for (index, layer) in self.layers.iter().enumerate() {
+            x = layer.forward(&x, index, &step)?;
         }
         Ok(self.norm.forward(&x)?)
     }
@@ -328,7 +471,13 @@ impl Decoder {
     /// To save time, pass only the rows you need. [`nn::embedding`] picks them.
     #[doc(alias = "logits")]
     pub fn scores(&self, rows: &Tensor) -> Result<Tensor> {
-        Ok(self.head.forward(rows)?)
+        let scores = times(self.head.forward(rows)?, self.factors.scores)?;
+        let Some(limit) = self.factors.limit else {
+            return Ok(scores);
+        };
+        // The largest scores get close to each other, which needs more digits.
+        let small = affine(&scores.cast(DType::F32)?, 1.0 / limit, 0.0)?;
+        Ok(affine(&tanh(&small)?, limit, 0.0)?)
     }
 }
 

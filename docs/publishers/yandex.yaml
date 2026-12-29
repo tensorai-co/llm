@@ -21,4 +21,4 @@ models:
     parameters: 8.04B
     context: 32768
     weights: [F16, GGUF]
-    support: untested
+    support: compared

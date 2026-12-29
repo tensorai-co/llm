@@ -25,20 +25,33 @@ pub(crate) type OpenFormat = fn(&Tokenizer) -> Box<dyn Format>;
 /// `<think>` and `</think>` around the reasoning, as in Qwen3 and DeepSeek-R1. Models
 /// without these tokens have no reasoning.
 pub(crate) fn think(tokenizer: &Tokenizer) -> Box<dyn Format> {
+    between(tokenizer, ["<think>", "</think>"], false)
+}
+
+/// The same for models with other tokens around the reasoning. With `has_title`, it
+/// starts with a line that only says that it is reasoning.
+pub(crate) fn between(
+    tokenizer: &Tokenizer,
+    [start, end]: [&str; 2],
+    has_title: bool,
+) -> Box<dyn Format> {
     let id = |token| tokenizer.token_to_id(token);
     Box::new(Think {
-        tokens: id("<think>").zip(id("</think>")),
+        tokens: id(start).zip(id(end)),
+        has_title,
         tokenizer: tokenizer.clone(),
     })
 }
 
 struct Think {
     tokens: Option<(u32, u32)>,
+    has_title: bool,
     tokenizer: Tokenizer,
 }
 
 struct ThinkReader {
     tokens: Option<(u32, u32)>,
+    has_title: bool,
     tokenizer: Tokenizer,
     state: State,
 }
@@ -47,6 +60,8 @@ struct ThinkReader {
 enum State {
     /// Nothing but spaces so far
     Start,
+    /// The line before the reasoning
+    Title,
     Reasoning,
     Text,
 }
@@ -58,12 +73,16 @@ fn is_space(tokenizer: &Tokenizer, token: u32) -> bool {
 
 impl Format for Think {
     fn reader(&self, prompt: &[u32]) -> Box<dyn Reader> {
-        // Some templates already write `<think>` and a line break.
+        // Some templates already write `<think>` and a line break, or the title.
         let mut last = prompt.iter().rev();
-        let last = last.find(|token| !is_space(&self.tokenizer, **token));
+        let mut last = last
+            .by_ref()
+            .filter(|token| !is_space(&self.tokenizer, **token));
+        let last = last.nth(usize::from(self.has_title));
         let is_open = self.tokens.is_some_and(|(start, _)| last == Some(&start));
         Box::new(ThinkReader {
             tokens: self.tokens,
+            has_title: self.has_title,
             tokenizer: self.tokenizer.clone(),
             state: if is_open {
                 State::Reasoning
@@ -79,10 +98,21 @@ impl Reader for ThinkReader {
         // Anywhere else, the model only writes about these tokens.
         match (self.state, self.tokens) {
             (State::Start, Some((start, _))) if token == start => {
-                self.state = State::Reasoning;
+                self.state = if self.has_title {
+                    State::Title
+                } else {
+                    State::Reasoning
+                };
                 None
             }
-            (State::Reasoning, Some((_, end))) if token == end => {
+            (State::Title, tokens) if tokens.is_none_or(|(_, end)| token != end) => {
+                let bytes = self.tokenizer.token_bytes(token).unwrap_or_default();
+                if bytes.contains(&b'\n') {
+                    self.state = State::Reasoning;
+                }
+                None
+            }
+            (State::Reasoning | State::Title, Some((_, end))) if token == end => {
                 self.state = State::Text;
                 None
             }
@@ -132,6 +162,24 @@ mod tests {
         // The prompt can also turn it off.
         let prompt = "<|user|>Hi<|model|><think>\n\n</think>\n\n";
         assert_eq!(read(prompt, "Hello!"), parts("", "Hello!"));
+    }
+
+    #[test]
+    fn the_reasoning_can_have_a_title() {
+        let tokens = ["<|turn>", "<|channel>", "<channel|>"];
+        let open = |tokenizer: &Tokenizer| between(tokenizer, ["<|channel>", "<channel|>"], true);
+        let tokenizer = testing::tokenizer(&tokens);
+        let read = |prompt, answer| testing::read(&tokenizer, open, (prompt, answer), &[]);
+        let answer = "<|channel>x\nEasy.\n<channel|>Hello!";
+        assert_eq!(read("<|turn>\n", answer), parts("Easy.", "Hello!"));
+        assert_eq!(
+            read("<|turn>\n", "<|channel>x\n<channel|>Hi"),
+            parts("", "Hi")
+        );
+        assert_eq!(read("<|turn>\n", "<|channel><channel|>Hi"), parts("", "Hi"));
+        assert_eq!(read("<|turn>\n", "x\nHi"), parts("", "x\nHi"));
+        let prompt = "<|turn>\n<|channel>x\n";
+        assert_eq!(read(prompt, "Easy.<channel|>Hi"), parts("Easy.", "Hi"));
     }
 
     #[test]

@@ -1,12 +1,23 @@
-use nn::{Linear, Tensor, Weight, add, grouped_linear, mul, sigmoid, swiglu};
+use nn::{DType, Linear, Tensor, Weight, add, grouped_linear, mul, sigmoid, softmax, top_k};
 
-use super::{Gated, mixture};
+use super::{Activation, Gated, Router, RouterConfig, mixture, share_out};
 use crate::{
     Result,
     config::{Settings, Sizes},
     decoder::FeedForward,
     weights::Weights,
 };
+
+/// How much each of the chosen experts counts.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Shares {
+    /// The `softmax` of their scores
+    Chosen,
+    /// The `softmax` of all scores, so that the shares add up to less than 1
+    All,
+    /// See [`Router`]
+    Router(RouterConfig),
+}
 
 /// What differs between models in [`Experts`].
 #[derive(Clone)]
@@ -19,38 +30,50 @@ pub(crate) struct ExpertsConfig {
     pub inner: usize,
     /// The same for the expert that every position uses, if there is one
     pub shared: Option<usize>,
+    pub shares: Shares,
 }
 
 impl ExpertsConfig {
     pub fn read(settings: &mut Settings, sizes: &Sizes) -> Result<Self> {
-        // The shares of the chosen experts add up to 1.
-        settings.only("norm_topk_prob", true)?;
         // Transformers has changed the name.
         let count = match settings.optional("num_local_experts")? {
             Some(count) => count,
             None => settings.size("num_experts")?,
         };
         let shared = settings.optional("shared_expert_intermediate_size")?;
+        // Whether the shares of the chosen experts add up to 1
+        let is_normalized = settings.optional("norm_topk_prob")?.unwrap_or(true);
         Ok(Self {
             hidden: sizes.hidden,
             count,
             per_token: settings.size("num_experts_per_tok")?,
             inner: settings.size("moe_intermediate_size")?,
             shared: shared.filter(|&size| size > 0),
+            shares: if is_normalized {
+                Shares::Chosen
+            } else {
+                Shares::All
+            },
         })
     }
 }
 
+/// The same as [`Shares`], with the layer that gives the scores and the number of
+/// experts for each position
+enum Choice {
+    Chosen(Linear, usize),
+    All(Linear, usize),
+    Router(Box<Router>),
+}
+
 /// Many small [`Gated`] layers, of which each position uses a few.
 pub(crate) struct Experts {
-    router: Linear,
-    per_token: usize,
+    choice: Choice,
     /// The gates of an expert, and below them the values they apply to
     gate_up: Weight,
     down: Weight,
-    inner: usize,
-    /// The expert for every position, and how much of it to keep
-    shared: Option<(Gated, Linear)>,
+    /// The expert for every position, and how much of it to keep if not all
+    shared: Option<(Gated, Option<Linear>)>,
 }
 
 impl Experts {
@@ -64,9 +87,10 @@ impl Experts {
         let joined = format!("{name}.experts.gate_up_proj");
         let (gate_up, down) = if weights.has(&joined) {
             let down = format!("{name}.experts.down_proj");
-            let gate_up = weights.tensor(&joined, &[count, 2 * inner, hidden])?;
-            let down = weights.tensor(&down, &[count, hidden, inner])?;
-            (gate_up.into(), down.into())
+            (
+                weights.whole_stack(&joined, [count, 2 * inner, hidden])?,
+                weights.whole_stack(&down, [count, hidden, inner])?,
+            )
         } else {
             let part = |expert, part| format!("{name}.experts.{expert}.{part}");
             let both = |expert| [part(expert, "gate_proj"), part(expert, "up_proj")];
@@ -81,34 +105,91 @@ impl Experts {
             )
         };
         let shared = |inner| -> Result<_> {
+            let plain = format!("{name}.shared_experts");
+            if weights.has(&format!("{plain}.up_proj.weight")) {
+                return Ok((Gated::open(weights, &plain, hidden, inner)?, None));
+            }
             let gate = format!("{name}.shared_expert_gate");
             Ok((
                 Gated::open(weights, &format!("{name}.shared_expert"), hidden, inner)?,
-                weights.linear(&gate, 1, hidden, false)?,
+                Some(weights.linear(&gate, 1, hidden, false)?),
             ))
         };
+        let (gate, per_token) = (format!("{name}.gate"), config.per_token);
+        let scores = || weights.linear(&gate, count, hidden, false);
+        let choice = match config.shares {
+            Shares::Chosen => Choice::Chosen(scores()?, per_token),
+            Shares::All => Choice::All(scores()?, per_token),
+            Shares::Router(router) => {
+                let sizes = [count, hidden];
+                let router = Router::open(weights, &gate, sizes, per_token, router)?;
+                Choice::Router(Box::new(router))
+            }
+        };
         Ok(Self {
-            router: weights.linear(&format!("{name}.gate"), count, hidden, false)?,
-            per_token: config.per_token,
+            choice,
             gate_up,
             down,
-            inner,
             shared: config.shared.map(shared).transpose()?,
+        })
+    }
+
+    /// For files that already have all experts in two pieces, under other names.
+    pub fn open_joined(
+        weights: &Weights,
+        name: &str,
+        config: &ExpertsConfig,
+        shared: Option<Gated>,
+    ) -> Result<Self> {
+        let ExpertsConfig {
+            hidden,
+            count,
+            inner,
+            ..
+        } = *config;
+        let name = |part: &str| format!("{name}.{part}");
+        let [router, gate_up, down] = if weights.has(&name("router.layer.weight")) {
+            ["router.layer", "input_linear", "output_linear"]
+        } else {
+            ["router", "experts.gate_up_proj", "experts.down_proj"]
+        };
+        let gate_up = weights.whole_stack(&name(gate_up), [count, 2 * inner, hidden])?;
+        let down = weights.whole_stack(&name(down), [count, hidden, inner])?;
+        let router = weights.linear(&name(router), count, hidden, false)?;
+        Ok(Self {
+            choice: Choice::Chosen(router, config.per_token),
+            gate_up,
+            down,
+            shared: shared.map(|shared| (shared, None)),
         })
     }
 }
 
 impl FeedForward for Experts {
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
-        let y = mixture(x, &self.router, self.per_token, |x, experts| {
+        let run = |x: &Tensor, experts: &Tensor| {
             let both = grouped_linear(x, &self.gate_up, experts)?;
-            let gate = both.slice(1, 0..self.inner)?;
-            let up = both.slice(1, self.inner..2 * self.inner)?;
-            grouped_linear(&swiglu(&gate, &up)?, &self.down, experts)
-        })?;
+            grouped_linear(&Activation::Silu.forward(&both)?, &self.down, experts)
+        };
+        let y = match &self.choice {
+            Choice::Chosen(scores, count) => mixture(x, &scores.forward(x)?, *count, None, run)?,
+            Choice::All(scores, count) => {
+                let all = softmax(&scores.forward(x)?.cast(DType::F32)?)?;
+                let (shares, experts) = top_k(&all, *count)?;
+                share_out(x, &experts, &shares, run)?
+            }
+            Choice::Router(router) => {
+                let (experts, shares) = router.forward(x)?;
+                share_out(x, &experts, &shares, run)?
+            }
+        };
         let Some((shared, gate)) = &self.shared else {
             return Ok(y);
         };
-        add(&y, &mul(&shared.forward(x)?, &sigmoid(&gate.forward(x)?)?)?)
+        let mut all = shared.forward(x)?;
+        if let Some(gate) = gate {
+            all = mul(&all, &sigmoid(&gate.forward(x)?)?)?;
+        }
+        add(&y, &all)
     }
 }

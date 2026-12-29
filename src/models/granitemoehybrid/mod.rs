@@ -1,0 +1,21 @@
+//! Granite 4.0 from IBM. In the models with an H, most layers are state space models as in
+//! Mamba-2.
+
+use super::{ModelKind, granite};
+use crate::chat::think;
+
+pub(super) const MODEL: ModelKind = ModelKind {
+    model_type: "granitemoehybrid",
+    compared: &[
+        "https://huggingface.co/ibm-granite/granite-4.0-h-350m/tree/3b17b717b8f2f5d305b0a92c1491e239aeda19c8",
+        "https://huggingface.co/ibm-granite/granite-4.0-h-1b/tree/d18cca4c121edb87d022116d281ce212c9136f57",
+        "https://huggingface.co/ibm-granite/granite-4.0-350m/tree/bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2",
+        "https://huggingface.co/ibm-granite/granite-4.0-1b/tree/6a7381ba1f54d684ff508d991aeb7dc580157103",
+        "https://huggingface.co/ibm-granite/granite-4.0-micro/tree/56111ae135df9c53a78c99028e7bc24035a9e979",
+        "https://huggingface.co/ibm-granite/granite-4.0-h-tiny/tree/791e0d3d28c86e106c9b6e0b4cecdee0375b6124",
+        "https://huggingface.co/ibm-granite/granite-4.0-h-small-FP8/tree/9e3273d970f0dfb1425b755c12378d937762a3c2",
+        "https://huggingface.co/ibm-granite/granite-4.0-h-micro/tree/d5f01a3ea75f088947be3aae039f4ad52837dfde",
+    ],
+    build: |settings, weights| granite::build(settings, weights, false),
+    format: think,
+};

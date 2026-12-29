@@ -20,8 +20,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let engine = Engine::start(Decoder::open(folder)?)?;
     let room = engine.cache_tokens();
     println!(
-        "ready after {:.1?}, room for {room} tokens",
-        start.elapsed()
+        "ready after {:.1?}, room for {room} tokens and {} requests at once",
+        start.elapsed(),
+        engine.requests_at_once()
     );
 
     let run = |(requests, prompt, new): (usize, usize, usize), round: usize| -> llm::Result<f64> {

@@ -94,14 +94,21 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     for dtype in [DType::F32, DType::BF16] {
         let start = Instant::now();
-        let decoder = Decoder::options()
-            .device(&device)
-            .dtype(dtype)
-            .open(folder)?;
+        let options = Decoder::options().device(&device).dtype(dtype);
+        let decoder = match options.open(folder) {
+            Err(llm::Error::Nn(nn::Error::OutOfMemory { .. })) if dtype == DType::F32 => {
+                println!("{dtype}: larger than the memory");
+                continue;
+            }
+            decoder => decoder?,
+        };
         device.synchronize()?;
         println!("{dtype}: opened in {:.1} s", start.elapsed().as_secs_f64());
         let vocabulary = decoder.vocabulary();
-        let cache = decoder.cache(64 * 3 * PAGE, 64)?;
+        // The speed test has more sequences than the comparison.
+        let sequences = if dtype == DType::F32 { 2 } else { 64 };
+        let positions = sequences * 3 * PAGE;
+        let cache = decoder.cache(positions.max(2 * (tokens.len() + PAGE)), sequences)?;
         let run = Runner { decoder, cache };
 
         // A long prompt first. Then it goes on with one token at a time, while

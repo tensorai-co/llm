@@ -38,7 +38,7 @@ models:
     parameters: 3.93B
     context: 262144
     weights: [BF16]
-    support: untested
+    support: compared
 
   - name: Nanbeige4-3B
     page: Nanbeige/Nanbeige4-3B-Thinking-2511
@@ -47,4 +47,4 @@ models:
     parameters: 3.93B
     context: 65536
     weights: [BF16]
-    support: untested
+    support: compared

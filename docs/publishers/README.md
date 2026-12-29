@@ -53,12 +53,16 @@ UPDATE_DOCS=1 cargo test --test publishers          # checks the files, writes t
 
 <!-- written by tests/publishers.rs -->
 
-**354 models from 59 publishers:** 14 compared, 28 untested, 312 planned.
+**354 models from 59 publishers:** 83 compared, 35 untested, 236 planned.
 
 ## With code
 
 | Model | Type | Support |
 |---|---|---|
+| [Olmo-Hybrid-7B](https://huggingface.co/allenai/Olmo-Hybrid-Instruct-SFT-7B) | `olmo_hybrid` | compared |
+| [Olmo-3-7B](https://huggingface.co/allenai/Olmo-3-7B-Instruct) | `olmo3` | compared |
+| [OLMo-2-0425-1B](https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct) | `olmo2` | compared |
+| [OLMoE-1B-7B-0125](https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct) | `olmoe` | compared |
 | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | `qwen3_5` | compared |
 | [Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B) | `qwen3_5` | compared |
 | [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) | `qwen3_5_moe` | compared |
@@ -66,41 +70,113 @@ UPDATE_DOCS=1 cargo test --test publishers          # checks the files, writes t
 | [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) | `qwen3_5` | compared |
 | [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | `qwen3_5` | compared |
 | [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | `qwen3_5` | compared |
+| [Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) | `qwen3_5_moe` | compared |
+| [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) | `qwen3_5` | compared |
+| [Qwen3-Coder-30B-A3B](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct) | `qwen3_moe` | compared |
 | [Qwen3-30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8) | `qwen3_moe` | compared |
 | [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) | `qwen3` | compared |
 | [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) | `qwen3` | compared |
+| [Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B) | `qwen3` | compared |
 | [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) | `qwen3` | compared |
 | [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) | `qwen3` | compared |
 | [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) | `qwen3` | compared |
+| [Seed-Coder-8B](https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct) | `llama` | compared |
+| [academic-ds-9B](https://huggingface.co/ByteDance-Seed/academic-ds-9B) | `deepseek_v3` | compared |
+| [gemma-4-E4B](https://huggingface.co/google/gemma-4-E4B-it) | `gemma4` | compared |
+| [gemma-4-E2B](https://huggingface.co/google/gemma-4-E2B-it) | `gemma4` | compared |
+| [granite-4.2-8b](https://huggingface.co/ibm-granite/granite-4.2-8b) | `granite` | compared |
+| [granite-4.2-3b](https://huggingface.co/ibm-granite/granite-4.2-3b) | `granite` | compared |
+| [granite-4.2-30b](https://huggingface.co/ibm-granite/granite-4.2-30b) | `granite` | compared |
+| [granite-swash-3b-a600m](https://huggingface.co/ibm-granite/granite-swash-3b-a600m) | `granitemoe_swa` | compared |
+| [granite-swash-2b](https://huggingface.co/ibm-granite/granite-swash-2b) | `granite_swa` | compared |
+| [granite-4.1-8b](https://huggingface.co/ibm-granite/granite-4.1-8b) | `granite` | compared |
+| [granite-4.1-3b](https://huggingface.co/ibm-granite/granite-4.1-3b) | `granite` | compared |
+| [granite-4.1-30b](https://huggingface.co/ibm-granite/granite-4.1-30b) | `granite` | compared |
+| [granite-4.0-h-350m](https://huggingface.co/ibm-granite/granite-4.0-h-350m) | `granitemoehybrid` | compared |
+| [granite-4.0-h-1b](https://huggingface.co/ibm-granite/granite-4.0-h-1b) | `granitemoehybrid` | compared |
+| [granite-4.0-350m](https://huggingface.co/ibm-granite/granite-4.0-350m) | `granitemoehybrid` | compared |
+| [granite-4.0-1b](https://huggingface.co/ibm-granite/granite-4.0-1b) | `granitemoehybrid` | compared |
+| [granite-4.0-micro](https://huggingface.co/ibm-granite/granite-4.0-micro) | `granitemoehybrid` | compared |
+| [granite-4.0-h-tiny](https://huggingface.co/ibm-granite/granite-4.0-h-tiny) | `granitemoehybrid` | compared |
+| [granite-4.0-h-small](https://huggingface.co/ibm-granite/granite-4.0-h-small) | `granitemoehybrid` | compared |
+| [granite-4.0-h-micro](https://huggingface.co/ibm-granite/granite-4.0-h-micro) | `granitemoehybrid` | compared |
+| [granite-3.3-8b](https://huggingface.co/ibm-granite/granite-3.3-8b-instruct) | `granite` | compared |
+| [granite-3.3-2b](https://huggingface.co/ibm-granite/granite-3.3-2b-instruct) | `granite` | compared |
+| [granite-3.2-8b](https://huggingface.co/ibm-granite/granite-3.2-8b-instruct) | `granite` | compared |
+| [granite-3.2-2b](https://huggingface.co/ibm-granite/granite-3.2-2b-instruct) | `granite` | compared |
+| [kanana-2-3b](https://huggingface.co/kakaocorp/kanana-2-3b-instruct) | `qwen3` | compared |
+| [kanana-1.5-8b](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505) | `llama` | compared |
+| [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) | `lfm3` | compared |
+| [LFM2.5-24B-A2B](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B) | `lfm2_moe` | compared |
+| [LFM2.5-2.6B](https://huggingface.co/LiquidAI/LFM2.5-2.6B) | `lfm2` | compared |
+| [LFM2.5-230M](https://huggingface.co/LiquidAI/LFM2.5-230M) | `lfm2` | compared |
+| [LFM2.5-8B-A1B](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B) | `lfm2_moe` | compared |
+| [LFM2.5-350M](https://huggingface.co/LiquidAI/LFM2.5-350M) | `lfm2` | compared |
+| [LFM2.5-1.2B](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct) | `lfm2` | compared |
+| [LFM2-8B-A1B](https://huggingface.co/LiquidAI/LFM2-8B-A1B) | `lfm2_moe` | compared |
+| [LFM2-2.6B](https://huggingface.co/LiquidAI/LFM2-2.6B) | `lfm2` | compared |
+| [LFM2-700M](https://huggingface.co/LiquidAI/LFM2-700M) | `lfm2` | compared |
+| [LFM2-350M](https://huggingface.co/LiquidAI/LFM2-350M) | `lfm2` | compared |
+| [LFM2-1.2B](https://huggingface.co/LiquidAI/LFM2-1.2B) | `lfm2` | compared |
+| [Devstral-Small-2-24B](https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512) | `ministral3` | compared |
+| [Ministral-3-8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512) | `ministral3` | compared |
+| [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512) | `ministral3` | compared |
+| [Ministral-3-14B](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512) | `ministral3` | compared |
+| [Nanbeige4.1-3B](https://huggingface.co/Nanbeige/Nanbeige4.1-3B) | `llama` | compared |
+| [Nanbeige4-3B](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511) | `llama` | compared |
+| [Nemotron-3-Nano-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16) | `nemotron_h` | compared |
+| [Nemotron-3-Nano-30B-A3B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16) | `nemotron_h` | compared |
+| [Nemotron-Nano-9B-v2](https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2) | `nemotron_h` | compared |
 | [gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) | `gpt_oss` | compared |
+| [MiniCPM5-2B](https://huggingface.co/openbmb/MiniCPM5-2B) | `llama` | compared |
+| [MiniCPM5-1B](https://huggingface.co/openbmb/MiniCPM5-1B) | `llama` | compared |
+| [GigaChat3.1-10B-A1.8B](https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-bf16) | `deepseek_v3` | compared |
+| [A.X-3.1-Light](https://huggingface.co/skt/A.X-3.1-Light) | `llama` | compared |
+| [Falcon-H1-Tiny-90M](https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct) | `falcon_h1` | compared |
+| [Falcon-H1-7B](https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct) | `falcon_h1` | compared |
+| [Falcon-H1-3B](https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct) | `falcon_h1` | compared |
+| [Falcon-H1-1.5B-Deep](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct) | `falcon_h1` | compared |
+| [Falcon-H1-1.5B](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct) | `falcon_h1` | compared |
+| [Falcon-H1-0.5B](https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct) | `falcon_h1` | compared |
+| [Tri-7B](https://huggingface.co/trillionlabs/Tri-7B) | `llama` | compared |
+| [Tri-1.9B](https://huggingface.co/trillionlabs/Tri-1.9B-Base) | `llama` | compared |
+| [Tri-0.5B](https://huggingface.co/trillionlabs/Tri-0.5B-Base) | `llama` | compared |
+| [YandexGPT-5-Lite-8B](https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct) | `llama` | compared |
+| [Olmo-3.1-32B](https://huggingface.co/allenai/Olmo-3.1-32B-Instruct) | `olmo3` | untested |
+| [FlexOlmo-7x7B-1T](https://huggingface.co/allenai/FlexOlmo-7x7B-1T) | `flex_olmo` | untested |
+| [OLMo-2-0325-32B](https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct) | `olmo2` | untested |
 | [Qwen3.8-2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B) | `qwen3_5_moe` | untested |
-| [Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) | `qwen3_5_moe` | untested |
-| [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) | `qwen3_5` | untested |
 | [Qwen3.5-122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B) | `qwen3_5_moe` | untested |
 | [Qwen3.5-397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B) | `qwen3_5_moe` | untested |
 | [Qwen3-Coder-Next](https://huggingface.co/Qwen/Qwen3-Coder-Next) | `qwen3_next` | untested |
 | [Qwen3-Next-80B-A3B](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct) | `qwen3_next` | untested |
-| [Qwen3-Coder-30B-A3B](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct) | `qwen3_moe` | untested |
 | [Qwen3-Coder-480B-A35B](https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct) | `qwen3_moe` | untested |
-| [Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B) | `qwen3` | untested |
 | [Qwen3-235B-A22B](https://huggingface.co/Qwen/Qwen3-235B-A22B) | `qwen3_moe` | untested |
 | [QwQ-32B](https://huggingface.co/Qwen/QwQ-32B) | `qwen2` | untested |
-| [Seed-Coder-8B](https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct) | `llama` | untested |
+| [DeepSeek-V3.1](https://huggingface.co/deepseek-ai/DeepSeek-V3.1) | `deepseek_v3` | untested |
+| [DeepSeek-V3-0324](https://huggingface.co/deepseek-ai/DeepSeek-V3-0324) | `deepseek_v3` | untested |
+| [DeepSeek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1) | `deepseek_v3` | untested |
+| [gemma-4-12B](https://huggingface.co/google/gemma-4-12B-it) | `gemma4_unified` | untested |
+| [gemma-4-31B](https://huggingface.co/google/gemma-4-31B-it) | `gemma4` | untested |
+| [gemma-4-26B-A4B](https://huggingface.co/google/gemma-4-26B-A4B-it) | `gemma4` | untested |
 | [K2-V2](https://huggingface.co/IFM/K2-V2-Instruct) | `llama` | untested |
-| [kanana-2-3b](https://huggingface.co/kakaocorp/kanana-2-3b-instruct) | `qwen3` | untested |
-| [kanana-1.5-8b](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505) | `llama` | untested |
+| [kanana-2-30b-a3b](https://huggingface.co/kakaocorp/kanana-2-30b-a3b-instruct-2601) | `deepseek_v3` | untested |
 | [kanana-1.5-2.1b](https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505) | `llama` | untested |
-| [Nanbeige4.1-3B](https://huggingface.co/Nanbeige/Nanbeige4.1-3B) | `llama` | untested |
-| [Nanbeige4-3B](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511) | `llama` | untested |
+| [LFM2-24B-A2B](https://huggingface.co/LiquidAI/LFM2-24B-A2B) | `lfm2_moe` | untested |
+| [Mistral-Medium-3.5-128B](https://huggingface.co/mistralai/Mistral-Medium-3.5-128B) | `ministral3` | untested |
+| [Devstral-2-123B](https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512) | `ministral3` | untested |
+| [Magistral-Small](https://huggingface.co/mistralai/Magistral-Small-2509) | `mistral` | untested |
+| [Mistral-Small-3.2-24B](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506) | `mistral` | untested |
+| [Mistral-Small-3.1-24B](https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503) | `mistral` | untested |
+| [Mistral-Small-3-24B](https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501) | `mistral` | untested |
+| [Moonlight-16B-A3B](https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct) | `deepseek_v3` | untested |
+| [Nemotron-3.5-Lightning-30B-A3B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16) | `nemotron_h` | untested |
+| [Nemotron-3-Ultra-550B-A55B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16) | `nemotron_h` | untested |
+| [Nemotron-3-Super-120B-A12B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16) | `nemotron_h` | untested |
 | [gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b) | `gpt_oss` | untested |
-| [MiniCPM5-2B](https://huggingface.co/openbmb/MiniCPM5-2B) | `llama` | untested |
-| [MiniCPM5-1B](https://huggingface.co/openbmb/MiniCPM5-1B) | `llama` | untested |
+| [GigaChat3.1-702B-A36B](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-bf16) | `deepseek_v3` | untested |
 | [A.X-3.1](https://huggingface.co/skt/A.X-3.1) | `llama` | untested |
-| [A.X-3.1-Light](https://huggingface.co/skt/A.X-3.1-Light) | `llama` | untested |
-| [Tri-7B](https://huggingface.co/trillionlabs/Tri-7B) | `llama` | untested |
-| [Tri-1.9B](https://huggingface.co/trillionlabs/Tri-1.9B-Base) | `llama` | untested |
-| [Tri-0.5B](https://huggingface.co/trillionlabs/Tri-0.5B-Base) | `llama` | untested |
-| [YandexGPT-5-Lite-8B](https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct) | `llama` | untested |
+| [Falcon-H1-34B](https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct) | `falcon_h1` | untested |
 
 ## Refused because of a setting
 
@@ -116,34 +192,24 @@ UPDATE_DOCS=1 cargo test --test publishers          # checks the files, writes t
 
 ## Types without code
 
-There are 142. These are used by at least four models:
+There are 123. These are used by at least four models:
 
 | Type | Models | |
 |---|---|---|
-| `granite` | 10 | granite-4.2-8b, granite-4.2-3b, granite-4.2-30b, granite-4.1-8b, granite-4.1-3b, granite-4.1-30b, granite-3.3-8b, granite-3.3-2b, granite-3.2-8b, granite-3.2-2b |
 | `bailing_hybrid` | 9 | Ling-3.3-flash, Ling-3.2-flash, Ling-3.2-air, Ling-3.1-flash, Ling-3.0-tiny, Ling-3.0-flash, Ling-2.6-1T, Ling-2.6-flash, Ling-2.5-1T |
-| `deepseek_v3` | 8 | academic-ds-9B, DeepSeek-V3.1, DeepSeek-V3-0324, DeepSeek-R1, kanana-2-30b-a3b, Moonlight-16B-A3B, GigaChat3.1-702B-A36B, GigaChat3.1-10B-A1.8B |
-| `granitemoehybrid` | 8 | granite-4.0-h-350m, granite-4.0-h-1b, granite-4.0-350m, granite-4.0-1b, granite-4.0-micro, granite-4.0-h-tiny, granite-4.0-h-small, granite-4.0-h-micro |
-| `lfm2` | 8 | LFM2.5-2.6B, LFM2.5-230M, LFM2.5-350M, LFM2.5-1.2B, LFM2-2.6B, LFM2-700M, LFM2-350M, LFM2-1.2B |
-| `falcon_h1` | 7 | Falcon-H1-Tiny-90M, Falcon-H1-7B, Falcon-H1-3B, Falcon-H1-34B, Falcon-H1-1.5B-Deep, Falcon-H1-1.5B, Falcon-H1-0.5B |
 | `bailing_moe` | 6 | Ling-1T, Ling-flash-2.0, Ling-mini-2.0, Ling-lite-1.5, Ling-plus, Ling-lite |
 | `k2_horizon` | 6 | K2-Horizon-MoVA-36B-A4B, K2-Horizon-7B, K2-Horizon-375B-A23B, K2-Horizon-32B, K2-Horizon-3.7B, K2-Horizon-0.9B |
-| `ministral3` | 6 | Mistral-Medium-3.5-128B, Devstral-Small-2-24B, Devstral-2-123B, Ministral-3-8B, Ministral-3-3B, Ministral-3-14B |
-| `nemotron_h` | 6 | Nemotron-3.5-Lightning-30B-A3B, Nemotron-3-Ultra-550B-A55B, Nemotron-3-Super-120B-A12B, Nemotron-3-Nano-4B, Nemotron-3-Nano-30B-A3B, Nemotron-Nano-9B-v2 |
 | `apertus` | 5 | Apertus-v1.1-1.5B, Apertus-v1.1-4B, Apertus-v1.1-0.5B, Apertus-70B, Apertus-8B |
 | `gemma3` | 5 | gemma-3-270m, gemma-3-1b, gemma-3-27b, gemma-3-12b, gemma-3-4b |
 | `jamba` | 5 | Jamba2-Mini, Jamba2-3B, Jamba-Reasoning-3B, Jamba-Large-1.7, Jamba-Mini-1.7 |
 | `olmicro` | 5 | olmicro-810m, olmicro-450m, olmicro-275m, olmicro-2.7b, olmicro-1.4b |
-| `gemma4` | 4 | gemma-4-31B, gemma-4-26B-A4B, gemma-4-E4B, gemma-4-E2B |
 | `glm4_moe` | 4 | GLM-4.7, GLM-4.6, GLM-4.5-Air, GLM-4.5 |
 | `glm_moe_dsa` | 4 | GLM-5.3, GLM-5.2, GLM-5.1, GLM-5 |
 | `hunyuan_v1_dense` | 4 | Hunyuan-7B, Hunyuan-4B, Hunyuan-1.8B, Hunyuan-0.5B |
 | `kimi_k2` | 4 | Kimi-K2.7-Code, Kimi-K2.6, Kimi-K2.5, Kimi-K2 |
 | `laguna` | 4 | Laguna-S-2.1, Laguna-XS-2.1, Laguna-M.1, Laguna-XS.2 |
-| `lfm2_moe` | 4 | LFM2.5-24B-A2B, LFM2.5-8B-A1B, LFM2-24B-A2B, LFM2-8B-A1B |
 | `mimo_v2` | 4 | MiMo-V2.6-Pro, MiMo-V2.6-Flash, MiMo-V2.5-Pro, MiMo-V2.5 |
 | `minimax_m2` | 4 | MiniMax-M2.7, MiniMax-M2.5, MiniMax-M2.1, MiniMax-M2 |
-| `mistral` | 4 | Magistral-Small, Mistral-Small-3.2-24B, Mistral-Small-3.1-24B, Mistral-Small-3-24B |
 | `plamo2` | 4 | plamo-2.1-2b, plamo-2.1-8b, plamo-2-8b, plamo-2-1b |
 | `spark2_5` | 4 | Spark-X2.6-4B, Spark-X2.6-1.7B, Spark-X2.5-4B, Spark-X2.5-1.7B |
 

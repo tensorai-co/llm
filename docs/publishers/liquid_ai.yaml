@@ -11,7 +11,7 @@ models:
     context: 262144
     layers: [conv, full_attention, sliding_attention]
     weights: [BF16, NVFP4, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2.5-24B-A2B
     page: LiquidAI/LFM2.5-24B-A2B
@@ -22,7 +22,7 @@ models:
     experts: 64
     layers: [conv, full_attention]
     weights: [BF16, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2.5-2.6B
     page: LiquidAI/LFM2.5-2.6B
@@ -32,7 +32,7 @@ models:
     context: 131072
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2.5-230M
     page: LiquidAI/LFM2.5-230M
@@ -42,7 +42,7 @@ models:
     context: 128000
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2.5-8B-A1B
     page: LiquidAI/LFM2.5-8B-A1B
@@ -53,7 +53,7 @@ models:
     experts: 32
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2.5-350M
     page: LiquidAI/LFM2.5-350M
@@ -63,7 +63,7 @@ models:
     context: 128000
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2-24B-A2B
     page: LiquidAI/LFM2-24B-A2B
@@ -74,7 +74,7 @@ models:
     experts: 64
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: untested
 
   - name: LFM2.5-1.2B
     page: LiquidAI/LFM2.5-1.2B-Instruct
@@ -84,7 +84,7 @@ models:
     context: 128000
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2-8B-A1B
     page: LiquidAI/LFM2-8B-A1B
@@ -95,7 +95,7 @@ models:
     experts: 32
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2-2.6B
     page: LiquidAI/LFM2-2.6B
@@ -105,7 +105,7 @@ models:
     context: 128000
     layers: [conv, full_attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2-700M
     page: LiquidAI/LFM2-700M
@@ -114,7 +114,7 @@ models:
     parameters: 742M
     context: 128000
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2-350M
     page: LiquidAI/LFM2-350M
@@ -123,7 +123,7 @@ models:
     parameters: 354M
     context: 128000
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: LFM2-1.2B
     page: LiquidAI/LFM2-1.2B
@@ -132,4 +132,4 @@ models:
     parameters: 1.17B
     context: 128000
     weights: [BF16, GGUF]
-    support: planned
+    support: compared

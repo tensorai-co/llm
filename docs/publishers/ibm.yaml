@@ -10,7 +10,7 @@ models:
     parameters: 8.79B
     context: 131072
     weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.2-3b
     page: ibm-granite/granite-4.2-3b
@@ -19,7 +19,7 @@ models:
     parameters: 3.66B
     context: 131072
     weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.2-30b
     page: ibm-granite/granite-4.2-30b
@@ -28,7 +28,7 @@ models:
     parameters: 29.3B
     context: 131072
     weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-swash-3b-a600m
     page: ibm-granite/granite-swash-3b-a600m
@@ -39,7 +39,7 @@ models:
     experts: 48
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: granite-swash-2b
     page: ibm-granite/granite-swash-2b
@@ -49,7 +49,7 @@ models:
     context: 8192
     layers: [full_attention, sliding_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: granite-4.1-8b
     page: ibm-granite/granite-4.1-8b
@@ -58,7 +58,7 @@ models:
     parameters: 8.79B
     context: 131072
     weights: [BF16, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.1-3b
     page: ibm-granite/granite-4.1-3b
@@ -67,7 +67,7 @@ models:
     parameters: 3.4B
     context: 131072
     weights: [BF16, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.1-30b
     page: ibm-granite/granite-4.1-30b
@@ -76,7 +76,7 @@ models:
     parameters: 28.9B
     context: 131072
     weights: [BF16, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-h-350m
     page: ibm-granite/granite-4.0-h-350m
@@ -86,7 +86,7 @@ models:
     context: 32768
     layers: [attention, mamba]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-h-1b
     page: ibm-granite/granite-4.0-h-1b
@@ -96,7 +96,7 @@ models:
     context: 131072
     layers: [attention, mamba]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-350m
     page: ibm-granite/granite-4.0-350m
@@ -106,7 +106,7 @@ models:
     context: 32768
     layers: [attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-1b
     page: ibm-granite/granite-4.0-1b
@@ -116,7 +116,7 @@ models:
     context: 131072
     layers: [attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-micro
     page: ibm-granite/granite-4.0-micro
@@ -126,7 +126,7 @@ models:
     context: 131072
     layers: [attention]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-h-tiny
     page: ibm-granite/granite-4.0-h-tiny
@@ -137,7 +137,7 @@ models:
     experts: 64
     layers: [attention, mamba]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-h-small
     page: ibm-granite/granite-4.0-h-small
@@ -148,7 +148,7 @@ models:
     experts: 72
     layers: [attention, mamba]
     weights: [BF16, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-4.0-h-micro
     page: ibm-granite/granite-4.0-h-micro
@@ -158,7 +158,7 @@ models:
     context: 131072
     layers: [attention, mamba]
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-3.3-8b
     page: ibm-granite/granite-3.3-8b-instruct
@@ -167,7 +167,7 @@ models:
     parameters: 8.17B
     context: 131072
     weights: [BF16, FP8, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-3.3-2b
     page: ibm-granite/granite-3.3-2b-instruct
@@ -176,7 +176,7 @@ models:
     parameters: 2.53B
     context: 131072
     weights: [BF16, GGUF]
-    support: planned
+    support: compared
 
   - name: granite-3.2-8b
     page: ibm-granite/granite-3.2-8b-instruct
@@ -185,7 +185,7 @@ models:
     parameters: 8.17B
     context: 131072
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: granite-3.2-2b
     page: ibm-granite/granite-3.2-2b-instruct
@@ -194,4 +194,4 @@ models:
     parameters: 2.53B
     context: 131072
     weights: [BF16]
-    support: planned
+    support: compared

@@ -1,0 +1,31 @@
+use nn::Device;
+
+use crate::{
+    Result,
+    config::{Settings, Sizes},
+    layers::{AttentionConfig, Rope},
+};
+
+/// The settings of all Mistral models without experts.
+pub(super) struct Config {
+    pub sizes: Sizes,
+    pub attention: AttentionConfig,
+    /// Values between the two layers of the feed-forward part
+    pub inner: usize,
+}
+
+impl Config {
+    pub fn read(mut settings: Settings, device: &Device) -> Result<Self> {
+        let sizes = Sizes::read(&mut settings)?;
+        let rope = Rope::read(&mut settings, &sizes, device)?;
+        settings.only("hidden_act", "silu")?;
+        settings.no_sliding_window(sizes.layers)?;
+        let config = Self {
+            attention: AttentionConfig::new(&sizes, rope),
+            inner: settings.size("intermediate_size")?,
+            sizes,
+        };
+        settings.finish()?;
+        Ok(config)
+    }
+}

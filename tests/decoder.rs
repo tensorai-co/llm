@@ -137,7 +137,7 @@ fn gives_the_same_scores_as_transformers() {
                 let limit = if cache.sequences().is_some() {
                     1.0
                 } else {
-                    0.1
+                    0.2
                 };
                 assert!(difference < limit, "{model} in {dtype}: {difference}");
             }

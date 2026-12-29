@@ -116,7 +116,7 @@ models:
     experts: 256
     layers: [full_attention, linear_attention]
     weights: [BF16, GPTQ, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3.5-27B
     page: Qwen/Qwen3.5-27B
@@ -126,7 +126,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16, GPTQ, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3.5-122B-A10B
     page: Qwen/Qwen3.5-122B-A10B
@@ -178,7 +178,7 @@ models:
     context: 262144
     experts: 128
     weights: [BF16, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3-Coder-480B-A35B
     page: Qwen/Qwen3-Coder-480B-A35B-Instruct
@@ -225,7 +225,7 @@ models:
     parameters: 32.8B
     context: 40960
     weights: [BF16, AWQ, GGUF, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3-235B-A22B
     page: Qwen/Qwen3-235B-A22B

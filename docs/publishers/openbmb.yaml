@@ -20,7 +20,7 @@ models:
     parameters: 2.52B
     context: 131072
     weights: [BF16, GPTQ, GGUF]
-    support: untested
+    support: compared
 
   - name: MiniCPM5-1B
     page: openbmb/MiniCPM5-1B
@@ -29,7 +29,7 @@ models:
     parameters: 1.08B
     context: 131072
     weights: [BF16, GGUF]
-    support: untested
+    support: compared
 
   - name: MiniCPM-SALA
     page: openbmb/MiniCPM-SALA

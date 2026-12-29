@@ -5,36 +5,31 @@ runs and is checked.
 
 ## Start here
 
-Where work stopped on 2026-12-28, in the order to go on.
+Where work stopped on 2026-12-29, in the order to go on.
 
-1. **Find out why Qwen3.5-35B-A3B-FP8 differs.** In `F32` it gives the same best token
-   for 1,300 of 1,310 positions, with an average error of 0.119. Qwen3.6-35B-A3B-FP8 has
-   the same settings and matches exactly, so the difference is probably in the files or in
-   how the reference reads them. Compare the names, types and shapes of the weights in the
-   two first, which needs only the start of each file. Then compare layer by layer.
-   Version `9d1823d`.
-2. **Compare the rest of what fits into 48 GB:** Qwen3-Coder-30B-A3B-Instruct-FP8,
-   Qwen3-32B-FP8 and Qwen3.5-27B-FP8.
-3. **Compare the first 8 layers of Qwen3-Next-80B-A3B-FP8 and QwQ-32B.** Copy the weights
-   of these layers into a smaller model, and set `num_hidden_layers` to 8. The whole models
-   need a GPU with 96 GB, and so does Qwen3-Coder-Next.
-4. **Measure Qwen3-30B-A3B-FP8 again in `BF16`.** Its numbers in [MODELS.md](MODELS.md)
-   come from before a fix in `nn`: 8-bit experts could be used before they had arrived in
-   the GPU's fast memory. 4-bit weights, as in gpt-oss, were not affected.
-5. **Measure speed** for one Qwen3.5 model without experts and one with, next to vLLM and
-   llama.cpp, for the [README](../README.md#speed). Install vLLM before any downloads, in
-   its own environment. It needs more than 10 GB of disk.
-6. **Try [`chat`](../examples/chat.rs)** with a Qwen3.5 model. So far only scores and
-   tokens were compared, not whole answers.
-7. **Qwen4** (`qwen4_moe` and `qwen4_exp`). New parts: sparse attention, where a small
+1. **Compare the models that need more than 48 GB,** in one session on a GPU with about
+   140 GB: Qwen3-Next-80B, Qwen3-Coder-Next, QwQ-32B, Qwen3.5-122B, gpt-oss-120b, the
+   larger Gemma 4 models, and Mistral Small 3 with Magistral Small. For some of them, the
+   first layers [match already](MODELS.md).
+2. **Qwen4** (`qwen4_moe` and `qwen4_exp`). Best before the session above, so that it can be
+   compared in the same one. New parts: sparse attention, where a small
    index picks the keys to look at (`indexer_*`), hyper-connections (`hc_*`), a table for
    short groups of tokens (`ngram_*`, `ple_*`), and `sigmoid` in place of `silu` for the
    gates of linear attention (`output_gate_type`). By the settings, the table has about 20
    of the 57 billion values, and each token needs only a few of its rows. It could stay in
    main memory, and Qwen4-35B-A3B in FP8 might then fit into 48 GB. This is not tested.
-
-After Alibaba come Google and DeepSeek. The largest models, from Qwen3.5-122B on, need
-several GPUs.
+3. **Gemma 3** (`gemma3_text`). Its files can only be downloaded after accepting a form, so
+   this needs an account on Hugging Face.
+4. **`deepseek_v32` and `deepseek_v4`,** the newer models from DeepSeek. Each is far
+   too large for one GPU, so only the first layers can be compared. The attention with
+   compressed keys and values is there (`layers::LatentAttention`). New is a small index
+   that picks the keys to look at, and Qwen4 has one, too. After that, Microsoft (`phi3`,
+   `phimoe`).
+5. **Mistral Small 4** (`mistral4`) and the larger Mistral models. NVIDIA's NVFP4 weights,
+   with 4 bits, and its `nemotron_flash`, `dory` and `dory2`. Ai2's `olmicro`,
+   for which Transformers has no code to compare with.
+6. **`tiktoken.model`.** Moonlight-16B-A3B is of the type `deepseek_v3`, but has only this
+   file for its tokenizer. That is work for `tokenizer`.
 
 **Tips for the GPU machine:** check the settings of a model with its `config.json` before
 downloading it. Download the next model while the last one is compared, and keep the files
@@ -52,9 +47,10 @@ parameter, so 48 GB are enough for about 10 billion. Set `HF_HUB_OFFLINE=1` and
       compares its speed with vLLM and llama.cpp.
 - [x] **4. Text:** `Model` chats, with chat templates, streaming, stop words and separate
       reasoning. [MODELS.md](MODELS.md#chat-templates) says how it was compared.
-- [ ] **5. All models of one publisher after the other.** Alibaba comes first. The
-      code for Qwen3.5 to Qwen3.8, Qwen3-Next and QwQ is there, with linear attention and
-      a state of fixed size for each request. [What is left](#start-here) is above.
+- [ ] **5. All models of one publisher after the other.** The
+      code for Alibaba (without Qwen4), IBM, Google's Gemma 4, TII, Liquid AI, DeepSeek V3
+      and R1, and most of Mistral, NVIDIA and Ai2 is there.
+      [What is left](#start-here) is above.
 - [ ] **6. Shared beginnings:** requests that start the same way use the same
       cache pages. Models with a state also need a copy of it at the right places.
 - [ ] **7. Agents:** tool calls and answers that follow a schema.
@@ -64,10 +60,16 @@ Later, in no fixed order: several GPUs, pictures, guessing several tokens at onc
 
 Smaller things:
 
+- [ ] A smaller cache for DeepSeek's attention. It has a key and a value for each head,
+      which are 12,288 values for each position and layer of GigaChat 3.1. The compressed
+      form has 576. For that, `attention` in `nn` has to be fast with heads of this size.
 - [ ] Models with experts are slower than in vLLM and llama.cpp. About half of the
       time goes into the products with the experts' matrices, which is work for
       `nn`. The rest is about 900 small GPU calls for each step of gpt-oss-20b.
       Joining some of them would help.
+- [ ] In `BF16`, the fast kernels sometimes round worse than the portable ones, and so does
+      Transformers. [MODELS.md](MODELS.md) has numbers for Gemma 4 E2B and LFM2.5-8B-A1B.
+      The operation that causes most of it is not known yet.
 - [ ] Faster random sampling. With 64 requests at once, Qwen3-0.6B writes 7,300 tokens
       per second when it always takes the most likely one, 6,200 with `top_k` and 4,400
       with only `top_p`, which sorts the whole vocabulary.

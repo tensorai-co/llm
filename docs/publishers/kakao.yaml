@@ -11,7 +11,7 @@ models:
     context: 32768
     layers: [full_attention]
     weights: [BF16]
-    support: untested
+    support: compared
 
   - name: kanana-2-1.3b
     page: kakaocorp/kanana-2-1.3b-instruct
@@ -31,7 +31,7 @@ models:
     context: 32768
     experts: 128
     weights: [BF16]
-    support: planned
+    support: untested
 
   - name: kanana-1.5-15.7b-a3b
     page: kakaocorp/kanana-1.5-15.7b-a3b-instruct
@@ -50,7 +50,7 @@ models:
     parameters: 8.03B
     context: 32768
     weights: [BF16]
-    support: untested
+    support: compared
 
   - name: kanana-1.5-2.1b
     page: kakaocorp/kanana-1.5-2.1b-instruct-2505

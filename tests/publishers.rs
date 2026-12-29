@@ -106,10 +106,12 @@ fn every_fact_agrees_with_the_code() {
             assert!(*model["added"] >= *"2025", "{page} is too old");
 
             let has_code = model.get("type").is_some_and(|t| types.contains(&&**t));
-            // The small version of the same model counts, too.
+            // Another version of the same weights counts, too.
+            let base = page.trim_end_matches("-BF16").trim_end_matches("-bf16");
             let is_page = |url: &str| {
-                let rest = url.strip_prefix(&format!("https://huggingface.co/{page}"));
-                rest.is_some_and(|rest| rest.starts_with('/') || rest.starts_with("-FP8/"))
+                let rest = url.strip_prefix(&format!("https://huggingface.co/{base}"));
+                let ends = ["/", "-FP8/", "-fp8/", "-BF16/", "-bf16/"];
+                rest.is_some_and(|rest| ends.iter().any(|end| rest.starts_with(end)))
             };
             let is_compared = compared.iter().any(|url| is_page(url));
             let is_refused = model.contains_key("unknown_settings");

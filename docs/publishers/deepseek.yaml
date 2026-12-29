@@ -51,7 +51,7 @@ models:
     context: 163840
     experts: 256
     weights: [FP8]
-    support: planned
+    support: untested
 
   - name: DeepSeek-V3-0324
     page: deepseek-ai/DeepSeek-V3-0324
@@ -61,7 +61,7 @@ models:
     context: 163840
     experts: 256
     weights: [FP8]
-    support: planned
+    support: untested
 
   - name: DeepSeek-R1
     page: deepseek-ai/DeepSeek-R1
@@ -71,4 +71,4 @@ models:
     context: 163840
     experts: 256
     weights: [FP8]
-    support: planned
+    support: untested

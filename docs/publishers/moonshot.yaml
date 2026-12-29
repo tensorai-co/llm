@@ -81,4 +81,4 @@ models:
     context: 8192
     experts: 64
     weights: [BF16]
-    support: planned
+    support: untested

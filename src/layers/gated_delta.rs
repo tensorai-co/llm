@@ -8,7 +8,7 @@ use nn::{
 use crate::{
     Error, Result,
     config::{Settings, Sizes},
-    decoder::{LayerCache, Mixer, Per, Room},
+    decoder::{LayerCache, Mixer, Per, Room, times},
     weights::Weights,
 };
 
@@ -19,6 +19,8 @@ pub(crate) enum Inputs {
     Separate,
     /// In two layers, where everything for one key head is next to each other
     ByHead,
+    /// Each part in a layer of its own
+    Single,
 }
 
 /// What differs between models in [`GatedDelta`].
@@ -34,6 +36,8 @@ pub(crate) struct GatedDeltaConfig {
     /// For the results
     pub eps: f32,
     pub inputs: Inputs,
+    /// The fastest that a head can learn. Above 1, new values can turn old ones around.
+    pub fastest: f32,
 }
 
 impl GatedDeltaConfig {
@@ -47,6 +51,7 @@ impl GatedDeltaConfig {
             window: settings.size("linear_conv_kernel_dim")?,
             eps: sizes.norm.eps,
             inputs,
+            fastest: 1.0,
         };
         if !config.heads.is_multiple_of(config.key_heads) {
             let message = "`linear_num_key_heads` does not divide `linear_num_value_heads`";
@@ -110,7 +115,20 @@ impl GatedDelta {
         let [keys, _, values, _] = sizes;
         let channels = 2 * keys + values;
         let name = |part: &str| format!("{name}.{part}");
+        let mut mixing = vec![(name("conv1d"), channels)];
         let (input, rates) = match config.inputs {
+            Inputs::Single => {
+                let input = [("q", keys), ("k", keys), ("v", values), ("g", values)];
+                let input = input.map(|(part, out)| (name(&format!("{part}_proj")), out));
+                let rates = [(name("b_proj"), heads), (name("a_proj"), heads)];
+                let parts = [("q", keys), ("k", keys), ("v", values)];
+                let parts = parts.map(|(part, out)| (name(&format!("{part}_conv1d")), out));
+                mixing = parts.to_vec();
+                (
+                    weights.joined(&input, hidden, false)?,
+                    weights.joined(&rates, hidden, false)?,
+                )
+            }
             Inputs::Separate => {
                 let input = [(name("in_proj_qkv"), channels), (name("in_proj_z"), values)];
                 let rates = [(name("in_proj_b"), heads), (name("in_proj_a"), heads)];
@@ -128,11 +146,6 @@ impl GatedDelta {
                 )
             }
         };
-        // The file has the positions of each channel next to each other.
-        let mixing = weights.tensor(&name("conv1d.weight"), &[channels, 1, window])?;
-        let mixing = mixing.reshape([channels, window])?.transpose(0, 1)?;
-        let packed = Tensor::zeros([window, channels], weights.dtype(), weights.device())?;
-        packed.copy_from(&mixing)?;
         // These have to be exact, because small changes add up from step to step.
         let exact = |part| weights.tensor_as(&name(part), &[heads], DType::F32);
         let norm = RmsNorm::new(
@@ -142,7 +155,7 @@ impl GatedDelta {
         Ok(Self {
             input,
             rates,
-            mixing: packed,
+            mixing: weights.convolution(&mixing, window)?,
             forget_bias: exact("dt_bias")?,
             forget_scale: affine(&exp(&exact("A_log")?)?, -1.0, 0.0)?,
             norm,
@@ -180,7 +193,8 @@ impl Mixer for GatedDelta {
         let v = part(2 * keys, heads, value_dim)?;
 
         let rates = self.rates.forward(x)?;
-        let learn = sigmoid(&rates.slice(1, 0..heads)?)?.cast(DType::F32)?;
+        let learn = sigmoid(&rates.slice(1, 0..heads)?)?;
+        let learn = times(learn, self.config.fastest)?.cast(DType::F32)?;
         let forget = rates.slice(1, heads..2 * heads)?.cast(DType::F32)?;
         let forget = softplus(&add(&forget, &self.forget_bias)?)?;
         let keep = exp(&mul(&forget, &self.forget_scale)?)?;

@@ -1,0 +1,13 @@
+//! Olmo 3 from Ai2. Most layers see only a part of the earlier positions.
+
+use super::{ModelKind, olmo2};
+use crate::chat::think;
+
+pub(super) const MODEL: ModelKind = ModelKind {
+    model_type: "olmo3",
+    compared: &[
+        "https://huggingface.co/allenai/Olmo-3-7B-Instruct/tree/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc",
+    ],
+    build: olmo2::build,
+    format: think,
+};

@@ -39,7 +39,7 @@ models:
     parameters: 7.53B
     context: 32768
     weights: [F32]
-    support: untested
+    support: compared
 
   - name: Tri-21B
     page: trillionlabs/Tri-21B
@@ -57,7 +57,7 @@ models:
     parameters: 1.81B
     context: 4096
     weights: [BF16]
-    support: untested
+    support: compared
 
   - name: Tri-0.5B
     page: trillionlabs/Tri-0.5B-Base
@@ -66,4 +66,4 @@ models:
     parameters: 472M
     context: 4096
     weights: [BF16]
-    support: untested
+    support: compared
