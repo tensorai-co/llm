@@ -4,21 +4,23 @@ mod config;
 mod experts;
 
 use self::{config::Config, experts::Experts};
-use super::Model;
+use super::ModelKind;
 use crate::{
     Decoder, Result,
+    chat::think,
     config::Settings,
     decoder::FeedForward,
     layers::{Attention, Gated},
     weights::Weights,
 };
 
-pub(super) const MODEL: Model = Model {
+pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "qwen3_moe",
     compared: &[
         "https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8/tree/d206ba732169f29bb77fbf80fc2c4b81d4d30782",
     ],
     build,
+    format: think,
 };
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {

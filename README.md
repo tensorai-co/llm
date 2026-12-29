@@ -2,8 +2,19 @@
 
 Run large language models in Rust, on NVIDIA GPUs and CPUs.
 
-**This is an early version.** It runs many requests at once, but only with token
-numbers: they go in, and new ones come out. Text and chat come next. See
+```rust,no_run
+use llm::Model;
+
+fn main() -> llm::Result<()> {
+    let model = Model::open("models/Qwen3-0.6B")?;
+    let reply = model.chat("Why is the sky blue?").wait()?;
+    println!("{}", reply.text());
+    Ok(())
+}
+```
+
+**This is an early version.** It chats with a few kinds of models, and runs many requests
+at once. Tool calls and answers that follow a schema come later. See
 [the plan](docs/TODO.md).
 
 ## What is llm?
@@ -12,9 +23,11 @@ A language model reads text as a list of numbers, called tokens, and predicts
 which token comes next. `llm` opens a model folder, as published on Hugging Face,
 and runs it. No Python is needed.
 
-It builds on two smaller libraries:
+It builds on smaller libraries:
 
 - [`safetensors`](https://github.com/tensorai-co/safetensors) reads the files.
+- [`tokenizer`](https://github.com/tensorai-co/tokenizer) turns text into tokens, and
+  back.
 - [`nn`](https://github.com/tensorai-co/nn) does the math, with the fastest
   version for each GPU.
 - [`hf`](https://github.com/tensorai-co/hf) finds and downloads models. It is
@@ -41,14 +54,121 @@ the first two.
 
 ## Use it
 
-An `Engine` runs any number of requests with one model:
+`Model::open` takes a model folder, as published on Hugging Face, and runs it on the
+first GPU, or else on the CPU. Open a model once and share it: clones are cheap, and any
+thread can use them. Requests that arrive together run together, which is much faster
+than one after the other.
+
+### Show the answer as it is written
+
+```rust,no_run
+use llm::{Event, Message, Model};
+
+fn main() -> llm::Result<()> {
+    let model = Model::open("models/Qwen3-0.6B")?;
+    let messages = [
+        Message::system("Answer in one sentence."),
+        Message::user("Why is the sky blue?"),
+    ];
+
+    for event in model.chat(messages).max_tokens(500).stream()? {
+        match event? {
+            Event::Reasoning(_) => {} // what the model thinks before it answers
+            Event::Text(text) => print!("{text}"),
+            Event::Done(summary) => println!("\n{} tokens", summary.tokens),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+```
+
+Dropping the stream cancels the request. To continue a chat, add `reply.message()` and
+the next question to the messages.
+
+### In async code
+
+The same calls work with `await`, and need no particular runtime.
+
+```rust,no_run
+use llm::{Event, Model};
+
+async fn answer(model: &Model) -> llm::Result<String> {
+    let reply = model.chat("Why is the sky blue?").await?;
+    Ok(reply.into_text())
+}
+
+async fn print(model: &Model) -> llm::Result<()> {
+    let mut events = model.chat("Tell me a story.").stream()?;
+    while let Some(event) = events.recv().await {
+        if let Event::Text(text) = event? {
+            print!("{text}");
+        }
+    }
+    Ok(())
+}
+```
+
+### Settings
+
+| | |
+|---|---|
+| `max_tokens(500)` | The most new tokens, with reasoning |
+| `temperature(0.6)`, `top_k(20)`, `top_p(0.95)` | How much is left to chance |
+| `seed(7)` | Makes the choices repeatable |
+| `stop(["\n\n"])` | Ends the answer before any of these words |
+| `template_value("enable_thinking", false)` | A value for the model's chat template. This one turns off reasoning in Qwen3 |
+
+Without them, the model runs as its publisher recommends in `generation_config.json`.
+`Model::options()` chooses the device, the type and the memory. By default, a model runs
+in `BF16` and uses up to 90% of the GPU's memory. What the model does not need becomes the
+cache. If it gets full, the newest requests wait and continue later.
+
+### Text from users
+
+Chats are written with control tokens such as `<|im_start|>`, which say who is speaking.
+In `llm`, nothing in a message can become such a token, so nobody can add a message in the
+name of somebody else. Transformers, for example, does not prevent that by default.
+
+It does not make a model careful. It still reads everything a user writes, and may follow
+instructions that you did not expect.
+
+### Without a chat
+
+`model.complete("Once upon a time")` continues a text as it is. This is for models that
+were not trained to chat.
+
+### Models by name
+
+With the feature `hf`, a name is enough. The model is downloaded the first time:
+
+```rust,ignore
+let model = Model::from_hf("Qwen/Qwen3-0.6B")?;
+```
+
+For the models [below](#models) that were compared with Transformers, this gets
+exactly the version that was compared. `Qwen/Qwen3-0.6B@main` gets the newest one.
+
+## Below Model
+
+There are three levels, each built on the next.
+
+| Type | In | Out |
+|---|---|---|
+| `Model` | Messages or text | Text and reasoning |
+| `Engine` | Token numbers | Token numbers |
+| `Decoder` | One batch of tokens | Scores for the next token |
+
+### Many requests with tokens
+
+An `Engine` runs any number of requests with one model. `model.engine()` has the one that
+a `Model` uses.
 
 ```rust,no_run
 use llm::{Decoder, Engine, Request};
 
 fn main() -> llm::Result<()> {
-    let model = Decoder::open("models/Qwen3-0.6B")?; // the first GPU, or else the CPU
-    let engine = Engine::start(model)?;
+    let engine = Engine::start(Decoder::open("models/Qwen3-0.6B")?)?;
 
     let prompt = [785, 6722, 315, 9625, 374]; // "The capital of France is"
     let request = Request::new(prompt).max_tokens(20).temperature(0.6).top_p(0.95);
@@ -58,16 +178,6 @@ fn main() -> llm::Result<()> {
     Ok(())
 }
 ```
-
-- **Many requests:** `generate` does not wait, and works from any thread. New
-  requests join the ones that are already running. This is much faster than one
-  after the other.
-- **Async code:** `recv().await` gives the next token, with any runtime.
-- **Stopping:** a request ends after `max_tokens`, after one of its `stop` tokens,
-  or when you drop it.
-- **Memory:** the engine uses 90% of the GPU's memory. What the model does not need
-  becomes the cache. If it gets full, the newest requests wait and continue later.
-  `Engine::options()` changes this.
 
 ### One step at a time
 
@@ -105,20 +215,6 @@ fn main() -> llm::Result<()> {
 
 One step can run many sequences of different lengths. Each one has its own pages
 in the cache, and sequences that start the same way can share pages.
-
-### Models by name
-
-With the feature `hf`, a name is enough. The model is downloaded the first time:
-
-```rust,ignore
-let model = Decoder::from_hf("Qwen/Qwen3-0.6B")?;
-```
-
-For the models [below](#models) that were compared with Transformers, this gets
-exactly the version that was compared. `Qwen/Qwen3-0.6B@main` gets the newest one.
-
-By default, a model runs in `BF16`. `Decoder::options()` changes the type and the
-device.
 
 ## Models
 
@@ -167,6 +263,7 @@ Seconds until all requests are done, on an NVIDIA L40S. Lower is better.
 - **Models with experts,** such as gpt-oss, are still slower here than in the other
   two. [The plan](docs/TODO.md) says why.
 - **Starting** is not included. It takes 1 to 16 seconds here.
+- **Text** instead of tokens takes no extra time that we could measure.
 
 [`speed`](examples/speed.rs) measures this on your own GPU.
 
@@ -178,7 +275,11 @@ cargo test --release --features cuda,fetch # also on a GPU
 ```
 
 The tests compare tiny models with Transformers and need no downloads.
-[`compare`](examples/compare.rs) does the same with a published model.
+[`compare`](examples/compare.rs) does the same with a published model, and
+[`templates.py`](tests/templates.py) with the chat templates of many models.
+
+To try a model in the terminal, run the example [`chat`](examples/chat.rs) with a model
+folder.
 
 ## License
 

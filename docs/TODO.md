@@ -9,10 +9,11 @@ runs and is checked.
 - [x] **3. Many requests:** `Engine` hands out cache pages, adds and removes
       requests between steps, and chooses tokens. [The README](../README.md#speed)
       compares its speed with vLLM and llama.cpp.
-- [ ] **4. Text:** tokens, chat templates, streaming and stop words.
+- [x] **4. Text:** `Model` chats, with chat templates, streaming, stop words and separate
+      reasoning. [MODELS.md](MODELS.md#chat-templates) says how it was compared.
 - [ ] **5. Shared beginnings:** requests that start the same way use the same
       cache pages.
-- [ ] **6. Agents:** reasoning, tool calls and answers that follow a schema.
+- [ ] **6. Agents:** tool calls and answers that follow a schema.
 
 Later, in no fixed order: several GPUs, models with a state of fixed size,
 guessing several tokens at once (speculative decoding), and GGUF.
@@ -23,8 +24,11 @@ Smaller things:
       time goes into the products with the experts' matrices, which is work for
       `nn`. The rest is about 900 small GPU calls for each step of gpt-oss-20b.
       Joining some of them would help.
-- [ ] Measure the speed with random sampling. The comparison always takes the most
-      likely token.
+- [ ] Faster random sampling. With 64 requests at once, Qwen3-0.6B writes 7,300 tokens
+      per second when it always takes the most likely one, 6,200 with `top_k` and 4,400
+      with only `top_p`, which sorts the whole vocabulary.
+- [ ] `repetition_penalty` and `min_p`. A model that recommends one of them does not open
+      as a `Model` yet.
 - [ ] Faster loading, with several files read at once
 
 ## What belongs in llm
@@ -33,6 +37,7 @@ Smaller things:
 |---|---|
 | GPU code and operations that any model could use | `nn` |
 | File formats | `safetensors`, `gguf` |
+| Turning text into tokens | `tokenizer` |
 | Downloads | `hf` |
 | HTTP and the command line | `ollm` |
 
@@ -48,7 +53,9 @@ Smaller things:
    `model_type` of its text part, without `_text`.
    - `config.rs` reads its `config.json`. Every setting is either used, checked or
      ignored on purpose.
-   - `mod.rs` builds the layers and names their weights.
+   - `mod.rs` builds the layers and names their weights. It also says how the model
+     separates its reasoning from the answer. If it does that in its own way, this is in
+     `chat.rs`.
    - Other files are for layers that only this model has. A layer moves to
      `src/layers/` when a second model needs it.
 4. **Add a tiny version** to `tests/reference.py` and `tests/decoder.rs`.

@@ -1,11 +1,12 @@
 //! gpt-oss from OpenAI.
 
+mod chat;
 mod config;
 mod experts;
 mod weights;
 
 use self::{config::Config, experts::Experts};
-use super::Model;
+use super::ModelKind;
 use crate::{
     Decoder, Result,
     config::Settings,
@@ -13,12 +14,13 @@ use crate::{
     weights::Weights,
 };
 
-pub(super) const MODEL: Model = Model {
+pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "gpt_oss",
     compared: &[
         "https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee",
     ],
     build,
+    format: chat::open,
 };
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {

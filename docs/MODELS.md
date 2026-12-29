@@ -48,6 +48,17 @@ Meta's own Llama files need a form to be filled in first, so two other models wi
 the same layout stand in for them. The one from DeepSeek has the position settings
 of Llama 3.1.
 
+## Chat templates
+
+[`templates.py`](../tests/templates.py) fills in the chat templates of 133 published models
+with Transformers 5.27: 17 chats each, with system messages, reasoning, several
+languages and unusual orders. **All 2,261 prompts are the same here,** or refused by both.
+Most of these models cannot run in `llm` yet, but their templates already work.
+
+With Qwen3-0.6B in `F32`, six whole answers were also compared, with and without
+reasoning, in English, Chinese and Russian. Reasoning, text and number of tokens are the
+same as in Transformers.
+
 ## Speed
 
 Tokens per second in `BF16`, one step at a time, with the best token copied back

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use nn::{DType, Device};
 
-use crate::{Decoder, Error, Result, config::Settings, weights::Weights};
+use crate::{Decoder, Error, Result, chat::OpenFormat, config::Settings, weights::Weights};
 
 mod gpt_oss;
 mod llama;
@@ -14,23 +14,25 @@ mod qwen3_moe;
 
 type Build = fn(Settings, &Weights) -> Result<Decoder>;
 
-/// A kind of model that [`Decoder`] can open.
+/// A kind of model that `llm` can open.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct Model {
+pub struct ModelKind {
     /// The name in `config.json`
     pub model_type: &'static str,
     /// The published models that were compared with Transformers, in the exact
     /// version. Others of the same type should work, too.
     pub compared: &'static [&'static str],
     build: Build,
+    /// How it writes its answers
+    pub(crate) format: OpenFormat,
 }
 
-/// All kinds of models that [`Decoder`] can open.
-pub const MODELS: &[Model] = &[gpt_oss::MODEL, llama::MODEL, qwen3::MODEL, qwen3_moe::MODEL];
+/// All kinds of models that `llm` can open.
+pub const MODELS: &[ModelKind] = &[gpt_oss::MODEL, llama::MODEL, qwen3::MODEL, qwen3_moe::MODEL];
 
 /// Finds the code for a model.
-fn find(settings: &mut Settings) -> Result<&'static Model> {
+fn find(settings: &mut Settings) -> Result<&'static ModelKind> {
     let name: String = settings.required("model_type")?;
     let model = MODELS.iter().find(|model| model.model_type == name);
     model.ok_or_else(|| {
@@ -40,6 +42,10 @@ fn find(settings: &mut Settings) -> Result<&'static Model> {
             "models of the type `{name}` are not supported, only {known}"
         ))
     })
+}
+
+pub(crate) fn kind(folder: &Path) -> Result<&'static ModelKind> {
+    find(&mut Settings::open(folder)?)
 }
 
 pub(crate) fn open(folder: &Path, dtype: DType, device: &Device) -> Result<Decoder> {

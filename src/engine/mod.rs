@@ -200,8 +200,7 @@ impl Engine {
         if request.max_tokens == 0 {
             return bad("a request needs room for at least one new token".into());
         }
-        let known = 0..self.vocabulary as i64;
-        let unknown = |token: &&i32| !known.contains(&i64::from(**token));
+        let unknown = |token: &&u32| **token as usize >= self.vocabulary;
         if let Some(token) = request.tokens.iter().find(unknown) {
             return bad(format!("the model has no token {token}"));
         }
@@ -323,7 +322,8 @@ impl Worker {
     /// device knows them.
     fn tokens(&self, step: &Step, last: Option<&Running>) -> Result<Tensor> {
         let (device, count) = (self.decoder.device(), step.tokens.len());
-        let tokens = Tensor::from_slice(&step.tokens, [count], device)?;
+        let known: Vec<_> = step.tokens.iter().map(|&token| token as i32).collect();
+        let tokens = Tensor::from_slice(&known, [count], device)?;
         if let (Some(last), false) = (last, step.follow.is_empty()) {
             let numbers = |value: &dyn Fn(&(usize, usize)) -> usize| {
                 let values: Vec<_> = step.follow.iter().map(|pair| value(pair) as i32).collect();
@@ -343,6 +343,7 @@ impl Worker {
     fn finish(&mut self, step: &Running) -> Result<()> {
         let tokens = step.reading.wait::<i32>()?;
         for (choice, token) in step.choices.iter().zip(tokens) {
+            let token = token as u32;
             let Some(writer) = self.writers.get(&choice.id) else {
                 continue; // It has ended.
             };

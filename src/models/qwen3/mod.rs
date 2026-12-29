@@ -3,20 +3,22 @@
 mod config;
 
 use self::config::Config;
-use super::Model;
+use super::ModelKind;
 use crate::{
     Decoder, Result,
+    chat::think,
     config::Settings,
     layers::{Attention, Gated},
     weights::Weights,
 };
 
-pub(super) const MODEL: Model = Model {
+pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "qwen3",
     compared: &[
         "https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca",
     ],
     build,
+    format: think,
 };
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {

@@ -53,7 +53,7 @@ impl Active {
 #[derive(Debug, Default)]
 pub struct Step {
     /// The new tokens of all sequences, one sequence after the other
-    pub tokens: Vec<i32>,
+    pub tokens: Vec<u32>,
     pub sequences: Vec<Sequence>,
     /// Places in `tokens` that get a result of the step before, and which one
     pub follow: Vec<(usize, usize)>,
@@ -124,7 +124,7 @@ impl Scheduler {
 
     /// Takes a token that was chosen. The request is gone if this was the last.
     /// Does nothing if it was removed in the meantime.
-    pub fn accept(&mut self, id: u64, token: i32) -> Option<Finish> {
+    pub fn accept(&mut self, id: u64, token: u32) -> Option<Finish> {
         let active = match self.running.get_mut(&id) {
             Some(active) => active,
             None => self.waiting.get_mut(&id)?,
@@ -261,22 +261,22 @@ mod tests {
     use super::*;
 
     /// The next token of a made-up model. It depends on everything before it.
-    fn next(tokens: &[i32]) -> i32 {
+    fn next(tokens: &[u32]) -> u32 {
         let hash = tokens
             .iter()
-            .fold(17u32, |hash, &token| hash.wrapping_mul(31) ^ token as u32);
-        (hash.wrapping_mul(0x9e37_79b9) >> 20) as i32
+            .fold(17u32, |hash, &token| hash.wrapping_mul(31) ^ token);
+        hash.wrapping_mul(0x9e37_79b9) >> 20
     }
 
     /// What the device has: a cache that holds the tokens themselves.
     struct Model {
-        cache: Vec<i32>,
+        cache: Vec<u32>,
         page_length: usize,
     }
 
     impl Model {
         /// Runs a step like a decoder would. It only sees the pages.
-        fn run(&mut self, step: &Step, previous: &[i32]) -> Vec<i32> {
+        fn run(&mut self, step: &Step, previous: &[u32]) -> Vec<u32> {
             let mut tokens = step.tokens.clone();
             for &(place, row) in &step.follow {
                 tokens[place] = previous[row];
@@ -303,14 +303,14 @@ mod tests {
 
     /// Runs all requests, one step ahead as the engine does. Returns what they
     /// write and how many steps it took.
-    fn run(limits: Limits, requests: &[(Vec<i32>, usize)]) -> (Vec<Vec<i32>>, usize) {
+    fn run(limits: Limits, requests: &[(Vec<u32>, usize)]) -> (Vec<Vec<u32>>, usize) {
         let mut scheduler = Scheduler::new(limits);
         let mut model = Model {
-            cache: vec![-1; limits.pages * limits.page_length],
+            cache: vec![u32::MAX; limits.pages * limits.page_length],
             page_length: limits.page_length,
         };
         let mut written = vec![Vec::new(); requests.len()];
-        let mut last: Option<(Vec<Choice>, Vec<i32>)> = None;
+        let mut last: Option<(Vec<Choice>, Vec<u32>)> = None;
         let (mut arrived, mut steps) = (0, 0);
         loop {
             // They come one after the other.
@@ -359,8 +359,8 @@ mod tests {
         assert_eq!(pages, (0..limits.pages).collect::<Vec<_>>());
     }
 
-    fn expected(requests: &[(Vec<i32>, usize)]) -> Vec<Vec<i32>> {
-        let alone = |(prompt, count): &(Vec<i32>, usize)| {
+    fn expected(requests: &[(Vec<u32>, usize)]) -> Vec<Vec<u32>> {
+        let alone = |(prompt, count): &(Vec<u32>, usize)| {
             let mut tokens = prompt.clone();
             for _ in 0..*count {
                 tokens.push(next(&tokens));
@@ -387,7 +387,7 @@ mod tests {
             };
             let requests: Vec<_> = (0..random(12) + 1)
                 .map(|_| {
-                    let prompt = (0..1 + random(25)).map(|_| random(4096) as i32).collect();
+                    let prompt = (0..1 + random(25)).map(|_| random(4096) as u32).collect();
                     (prompt, 1 + random(15))
                 })
                 .collect();

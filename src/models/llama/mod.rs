@@ -3,21 +3,23 @@
 mod config;
 
 use self::config::Config;
-use super::Model;
+use super::ModelKind;
 use crate::{
     Decoder, Result,
+    chat::think,
     config::Settings,
     layers::{Attention, Gated},
     weights::Weights,
 };
 
-pub(super) const MODEL: Model = Model {
+pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "llama",
     compared: &[
         "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1",
         "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/tree/31b70e2e869a7173562077fd711b654946d38674",
     ],
     build,
+    format: think,
 };
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {

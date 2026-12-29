@@ -26,10 +26,11 @@ fn open(model: &str, device: &Device) -> Decoder {
 }
 
 /// The most likely tokens after a prompt, one step at a time.
-fn alone(decoder: &Decoder, prompt: &[i32], count: usize) -> Vec<i32> {
+fn alone(decoder: &Decoder, prompt: &[u32], count: usize) -> Vec<u32> {
     let device = decoder.device();
     let cache = decoder.cache(256).unwrap();
-    let (mut new, mut cached, mut tokens) = (prompt.to_vec(), 0, Vec::new());
+    let mut new: Vec<_> = prompt.iter().map(|&token| token as i32).collect();
+    let (mut cached, mut tokens) = (0, Vec::new());
     for _ in 0..count {
         let sequence = Sequence {
             pages: vec![0],
@@ -43,14 +44,14 @@ fn alone(decoder: &Decoder, prompt: &[i32], count: usize) -> Vec<i32> {
         let scores = decoder.scores(&embedding(&last, &rows).unwrap()).unwrap();
         cached += new.len();
         new = argmax(&scores).unwrap().to_vec().unwrap();
-        tokens.push(new[0]);
+        tokens.push(new[0] as u32);
     }
     tokens
 }
 
 /// Prompts of different lengths.
-fn prompts(vocabulary: usize) -> Vec<Vec<i32>> {
-    let token = |i: usize| (i * 7919 % vocabulary) as i32;
+fn prompts(vocabulary: usize) -> Vec<Vec<u32>> {
+    let token = |i: usize| (i * 7919 % vocabulary) as u32;
     let prompt = |i: usize| (0..1 + i * 13 % 90).map(|at| token(i * 100 + at)).collect();
     (0..12).map(prompt).collect()
 }
@@ -70,7 +71,7 @@ fn many_requests_give_the_same_tokens_as_one() {
                 let options = Engine::options().step_tokens(step).requests(requests);
                 let engine = options.cache_tokens(room).start(open(model, &device));
                 let engine = engine.unwrap();
-                let start = |(i, prompt): (usize, &Vec<i32>)| {
+                let start = |(i, prompt): (usize, &Vec<u32>)| {
                     let request = Request::new(prompt.clone()).max_tokens(count(i));
                     engine.generate(request).unwrap()
                 };
@@ -89,7 +90,7 @@ fn many_requests_give_the_same_tokens_as_one() {
 fn ends_at_the_right_token() {
     let device = Device::cpu();
     let decoder = open("qwen3", &device);
-    let (context, vocabulary) = (decoder.context(), decoder.vocabulary() as i32);
+    let (context, vocabulary) = (decoder.context(), decoder.vocabulary() as u32);
     let expected = alone(&decoder, &[1, 2, 3], 20);
     let engine = Engine::options().cache_tokens(8192).start(decoder).unwrap();
     // The first time that this token appears
@@ -179,12 +180,12 @@ fn requests_come_from_any_thread_and_from_async_code() {
 #[test]
 fn refuses_what_cannot_work() {
     let decoder = open("qwen3", &Device::cpu());
-    let vocabulary = decoder.vocabulary() as i32;
+    let vocabulary = decoder.vocabulary() as u32;
     let engine = Engine::options().cache_tokens(128).start(decoder).unwrap();
     let good = || Request::new([1, 2, 3]).max_tokens(2);
     let bad = [
         Request::new([]),
-        Request::new([1, -1]),
+        Request::new([1, u32::MAX]),
         Request::new([vocabulary]),
         Request::new(vec![1; 128]),
         good().max_tokens(0),

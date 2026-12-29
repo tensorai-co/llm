@@ -19,7 +19,7 @@ pub enum Finish {
 
 #[derive(Default)]
 struct State {
-    tokens: VecDeque<i32>,
+    tokens: VecDeque<u32>,
     end: Option<Result<Finish, String>>,
     waker: Option<Waker>,
 }
@@ -44,7 +44,7 @@ pub(super) struct Writer {
 }
 
 impl Writer {
-    pub fn token(&self, token: i32) {
+    pub fn token(&self, token: u32) {
         self.push(Some(token), None);
     }
 
@@ -58,7 +58,7 @@ impl Writer {
         Arc::strong_count(&self.queue) == 1
     }
 
-    fn push(&self, token: Option<i32>, end: Option<Result<Finish, String>>) {
+    fn push(&self, token: Option<u32>, end: Option<Result<Finish, String>>) {
         let mut state = self.queue.lock();
         state.tokens.extend(token);
         if end.is_some() {
@@ -98,7 +98,7 @@ pub struct Generation {
 #[non_exhaustive]
 pub struct Output {
     /// The new tokens, without the prompt
-    pub tokens: Vec<i32>,
+    pub tokens: Vec<u32>,
     /// Why it ended
     pub finish: Finish,
 }
@@ -132,7 +132,7 @@ impl Generation {
 
     /// The next token, or `None` after the last one. This works with any async
     /// runtime.
-    pub async fn recv(&mut self) -> Option<Result<i32>> {
+    pub async fn recv(&mut self) -> Option<Result<u32>> {
         poll_fn(|context| {
             let queue = self.queue.clone();
             let mut state = queue.lock();
@@ -156,14 +156,14 @@ impl Generation {
         self.output(tokens)
     }
 
-    fn output(&self, tokens: Vec<i32>) -> Result<Output> {
+    fn output(&self, tokens: Vec<u32>) -> Result<Output> {
         let stopped = || Error::Engine("the request has already ended".into());
         let finish = self.finish.ok_or_else(stopped)?;
         Ok(Output { tokens, finish })
     }
 
     /// What is next, or `None` if that is not known yet.
-    fn take(&mut self, state: &mut State) -> Option<Option<Result<i32>>> {
+    fn take(&mut self, state: &mut State) -> Option<Option<Result<u32>>> {
         if let Some(token) = state.tokens.pop_front() {
             return Some(Some(Ok(token)));
         }
@@ -183,7 +183,7 @@ impl Generation {
 }
 
 impl Iterator for Generation {
-    type Item = Result<i32>;
+    type Item = Result<u32>;
 
     fn next(&mut self) -> Option<Self::Item> {
         let queue = self.queue.clone();

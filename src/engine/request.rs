@@ -18,9 +18,9 @@ use std::{
 #[derive(Debug, Clone)]
 #[must_use]
 pub struct Request {
-    pub(crate) tokens: Vec<i32>,
+    pub(crate) tokens: Vec<u32>,
     pub(crate) max_tokens: usize,
-    pub(crate) stop: Vec<i32>,
+    pub(crate) stop: Vec<u32>,
     pub(crate) sampling: Sampling,
 }
 
@@ -37,7 +37,7 @@ pub(crate) struct Sampling {
 
 impl Request {
     /// Continues these tokens.
-    pub fn new(tokens: impl Into<Vec<i32>>) -> Self {
+    pub fn new(tokens: impl Into<Vec<u32>>) -> Self {
         Self {
             tokens: tokens.into(),
             max_tokens: usize::MAX,
@@ -51,6 +51,12 @@ impl Request {
         }
     }
 
+    /// Replaces the prompt.
+    pub(crate) fn tokens(mut self, tokens: Vec<u32>) -> Self {
+        self.tokens = tokens;
+        self
+    }
+
     /// The most new tokens. Without it, only the model and the cache are the limit.
     pub fn max_tokens(mut self, count: usize) -> Self {
         self.max_tokens = count;
@@ -58,7 +64,7 @@ impl Request {
     }
 
     /// Stops after any of these tokens. It is the last token of the result.
-    pub fn stop(mut self, tokens: impl Into<Vec<i32>>) -> Self {
+    pub fn stop(mut self, tokens: impl Into<Vec<u32>>) -> Self {
         self.stop = tokens.into();
         self
     }

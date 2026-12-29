@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let running = (0..requests).map(|request| {
             // All prompts are different.
             let token = |at| ((round * 31 + request) * 7919 + at * 104_729) % 30_000 + 1000;
-            let tokens: Vec<_> = (0..prompt).map(|at| token(at) as i32).collect();
+            let tokens: Vec<_> = (0..prompt).map(|at| token(at) as u32).collect();
             engine.generate(Request::new(tokens).max_tokens(new))
         });
         let running = running.collect::<llm::Result<Vec<_>>>()?;

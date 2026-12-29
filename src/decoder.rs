@@ -117,8 +117,14 @@ impl Options {
     #[cfg(feature = "hf")]
     #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
     pub fn from_hf(&self, name: &str) -> Result<Decoder> {
+        self.open(self.fetch(name)?)
+    }
+
+    /// Downloads a model if necessary, and returns its folder.
+    #[cfg(feature = "hf")]
+    pub(crate) fn fetch(&self, name: &str) -> Result<std::path::PathBuf> {
         self.check()?;
-        self.open(models::fetch(name, &self.hf)?)
+        models::fetch(name, &self.hf)
     }
 
     fn check(&self) -> Result<()> {
