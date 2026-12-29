@@ -22,6 +22,10 @@ pub enum Error {
     Safetensors(safetensors::Error),
     /// An operation failed, for example because the device is out of memory.
     Nn(nn::Error),
+    /// The model could not be found or downloaded.
+    #[cfg(feature = "hf")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
+    Hf(hf::Error),
 }
 
 /// A result with this crate's [`Error`].
@@ -35,6 +39,8 @@ impl fmt::Display for Error {
             Self::Weight(message) | Self::Input(message) => f.write_str(message),
             Self::Safetensors(_) => f.write_str("cannot read the weights"),
             Self::Nn(_) => f.write_str("cannot run the model"),
+            #[cfg(feature = "hf")]
+            Self::Hf(_) => f.write_str("cannot get the model from Hugging Face"),
         }
     }
 }
@@ -45,6 +51,8 @@ impl std::error::Error for Error {
             Self::Io { source, .. } => Some(source),
             Self::Safetensors(source) => Some(source),
             Self::Nn(source) => Some(source),
+            #[cfg(feature = "hf")]
+            Self::Hf(source) => Some(source),
             Self::Config(_) | Self::Weight(_) | Self::Input(_) => None,
         }
     }
@@ -59,5 +67,12 @@ impl From<safetensors::Error> for Error {
 impl From<nn::Error> for Error {
     fn from(error: nn::Error) -> Self {
         Self::Nn(error)
+    }
+}
+
+#[cfg(feature = "hf")]
+impl From<hf::Error> for Error {
+    fn from(error: hf::Error) -> Self {
+        Self::Hf(error)
     }
 }

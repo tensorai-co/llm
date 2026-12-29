@@ -17,8 +17,8 @@ It builds on two smaller libraries:
 - [`safetensors`](https://github.com/tensorai-co/safetensors) reads the files.
 - [`nn`](https://github.com/tensorai-co/nn) does the math, with the fastest
   version for each GPU.
-
-`llm` itself never downloads anything.
+- [`hf`](https://github.com/tensorai-co/hf) finds and downloads models. It is
+  optional. Without it, `llm` never uses the network.
 
 ## Install
 
@@ -34,9 +34,10 @@ features it runs on the CPU only.
 |---|---|
 | `cuda` | NVIDIA GPUs, from Turing (RTX 20, T4) on |
 | `fetch` | Downloads NVIDIA's compiler during the build if none is installed |
+| `hf` | Downloads models from Hugging Face by their name. Needs Rust 1.95 |
 
 The [README of `nn`](https://github.com/tensorai-co/nn#install) says more about
-both.
+the first two.
 
 ## Use it
 
@@ -73,6 +74,15 @@ fn main() -> llm::Result<()> {
 
 One step can run many sequences of different lengths. Each one has its own pages
 in the cache, and sequences that start the same way can share pages.
+
+With the feature `hf`, a name is enough. The model is downloaded the first time:
+
+```rust,ignore
+let model = Decoder::from_hf("Qwen/Qwen3-0.6B")?;
+```
+
+For the models [below](#models) that were compared with Transformers, this gets
+exactly the version that was compared. `Qwen/Qwen3-0.6B@main` gets the newest one.
 
 By default, a model runs in `BF16`. `Decoder::options()` changes the type and the
 device.

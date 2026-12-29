@@ -39,8 +39,8 @@ Smaller things:
    model.
 2. **Check that it needs code.** If its `model_type` is already in `src/models/`,
    it does not.
-3. **Add a folder** in `src/models/`, named after `model_type`, and one line in
-   `src/models/mod.rs`. If the model also takes pictures or sound, use the
+3. **Add a folder** in `src/models/`, named after `model_type`, and its `MODEL` to the
+   list in `src/models/mod.rs`. If the model also takes pictures or sound, use the
    `model_type` of its text part, without `_text`.
    - `config.rs` reads its `config.json`. Every setting is either used, checked or
      ignored on purpose.
@@ -49,5 +49,5 @@ Smaller things:
      `src/layers/` when a second model needs it.
 4. **Add a tiny version** to `tests/reference.py` and `tests/decoder.rs`.
 5. **Compare the published model** on a GPU with the `compare` example. Add its
-   address to the list in `src/models/mod.rs`, and the result and the exact version
-   to [MODELS.md](MODELS.md). A test checks that both name the same models.
+   address to `MODEL` in its `mod.rs`, and the result and the exact version to
+   [MODELS.md](MODELS.md). A test checks that both name the same models.

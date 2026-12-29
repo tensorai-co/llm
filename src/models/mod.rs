@@ -27,50 +27,53 @@ pub struct Model {
 }
 
 /// All kinds of models that [`Decoder`] can open.
-pub const MODELS: &[Model] = &[
-    Model {
-        model_type: "gpt_oss",
-        compared: &[
-            "https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee",
-        ],
-        build: gpt_oss::build,
-    },
-    Model {
-        model_type: "llama",
-        compared: &[
-            "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1",
-            "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/tree/31b70e2e869a7173562077fd711b654946d38674",
-        ],
-        build: llama::build,
-    },
-    Model {
-        model_type: "qwen3",
-        compared: &[
-            "https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca",
-        ],
-        build: qwen3::build,
-    },
-    Model {
-        model_type: "qwen3_moe",
-        compared: &[
-            "https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8/tree/d206ba732169f29bb77fbf80fc2c4b81d4d30782",
-        ],
-        build: qwen3_moe::build,
-    },
-];
+pub const MODELS: &[Model] = &[gpt_oss::MODEL, llama::MODEL, qwen3::MODEL, qwen3_moe::MODEL];
+
+/// Finds the code for a model.
+fn find(settings: &mut Settings) -> Result<&'static Model> {
+    let name: String = settings.required("model_type")?;
+    let model = MODELS.iter().find(|model| model.model_type == name);
+    model.ok_or_else(|| {
+        let known: Vec<_> = MODELS.iter().map(|model| model.model_type).collect();
+        let known = known.join(", ");
+        Error::Config(format!(
+            "models of the type `{name}` are not supported, only {known}"
+        ))
+    })
+}
 
 pub(crate) fn open(folder: &Path, dtype: DType, device: &Device) -> Result<Decoder> {
     let mut settings = Settings::open(folder)?;
-    let name: String = settings.required("model_type")?;
-    let Some(model) = MODELS.iter().find(|model| model.model_type == name) else {
-        let known: Vec<_> = MODELS.iter().map(|model| model.model_type).collect();
-        let known = known.join(", ");
-        return Err(Error::Config(format!(
-            "models of the type `{name}` are not supported, only {known}"
-        )));
-    };
+    let model = find(&mut settings)?;
     let weights = Weights::open(folder, dtype, settings.fp8()?, device)?;
     let decoder = (model.build)(settings, &weights)?;
     weights.finish()?;
     Ok(decoder)
+}
+
+/// Gets a model from Hugging Face. The weights come last, after it is clear that
+/// there is code for them.
+#[cfg(feature = "hf")]
+pub(crate) fn fetch(name: &str, options: &hf::Options) -> Result<std::path::PathBuf> {
+    let config = options.config(&compared(name.parse()?)?)?;
+    find(&mut Settings::open(&config.folder)?)?;
+    Ok(options.fetch(&config.name)?)
+}
+
+/// Takes the version from the list if the name has none.
+#[cfg(feature = "hf")]
+fn compared(name: hf::Name) -> Result<hf::Name> {
+    if name.version().is_some() {
+        return Ok(name);
+    }
+    for address in MODELS.iter().flat_map(|model| model.compared) {
+        let known: hf::Name = address.parse()?;
+        // Hugging Face does not care about upper and lower case.
+        if known.publisher().eq_ignore_ascii_case(name.publisher())
+            && known.model().eq_ignore_ascii_case(name.model())
+        {
+            return Ok(known);
+        }
+    }
+    Ok(name)
 }

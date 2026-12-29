@@ -18,8 +18,11 @@ name = "llm"
 cuda = ["nn/cuda"]
 # Download NVIDIA's compiler when no CUDA toolkit is installed
 fetch = ["nn/fetch"]
+# Download models from Hugging Face
+hf = ["dep:hf"]
 
 [dependencies]
+hf = { package = "tensorai-hf", git = "https://github.com/tensorai-co/hf", optional = true }
 nn = { package = "tensorai-nn", git = "https://github.com/tensorai-co/nn" }
 safetensors = { package = "tensorai-safetensors", git = "https://github.com/tensorai-co/safetensors", default-features = false }
 serde = "1"

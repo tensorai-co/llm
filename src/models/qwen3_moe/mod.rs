@@ -4,6 +4,7 @@ mod config;
 mod experts;
 
 use self::{config::Config, experts::Experts};
+use super::Model;
 use crate::{
     Decoder, Result,
     config::Settings,
@@ -12,7 +13,15 @@ use crate::{
     weights::Weights,
 };
 
-pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(super) const MODEL: Model = Model {
+    model_type: "qwen3_moe",
+    compared: &[
+        "https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8/tree/d206ba732169f29bb77fbf80fc2c4b81d4d30782",
+    ],
+    build,
+};
+
+fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     Decoder::build(&config.sizes, weights, |index, name| {
         let attention = format!("{name}.self_attn");

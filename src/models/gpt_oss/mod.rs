@@ -5,6 +5,7 @@ mod experts;
 mod weights;
 
 use self::{config::Config, experts::Experts};
+use super::Model;
 use crate::{
     Decoder, Result,
     config::Settings,
@@ -12,7 +13,15 @@ use crate::{
     weights::Weights,
 };
 
-pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(super) const MODEL: Model = Model {
+    model_type: "gpt_oss",
+    compared: &[
+        "https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee",
+    ],
+    build,
+};
+
+fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     Decoder::build(&config.sizes, weights, |index, name| {
         let attention = AttentionConfig {

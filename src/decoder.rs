@@ -68,6 +68,8 @@ impl Cache {
 pub struct Options {
     device: Device,
     dtype: DType,
+    #[cfg(feature = "hf")]
+    hf: hf::Options,
 }
 
 impl Options {
@@ -84,13 +86,34 @@ impl Options {
         self
     }
 
+    /// Settings for downloads, such as the folder of the cache.
+    #[cfg(feature = "hf")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
+    pub fn hf(mut self, options: hf::Options) -> Self {
+        self.hf = options;
+        self
+    }
+
     /// Opens a folder with `config.json` and safetensors files.
     pub fn open(&self, folder: impl AsRef<Path>) -> Result<Decoder> {
-        if !self.dtype.is_float() {
-            let dtype = self.dtype;
-            return Err(Error::Input(format!("a model cannot run in {dtype}")));
-        }
+        self.check()?;
         models::open(folder.as_ref(), self.dtype, &self.device)
+    }
+
+    /// See [`Decoder::from_hf`].
+    #[cfg(feature = "hf")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
+    pub fn from_hf(&self, name: &str) -> Result<Decoder> {
+        self.check()?;
+        self.open(models::fetch(name, &self.hf)?)
+    }
+
+    fn check(&self) -> Result<()> {
+        if self.dtype.is_float() {
+            return Ok(());
+        }
+        let dtype = self.dtype;
+        Err(Error::Input(format!("a model cannot run in {dtype}")))
     }
 }
 
@@ -114,11 +137,27 @@ impl Decoder {
         Self::options().open(folder)
     }
 
+    /// Opens a model from Hugging Face, such as `Qwen/Qwen3-0.6B`. It is
+    /// downloaded if it is not in the cache.
+    ///
+    /// Without a version, a model in [`MODELS`](crate::MODELS) is opened exactly
+    /// as it was compared, and any other model in its newest version. `@` chooses
+    /// another version, such as `Qwen/Qwen3-0.6B@main`.
+    ///
+    /// Before it gets the weights, it checks that there is code for the model.
+    #[cfg(feature = "hf")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
+    pub fn from_hf(name: &str) -> Result<Self> {
+        Self::options().from_hf(name)
+    }
+
     /// Chooses a device or a type before opening.
     pub fn options() -> Options {
         Options {
             device: Device::best(),
             dtype: DType::BF16,
+            #[cfg(feature = "hf")]
+            hf: hf::options(),
         }
     }
 

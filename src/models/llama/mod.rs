@@ -3,6 +3,7 @@
 mod config;
 
 use self::config::Config;
+use super::Model;
 use crate::{
     Decoder, Result,
     config::Settings,
@@ -10,7 +11,16 @@ use crate::{
     weights::Weights,
 };
 
-pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(super) const MODEL: Model = Model {
+    model_type: "llama",
+    compared: &[
+        "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1",
+        "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/tree/31b70e2e869a7173562077fd711b654946d38674",
+    ],
+    build,
+};
+
+fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     Decoder::build(&config.sizes, weights, |_, name| {
         // Old files have it, but it follows from the settings.
