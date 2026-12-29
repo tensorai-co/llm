@@ -1,0 +1,127 @@
+publisher: Google
+accounts: [google]
+checked: 2026-12-28
+
+models:
+  - name: gemma-4-12B
+    page: google/gemma-4-12B-it
+    added: 2026-05-23
+    type: gemma4_unified
+    parameters: 12B
+    context: 262144
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: gemma-4-31B
+    page: google/gemma-4-31B-it
+    added: 2026-03-11
+    type: gemma4
+    parameters: 31.3B
+    context: 262144
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: gemma-4-26B-A4B
+    page: google/gemma-4-26B-A4B-it
+    added: 2026-03-11
+    type: gemma4
+    parameters: 25.8B
+    context: 262144
+    experts: 128
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: gemma-4-E4B
+    page: google/gemma-4-E4B-it
+    added: 2026-03-02
+    type: gemma4
+    parameters: 8B
+    context: 131072
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: gemma-4-E2B
+    page: google/gemma-4-E2B-it
+    added: 2026-03-02
+    type: gemma4
+    parameters: 5.12B
+    context: 131072
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: vaultgemma-1b
+    page: google/vaultgemma-1b
+    added: 2025-09-05
+    type: vaultgemma
+    parameters: 1.04B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: gemma-3-270m
+    page: google/gemma-3-270m-it
+    added: 2025-07-30
+    type: gemma3
+    parameters: 268M
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: gemma-3n-E2B
+    page: google/gemma-3n-E2B-it
+    added: 2025-06-12
+    type: gemma3n
+    parameters: 5.44B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: gemma-3n-E4B
+    page: google/gemma-3n-E4B-it
+    added: 2025-06-03
+    type: gemma3n
+    parameters: 7.85B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: gemma-3-1b
+    page: google/gemma-3-1b-it
+    added: 2025-03-10
+    type: gemma3
+    parameters: 1000M
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: gemma-3-27b
+    page: google/gemma-3-27b-it
+    added: 2025-03-01
+    type: gemma3
+    parameters: 27.4B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: gemma-3-12b
+    page: google/gemma-3-12b-it
+    added: 2025-03-01
+    type: gemma3
+    parameters: 12.2B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: gemma-3-4b
+    page: google/gemma-3-4b-it
+    added: 2025-02-20
+    type: gemma3
+    parameters: 4.3B
+    weights: [BF16]
+    gated: true
+    support: planned

@@ -1,0 +1,26 @@
+publisher: Zyphra
+accounts: [Zyphra]
+checked: 2026-12-28
+
+models:
+  - name: ZAYA1-74B
+    page: Zyphra/ZAYA1-74B-preview
+    added: 2026-05-05
+    type: zaya
+    parameters: 74.8B
+    context: 262144
+    experts: 24
+    layers: [hybrid, hybrid_sliding]
+    weights: [BF16]
+    support: planned
+
+  - name: ZAYA1-8B
+    page: Zyphra/ZAYA1-8B
+    added: 2026-05-04
+    type: zaya
+    parameters: 8.84B
+    context: 131072
+    experts: 16
+    layers: [hybrid]
+    weights: [BF16]
+    support: planned

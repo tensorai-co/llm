@@ -1,0 +1,197 @@
+publisher: IBM
+accounts: [ibm-granite]
+checked: 2026-12-28
+
+models:
+  - name: granite-4.2-8b
+    page: ibm-granite/granite-4.2-8b
+    added: 2026-08-07
+    type: granite
+    parameters: 8.79B
+    context: 131072
+    weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
+    support: planned
+
+  - name: granite-4.2-3b
+    page: ibm-granite/granite-4.2-3b
+    added: 2026-08-07
+    type: granite
+    parameters: 3.66B
+    context: 131072
+    weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
+    support: planned
+
+  - name: granite-4.2-30b
+    page: ibm-granite/granite-4.2-30b
+    added: 2026-08-07
+    type: granite
+    parameters: 29.3B
+    context: 131072
+    weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
+    support: planned
+
+  - name: granite-swash-3b-a600m
+    page: ibm-granite/granite-swash-3b-a600m
+    added: 2026-07-01
+    type: granitemoe_swa
+    parameters: 3.02B
+    context: 8192
+    experts: 48
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: granite-swash-2b
+    page: ibm-granite/granite-swash-2b
+    added: 2026-07-01
+    type: granite_swa
+    parameters: 2.14B
+    context: 8192
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: granite-4.1-8b
+    page: ibm-granite/granite-4.1-8b
+    added: 2026-04-06
+    type: granite
+    parameters: 8.79B
+    context: 131072
+    weights: [BF16, FP8, GGUF]
+    support: planned
+
+  - name: granite-4.1-3b
+    page: ibm-granite/granite-4.1-3b
+    added: 2026-04-06
+    type: granite
+    parameters: 3.4B
+    context: 131072
+    weights: [BF16, FP8, GGUF]
+    support: planned
+
+  - name: granite-4.1-30b
+    page: ibm-granite/granite-4.1-30b
+    added: 2026-04-06
+    type: granite
+    parameters: 28.9B
+    context: 131072
+    weights: [BF16, FP8, GGUF]
+    support: planned
+
+  - name: granite-4.0-h-350m
+    page: ibm-granite/granite-4.0-h-350m
+    added: 2025-10-07
+    type: granitemoehybrid
+    parameters: 340M
+    context: 32768
+    layers: [attention, mamba]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-4.0-h-1b
+    page: ibm-granite/granite-4.0-h-1b
+    added: 2025-10-07
+    type: granitemoehybrid
+    parameters: 1.46B
+    context: 131072
+    layers: [attention, mamba]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-4.0-350m
+    page: ibm-granite/granite-4.0-350m
+    added: 2025-10-07
+    type: granitemoehybrid
+    parameters: 352M
+    context: 32768
+    layers: [attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-4.0-1b
+    page: ibm-granite/granite-4.0-1b
+    added: 2025-10-07
+    type: granitemoehybrid
+    parameters: 1.63B
+    context: 131072
+    layers: [attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-4.0-micro
+    page: ibm-granite/granite-4.0-micro
+    added: 2025-09-16
+    type: granitemoehybrid
+    parameters: 3.4B
+    context: 131072
+    layers: [attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-4.0-h-tiny
+    page: ibm-granite/granite-4.0-h-tiny
+    added: 2025-09-16
+    type: granitemoehybrid
+    parameters: 6.94B
+    context: 131072
+    experts: 64
+    layers: [attention, mamba]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-4.0-h-small
+    page: ibm-granite/granite-4.0-h-small
+    added: 2025-09-16
+    type: granitemoehybrid
+    parameters: 32.2B
+    context: 131072
+    experts: 72
+    layers: [attention, mamba]
+    weights: [BF16, FP8, GGUF]
+    support: planned
+
+  - name: granite-4.0-h-micro
+    page: ibm-granite/granite-4.0-h-micro
+    added: 2025-09-16
+    type: granitemoehybrid
+    parameters: 3.19B
+    context: 131072
+    layers: [attention, mamba]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-3.3-8b
+    page: ibm-granite/granite-3.3-8b-instruct
+    added: 2025-04-09
+    type: granite
+    parameters: 8.17B
+    context: 131072
+    weights: [BF16, FP8, GGUF]
+    support: planned
+
+  - name: granite-3.3-2b
+    page: ibm-granite/granite-3.3-2b-instruct
+    added: 2025-04-09
+    type: granite
+    parameters: 2.53B
+    context: 131072
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: granite-3.2-8b
+    page: ibm-granite/granite-3.2-8b-instruct
+    added: 2025-02-17
+    type: granite
+    parameters: 8.17B
+    context: 131072
+    weights: [BF16]
+    support: planned
+
+  - name: granite-3.2-2b
+    page: ibm-granite/granite-3.2-2b-instruct
+    added: 2025-02-17
+    type: granite
+    parameters: 2.53B
+    context: 131072
+    weights: [BF16]
+    support: planned

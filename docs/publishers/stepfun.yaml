@@ -1,0 +1,47 @@
+publisher: StepFun
+accounts: [stepfun-ai]
+checked: 2026-12-28
+
+models:
+  - name: Step-5
+    page: stepfun-ai/Step-5-Preview
+    added: 2026-09-20
+    type: step5
+    parameters: 604B
+    context: 1048576
+    experts: 352
+    layers: [full_attention, sliding_attention]
+    weights: [FP8, NVFP4, BF16]
+    support: planned
+
+  - name: Step-3.7-Flash
+    page: stepfun-ai/Step-3.7-Flash
+    added: 2026-05-23
+    type: step3p5
+    parameters: 201B
+    context: 262144
+    experts: 288
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, GGUF, NVFP4, FP8]
+    support: planned
+
+  - name: Step-3.5-Flash
+    page: stepfun-ai/Step-3.5-Flash
+    added: 2026-02-01
+    type: step3p5
+    parameters: 199B
+    context: 262144
+    experts: 288
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: step3
+    page: stepfun-ai/step3
+    added: 2025-07-28
+    type: step3
+    parameters: 321B
+    context: 65536
+    experts: 48
+    weights: [BF16, FP8]
+    support: planned

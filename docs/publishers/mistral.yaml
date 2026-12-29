@@ -1,0 +1,136 @@
+publisher: Mistral
+accounts: [mistralai]
+checked: 2026-12-28
+
+models:
+  - name: NemoChonk-Nano-95B-A7B
+    page: mistralai/NemoChonk-Nano-95B-A7B-Preview
+    added: 2026-12-16
+    context: 1048576
+    experts: 512
+    support: planned
+
+  - name: NemoChonk-Flash-422B-A24B
+    page: mistralai/NemoChonk-Flash-422B-A24B-Preview
+    added: 2026-12-16
+    context: 1048576
+    experts: 512
+    support: planned
+
+  - name: Mistral-Large-4-1T-A52B
+    page: mistralai/Mistral-Large-4-1T-A52B
+    added: 2026-09-30
+    type: mistral_large4
+    context: 1048576
+    experts: 128
+    layers: [indexed_attention]
+    weights: [FP8, NVFP4]
+    support: planned
+
+  - name: Mistral-Medium-3.5-128B
+    page: mistralai/Mistral-Medium-3.5-128B
+    added: 2026-03-31
+    type: ministral3
+    parameters: 128B
+    context: 262144
+    weights: [FP8]
+    support: planned
+
+  - name: Mistral-Small-4-119B
+    page: mistralai/Mistral-Small-4-119B-2603
+    added: 2026-01-23
+    type: mistral4
+    parameters: 119B
+    context: 1048576
+    experts: 128
+    weights: [FP8, NVFP4]
+    support: planned
+
+  - name: Mistral-Large-3-675B
+    page: mistralai/Mistral-Large-3-675B-Instruct-2512
+    added: 2025-11-28
+    context: 294912
+    experts: 128
+    weights: [FP8, NVFP4]
+    support: planned
+
+  - name: Devstral-Small-2-24B
+    page: mistralai/Devstral-Small-2-24B-Instruct-2512
+    added: 2025-11-28
+    type: ministral3
+    parameters: 24B
+    context: 393216
+    weights: [FP8]
+    support: planned
+
+  - name: Devstral-2-123B
+    page: mistralai/Devstral-2-123B-Instruct-2512
+    added: 2025-11-28
+    type: ministral3
+    parameters: 125B
+    context: 262144
+    weights: [FP8]
+    support: planned
+
+  - name: Ministral-3-8B
+    page: mistralai/Ministral-3-8B-Instruct-2512
+    added: 2025-10-31
+    type: ministral3
+    parameters: 8.92B
+    context: 262144
+    weights: [FP8, GGUF, BF16]
+    support: planned
+
+  - name: Ministral-3-3B
+    page: mistralai/Ministral-3-3B-Instruct-2512
+    added: 2025-10-31
+    type: ministral3
+    parameters: 3.85B
+    context: 262144
+    weights: [FP8, GGUF, BF16]
+    support: planned
+
+  - name: Ministral-3-14B
+    page: mistralai/Ministral-3-14B-Instruct-2512
+    added: 2025-10-31
+    type: ministral3
+    parameters: 13.9B
+    context: 262144
+    weights: [FP8, GGUF, BF16]
+    support: planned
+
+  - name: Magistral-Small
+    page: mistralai/Magistral-Small-2509
+    added: 2025-09-12
+    type: mistral
+    parameters: 24B
+    context: 131072
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: Mistral-Small-3.2-24B
+    page: mistralai/Mistral-Small-3.2-24B-Instruct-2506
+    added: 2025-06-19
+    type: mistral
+    parameters: 24B
+    context: 131072
+    weights: [BF16]
+    support: planned
+
+  - name: Mistral-Small-3.1-24B
+    page: mistralai/Mistral-Small-3.1-24B-Instruct-2503
+    added: 2025-03-11
+    type: mistral
+    parameters: 24B
+    context: 131072
+    weights: [BF16]
+    support: planned
+
+  - name: Mistral-Small-3-24B
+    page: mistralai/Mistral-Small-24B-Instruct-2501
+    added: 2025-01-28
+    type: mistral
+    parameters: 23.6B
+    context: 32768
+    weights: [BF16]
+    support: planned

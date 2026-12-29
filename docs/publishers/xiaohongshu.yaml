@@ -1,0 +1,25 @@
+publisher: Xiaohongshu
+accounts: [dots-studio]
+checked: 2026-12-28
+
+models:
+  - name: dots3-note
+    page: dots-studio/dots3-note-prev
+    added: 2026-08-09
+    type: dots3_note
+    parameters: 288B
+    context: 524288
+    experts: 256
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: dots.llm1
+    page: dots-studio/dots.llm1.inst
+    added: 2025-05-14
+    type: dots1
+    parameters: 143B
+    context: 32768
+    experts: 128
+    weights: [BF16]
+    support: planned

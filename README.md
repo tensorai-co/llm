@@ -221,7 +221,7 @@ in the cache, and sequences that start the same way can share pages.
 | Model | `model_type` |
 |---|---|
 | gpt-oss, with weights in MXFP4 | `gpt_oss` |
-| Llama 1 to 3, and others with the same layout | `llama` |
+| Llama 3, and others with the same layout | `llama` |
 | Qwen3 | `qwen3` |
 | Qwen3 with experts, also in FP8 | `qwen3_moe` |
 
@@ -229,8 +229,20 @@ in the cache, and sequences that start the same way can share pages.
 Transformers, and shows how close the results are. In code, the same list is
 `llm::MODELS`.
 
-Only original models from the companies and labs that made them are added.
-Fine-tuned versions usually work too, because they have the same `model_type`.
+### Which models are added
+
+`llm` focuses on a small number of current models, and tests each of them well. A model
+can be added if it is:
+
+- **From 2025 or later.** The release date of the model counts, not the age of its layout.
+- **An original,** released by the company or lab that made it.
+
+Others often work too, if they have a `model_type` from the table: fine-tuned versions, and
+older models such as Llama 3 from 2024. They are welcome to run, but no code is written for
+them.
+
+[The list of publishers](docs/publishers/README.md) has hundreds of such models, and says for
+each one whether `llm` can run it.
 
 If a model has a setting or a weight that `llm` does not know, it does not open,
 and the error says why. Running a model slightly wrong is worse than not running

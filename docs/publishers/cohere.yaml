@@ -1,0 +1,44 @@
+publisher: Cohere
+accounts: [CohereLabs]
+checked: 2026-12-28
+
+models:
+  - name: North-Mini-Code-1.0
+    page: CohereLabs/North-Mini-Code-1.0
+    added: 2026-06-05
+    type: cohere2_moe
+    parameters: 30.5B
+    context: 500000
+    experts: 128
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, INT4, FP8]
+    support: planned
+
+  - name: command-a-plus
+    page: CohereLabs/command-a-plus-05-2026-bf16
+    added: 2026-05-11
+    type: cohere2_moe
+    parameters: 219B
+    context: 200000
+    experts: 128
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: tiny-aya
+    page: CohereLabs/tiny-aya-global
+    added: 2026-02-13
+    type: cohere2
+    parameters: 3.35B
+    weights: [BF16, GGUF]
+    gated: true
+    support: planned
+
+  - name: command-a
+    page: CohereLabs/c4ai-command-a-03-2025
+    added: 2025-03-11
+    type: cohere2
+    parameters: 111B
+    weights: [BF16]
+    gated: true
+    support: planned

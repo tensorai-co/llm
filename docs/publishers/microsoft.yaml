@@ -1,0 +1,69 @@
+publisher: Microsoft
+accounts: [microsoft]
+checked: 2026-12-28
+
+models:
+  - name: Aion-1.0-Instruct-2.3B
+    page: microsoft/Aion-1.0-Instruct-2.3B
+    added: 2026-11-18
+    type: aion_instruct
+    parameters: 2.29B
+    context: 32768
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Phi-tiny-MoE
+    page: microsoft/Phi-tiny-MoE-instruct
+    added: 2025-06-23
+    type: phimoe
+    parameters: 3.76B
+    context: 4096
+    experts: 16
+    weights: [BF16]
+    support: planned
+
+  - name: Phi-mini-MoE
+    page: microsoft/Phi-mini-MoE-instruct
+    added: 2025-06-23
+    type: phimoe
+    parameters: 7.65B
+    context: 4096
+    experts: 16
+    weights: [BF16]
+    support: planned
+
+  - name: Phi-4-mini-flash-reasoning
+    page: microsoft/Phi-4-mini-flash-reasoning
+    added: 2025-06-19
+    type: phi4flash
+    parameters: 3.85B
+    context: 262144
+    weights: [BF16]
+    support: planned
+
+  - name: bitnet-b1.58-2B-4T
+    page: microsoft/bitnet-b1.58-2B-4T
+    added: 2025-04-15
+    type: bitnet
+    context: 4096
+    weights: [BitNet, GGUF]
+    support: planned
+
+  - name: Phi-4-reasoning
+    page: microsoft/Phi-4-reasoning
+    added: 2025-04-09
+    type: phi3
+    parameters: 14.7B
+    context: 32768
+    weights: [BF16]
+    support: planned
+
+  - name: Phi-4-mini
+    page: microsoft/Phi-4-mini-instruct
+    added: 2025-02-19
+    type: phi3
+    parameters: 3.84B
+    context: 131072
+    weights: [BF16]
+    support: planned

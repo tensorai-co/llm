@@ -1,0 +1,42 @@
+publisher: SK Telecom
+accounts: [skt]
+checked: 2026-12-28
+
+models:
+  - name: A.X-K2
+    page: skt/A.X-K2
+    added: 2026-07-28
+    type: axk2
+    parameters: 692B
+    context: 262144
+    experts: 256
+    weights: [FP8, GGUF, NVFP4]
+    support: planned
+
+  - name: A.X-K1
+    page: skt/A.X-K1
+    added: 2025-12-29
+    type: axk1
+    parameters: 519B
+    context: 131072
+    experts: 192
+    weights: [BF16]
+    support: planned
+
+  - name: A.X-3.1
+    page: skt/A.X-3.1
+    added: 2025-07-23
+    type: llama
+    parameters: 34.7B
+    context: 32768
+    weights: [BF16]
+    support: untested
+
+  - name: A.X-3.1-Light
+    page: skt/A.X-3.1-Light
+    added: 2025-07-10
+    type: llama
+    parameters: 7.26B
+    context: 32768
+    weights: [BF16]
+    support: untested

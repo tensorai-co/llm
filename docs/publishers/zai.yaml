@@ -1,0 +1,134 @@
+publisher: Z.ai
+accounts: [zai-org]
+checked: 2026-12-28
+
+models:
+  - name: GLM-5.4
+    page: zai-org/GLM-5.4
+    added: 2026-12-01
+    type: glm_loop
+    parameters: 754B
+    context: 1048576
+    experts: 256
+    layers: [indexed_attention]
+    weights: [MXFP8, BF16, FP8]
+    support: planned
+
+  - name: GLM-5.3-Flash
+    page: zai-org/GLM-5.3-Flash
+    added: 2026-08-25
+    type: glm5_next
+    parameters: 321B
+    context: 1048576
+    experts: 288
+    layers: [deepseek_sparse_attention, linear_attention]
+    weights: [FP8, BF16]
+    support: planned
+
+  - name: GLM-5.3
+    page: zai-org/GLM-5.3
+    added: 2026-08-25
+    type: glm_moe_dsa
+    parameters: 753B
+    context: 1048576
+    experts: 256
+    weights: [FP8, BF16]
+    support: planned
+
+  - name: GLM-5.2
+    page: zai-org/GLM-5.2
+    added: 2026-06-16
+    type: glm_moe_dsa
+    parameters: 753B
+    context: 1048576
+    experts: 256
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: GLM-5.1
+    page: zai-org/GLM-5.1
+    added: 2026-04-03
+    type: glm_moe_dsa
+    parameters: 754B
+    context: 202752
+    experts: 256
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: GLM-5
+    page: zai-org/GLM-5
+    added: 2026-02-11
+    type: glm_moe_dsa
+    parameters: 754B
+    context: 202752
+    experts: 256
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: GLM-4.7-Flash
+    page: zai-org/GLM-4.7-Flash
+    added: 2026-01-19
+    type: glm4_moe_lite
+    parameters: 31.2B
+    context: 202752
+    experts: 64
+    weights: [BF16]
+    support: planned
+
+  - name: GLM-4.7
+    page: zai-org/GLM-4.7
+    added: 2025-12-22
+    type: glm4_moe
+    parameters: 358B
+    context: 202752
+    experts: 160
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: GLM-4.6
+    page: zai-org/GLM-4.6
+    added: 2025-09-29
+    type: glm4_moe
+    parameters: 357B
+    context: 202752
+    experts: 160
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: GLM-4.5-Air
+    page: zai-org/GLM-4.5-Air
+    added: 2025-07-20
+    type: glm4_moe
+    parameters: 110B
+    context: 131072
+    experts: 128
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: GLM-4.5
+    page: zai-org/GLM-4.5
+    added: 2025-07-20
+    type: glm4_moe
+    parameters: 358B
+    context: 131072
+    experts: 160
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: GLM-4-9B-0414
+    page: zai-org/GLM-4-9B-0414
+    added: 2025-04-07
+    type: glm4
+    parameters: 9.4B
+    context: 32768
+    weights: [BF16]
+    support: planned
+
+  - name: GLM-4-32B-0414
+    page: zai-org/GLM-4-32B-0414
+    added: 2025-04-07
+    type: glm4
+    parameters: 32.6B
+    context: 32768
+    weights: [BF16]
+    support: planned

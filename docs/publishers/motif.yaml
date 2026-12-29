@@ -1,0 +1,32 @@
+publisher: Motif
+accounts: [Motif-Technologies]
+checked: 2026-12-28
+
+models:
+  - name: Motif-3
+    page: Motif-Technologies/Motif-3
+    added: 2026-08-07
+    type: Motif
+    parameters: 315B
+    context: 262144
+    experts: 384
+    weights: [BF16, NVFP4]
+    support: planned
+
+  - name: Motif-2-12.7B
+    page: Motif-Technologies/Motif-2-12.7B-Instruct
+    added: 2025-10-30
+    type: Motif
+    parameters: 12.7B
+    context: 32768
+    weights: [F32]
+    support: planned
+
+  - name: Motif-2.6B
+    page: Motif-Technologies/Motif-2.6B
+    added: 2025-06-06
+    type: Motif
+    parameters: 2.6B
+    context: 16384
+    weights: [F32]
+    support: planned

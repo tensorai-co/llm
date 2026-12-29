@@ -1,0 +1,46 @@
+publisher: Arcee
+accounts: [arcee-ai]
+checked: 2026-12-28
+
+models:
+  - name: Trinity-Large
+    page: arcee-ai/Trinity-Large-Thinking
+    added: 2026-04-01
+    type: afmoe
+    parameters: 399B
+    context: 262144
+    experts: 256
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, NVFP4, INT4, GGUF]
+    support: planned
+
+  - name: Trinity-Nano
+    page: arcee-ai/Trinity-Nano-Preview
+    added: 2025-12-01
+    type: afmoe
+    parameters: 6.12B
+    context: 131072
+    experts: 128
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, NVFP4, INT4, GGUF]
+    support: planned
+
+  - name: Trinity-Mini
+    page: arcee-ai/Trinity-Mini
+    added: 2025-12-01
+    type: afmoe
+    parameters: 26.1B
+    context: 131072
+    experts: 128
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, NVFP4, INT4, GGUF]
+    support: planned
+
+  - name: AFM-4.5B
+    page: arcee-ai/AFM-4.5B
+    added: 2025-07-29
+    type: arcee
+    parameters: 4.62B
+    context: 65536
+    weights: [BF16, GGUF]
+    support: planned

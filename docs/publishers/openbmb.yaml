@@ -1,0 +1,67 @@
+publisher: OpenBMB
+accounts: [openbmb]
+checked: 2026-12-28
+
+models:
+  - name: MiniCPM5-15B-A2.5B
+    page: openbmb/MiniCPM5-15B-A2.5B
+    added: 2026-11-18
+    type: minicpm5_moe
+    parameters: 15B
+    context: 524288
+    experts: 160
+    weights: [BF16, GPTQ, GGUF]
+    support: planned
+
+  - name: MiniCPM5-2B
+    page: openbmb/MiniCPM5-2B
+    added: 2026-09-06
+    type: llama
+    parameters: 2.52B
+    context: 131072
+    weights: [BF16, GPTQ, GGUF]
+    support: untested
+
+  - name: MiniCPM5-1B
+    page: openbmb/MiniCPM5-1B
+    added: 2026-05-21
+    type: llama
+    parameters: 1.08B
+    context: 131072
+    weights: [BF16, GGUF]
+    support: untested
+
+  - name: MiniCPM-SALA
+    page: openbmb/MiniCPM-SALA
+    added: 2026-02-11
+    type: minicpm_sala
+    parameters: 9.48B
+    context: 524288
+    weights: [BF16]
+    support: planned
+
+  - name: MiniCPM4.1-8B
+    page: openbmb/MiniCPM4.1-8B
+    added: 2025-09-02
+    type: minicpm
+    parameters: 8.19B
+    context: 65536
+    weights: [BF16, GGUF, GPTQ]
+    support: planned
+
+  - name: MiniCPM4-8B
+    page: openbmb/MiniCPM4-8B
+    added: 2025-06-05
+    type: minicpm
+    parameters: 8.19B
+    context: 32768
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: MiniCPM4-0.5B
+    page: openbmb/MiniCPM4-0.5B
+    added: 2025-06-05
+    parameters: 434M
+    context: 32768
+    weights: [BF16]
+    support: planned

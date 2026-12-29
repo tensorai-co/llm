@@ -27,6 +27,9 @@ Smaller things:
 - [ ] Faster random sampling. With 64 requests at once, Qwen3-0.6B writes 7,300 tokens
       per second when it always takes the most likely one, 6,200 with `top_k` and 4,400
       with only `top_p`, which sorts the whole vocabulary.
+- [ ] Nine models with a known type are refused because of a setting. Some of these have no
+      effect here, such as `resid_pdrop`, which is only for training. See
+      [publishers](publishers/README.md#refused-because-of-a-setting).
 - [ ] `repetition_penalty` and `min_p`. A model that recommends one of them does not open
       as a `Model` yet.
 - [ ] Faster loading, with several files read at once
@@ -44,8 +47,8 @@ Smaller things:
 ## Adding a model
 
 1. **Check that it is an original.** The company or lab that trained it has to
-   have released it itself. The model card says whether it was built from another
-   model.
+   have released it itself, in 2025 or later. The model card says whether it was built
+   from another model.
 2. **Check that it needs code.** If its `model_type` is already in `src/models/`,
    it does not.
 3. **Add a folder** in `src/models/`, named after `model_type`, and its `MODEL` to the
@@ -62,3 +65,5 @@ Smaller things:
 5. **Compare the published model** on a GPU with the `compare` example. Add its
    address to `MODEL` in its `mod.rs`, and the result and the exact version to
    [MODELS.md](MODELS.md). A test checks that both name the same models.
+6. **Update [publishers](publishers/README.md),** which says for each model whether `llm`
+   can run it. A test checks this, too.

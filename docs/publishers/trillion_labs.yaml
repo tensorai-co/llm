@@ -1,0 +1,69 @@
+publisher: Trillion Labs
+accounts: [trillionlabs]
+checked: 2026-12-28
+
+models:
+  - name: Gravity-30B-A5B
+    page: trillionlabs/Gravity-30B-A5B-Preview
+    added: 2026-09-09
+    type: gravity_moe
+    parameters: 29.6B
+    context: 131072
+    experts: 64
+    weights: [BF16]
+    support: planned
+
+  - name: Gravity-16B-A3B
+    page: trillionlabs/Gravity-16B-A3B-Base
+    added: 2026-04-09
+    type: gravity_moe
+    parameters: 16.2B
+    context: 32768
+    experts: 64
+    weights: [BF16]
+    support: planned
+
+  - name: Tri-70B
+    page: trillionlabs/Tri-70B-preview-SFT
+    added: 2025-08-01
+    type: trillion
+    parameters: 70.5B
+    context: 32768
+    weights: [F32]
+    support: planned
+
+  - name: Tri-7B
+    page: trillionlabs/Tri-7B
+    added: 2025-07-22
+    type: llama
+    parameters: 7.53B
+    context: 32768
+    weights: [F32]
+    support: untested
+
+  - name: Tri-21B
+    page: trillionlabs/Tri-21B
+    added: 2025-07-19
+    type: trillion
+    parameters: 20.7B
+    weights: [F32]
+    gated: true
+    support: planned
+
+  - name: Tri-1.9B
+    page: trillionlabs/Tri-1.9B-Base
+    added: 2025-04-07
+    type: llama
+    parameters: 1.81B
+    context: 4096
+    weights: [BF16]
+    support: untested
+
+  - name: Tri-0.5B
+    page: trillionlabs/Tri-0.5B-Base
+    added: 2025-04-07
+    type: llama
+    parameters: 472M
+    context: 4096
+    weights: [BF16]
+    support: untested

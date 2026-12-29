@@ -1,0 +1,52 @@
+publisher: Nanbeige
+accounts: [Nanbeige]
+checked: 2026-12-28
+
+models:
+  - name: Nanbeige4.3-3B
+    page: Nanbeige/Nanbeige4.3-3B
+    added: 2026-12-08
+    type: nanbeige
+    parameters: 4.17B
+    context: 524288
+    weights: [BF16, INT4, INT8, FP8, GGUF]
+    support: planned
+
+  - name: Nanbeige4.3-33B
+    page: Nanbeige/Nanbeige4.3-33B
+    added: 2026-10-24
+    type: llama
+    parameters: 33.1B
+    context: 524288
+    weights: [BF16, INT4, INT8, FP8]
+    support: planned
+    unknown_settings: [resid_pdrop, embd_pdrop, ffn_hidden_size, rotary_base, seq_length, num_query_groups, kv_channels]
+
+  - name: Nanbeige4.2-3B
+    page: Nanbeige/Nanbeige4.2-3B
+    added: 2026-07-21
+    type: nanbeige
+    parameters: 4.17B
+    context: 262144
+    weights: [BF16, GPTQ, FP8]
+    support: planned
+
+  - name: Nanbeige4.1-3B
+    page: Nanbeige/Nanbeige4.1-3B
+    added: 2026-02-10
+    type: llama
+    parameters: 3.93B
+    context: 262144
+    weights: [BF16]
+    support: planned
+    unknown_settings: [resid_pdrop, embd_pdrop]
+
+  - name: Nanbeige4-3B
+    page: Nanbeige/Nanbeige4-3B-Thinking-2511
+    added: 2025-11-20
+    type: llama
+    parameters: 3.93B
+    context: 65536
+    weights: [BF16]
+    support: planned
+    unknown_settings: [resid_pdrop, embd_pdrop]

@@ -1,0 +1,62 @@
+publisher: Kakao
+accounts: [kakaocorp]
+checked: 2026-12-28
+
+models:
+  - name: kanana-2-3b
+    page: kakaocorp/kanana-2-3b-instruct
+    added: 2026-07-24
+    type: qwen3
+    parameters: 3.51B
+    context: 32768
+    layers: [full_attention]
+    weights: [BF16]
+    support: untested
+
+  - name: kanana-2-1.3b
+    page: kakaocorp/kanana-2-1.3b-instruct
+    added: 2026-07-24
+    type: kanana2_tiny
+    parameters: 1.29B
+    context: 32768
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: kanana-2-30b-a3b
+    page: kakaocorp/kanana-2-30b-a3b-instruct-2601
+    added: 2026-01-14
+    type: deepseek_v3
+    parameters: 30.7B
+    context: 32768
+    experts: 128
+    weights: [BF16]
+    support: planned
+
+  - name: kanana-1.5-15.7b-a3b
+    page: kakaocorp/kanana-1.5-15.7b-a3b-instruct
+    added: 2025-07-23
+    type: mixtral
+    parameters: 15.7B
+    context: 32768
+    experts: 64
+    weights: [BF16]
+    support: planned
+
+  - name: kanana-1.5-8b
+    page: kakaocorp/kanana-1.5-8b-instruct-2505
+    added: 2025-05-21
+    type: llama
+    parameters: 8.03B
+    context: 32768
+    weights: [BF16]
+    support: untested
+
+  - name: kanana-1.5-2.1b
+    page: kakaocorp/kanana-1.5-2.1b-instruct-2505
+    added: 2025-05-21
+    type: llama
+    parameters: 2.32B
+    context: 32768
+    weights: [BF16]
+    support: untested

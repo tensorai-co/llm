@@ -1,0 +1,54 @@
+publisher: Sber
+accounts: [ai-sage]
+checked: 2026-12-28
+
+models:
+  - name: GigaChat4-708B-A41B
+    page: ai-sage/GigaChat4-708B-A41B
+    added: 2026-11-20
+    type: gigachat4
+    parameters: 710B
+    context: 1048576
+    experts: 256
+    weights: [FP8, GGUF, BF16]
+    support: planned
+
+  - name: GigaChat4-37B-A4B
+    page: ai-sage/GigaChat4-37B-A4B
+    added: 2026-11-20
+    type: gigachat4
+    parameters: 38.3B
+    context: 1048576
+    experts: 192
+    weights: [FP8, GGUF, BF16]
+    support: planned
+
+  - name: GigaChat3.5-432B-A28B
+    page: ai-sage/GigaChat3.5-432B-A28B
+    added: 2026-07-05
+    type: gigachat3_5
+    parameters: 434B
+    context: 262144
+    experts: 256
+    weights: [FP8, GGUF, BF16]
+    support: planned
+
+  - name: GigaChat3.1-702B-A36B
+    page: ai-sage/GigaChat3.1-702B-A36B-bf16
+    added: 2026-03-21
+    type: deepseek_v3
+    parameters: 715B
+    context: 262144
+    experts: 256
+    weights: [BF16, GGUF, FP8]
+    support: planned
+
+  - name: GigaChat3.1-10B-A1.8B
+    page: ai-sage/GigaChat3.1-10B-A1.8B-bf16
+    added: 2026-03-21
+    type: deepseek_v3
+    parameters: 11.5B
+    context: 262144
+    experts: 64
+    weights: [BF16, GGUF, FP8]
+    support: planned

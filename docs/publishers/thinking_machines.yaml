@@ -1,0 +1,44 @@
+publisher: Thinking Machines
+accounts: [thinkingmachines]
+checked: 2026-12-28
+
+models:
+  - name: Inkling-2-Mini
+    page: thinkingmachines/Inkling-2-Mini
+    added: 2026-11-17
+    type: inkling2_loop
+    parameters: 26.4B
+    context: 1048576
+    experts: 128
+    weights: [NVFP4]
+    support: planned
+
+  - name: Inkling-2-Small
+    page: thinkingmachines/Inkling-2-Small
+    added: 2026-11-04
+    type: inkling2
+    parameters: 594B
+    context: 1048576
+    experts: 384
+    weights: [NVFP4, MXFP8]
+    support: planned
+
+  - name: Inkling-Small
+    page: thinkingmachines/Inkling-Small
+    added: 2026-07-27
+    type: inkling_mm_model
+    parameters: 266B
+    context: 1048576
+    experts: 256
+    weights: [BF16, NVFP4]
+    support: planned
+
+  - name: Inkling
+    page: thinkingmachines/Inkling
+    added: 2026-07-14
+    type: inkling_mm_model
+    parameters: 952B
+    context: 1048576
+    experts: 256
+    weights: [BF16, NVFP4]
+    support: planned

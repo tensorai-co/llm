@@ -1,0 +1,33 @@
+publisher: ByteDance
+accounts: [ByteDance-Seed]
+checked: 2026-12-28
+
+models:
+  - name: Seed-OSS-36B
+    page: ByteDance-Seed/Seed-OSS-36B-Instruct
+    added: 2025-08-20
+    type: seed_oss
+    parameters: 36.2B
+    context: 524288
+    weights: [BF16]
+    support: planned
+
+  - name: Seed-Coder-8B
+    page: ByteDance-Seed/Seed-Coder-8B-Instruct
+    added: 2025-04-27
+    type: llama
+    parameters: 8.25B
+    context: 32768
+    weights: [BF16]
+    support: planned
+    unknown_settings: [resid_pdrop]
+
+  - name: academic-ds-9B
+    page: ByteDance-Seed/academic-ds-9B
+    added: 2025-04-09
+    type: deepseek_v3
+    parameters: 9.37B
+    context: 8192
+    experts: 64
+    weights: [BF16]
+    support: planned

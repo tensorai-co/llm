@@ -1,0 +1,62 @@
+publisher: Huawei
+accounts: [openpangu]
+checked: 2026-12-28
+
+models:
+  - name: openPangu-2.0-Pro
+    page: openpangu/openPangu-2.0-Pro
+    added: 2026-07-30
+    type: openpangu_v2
+    parameters: 541B
+    context: 524288
+    experts: 384
+    weights: [BF16, INT8]
+    support: planned
+
+  - name: openPangu-2.0-Flash
+    page: openpangu/openPangu-2.0-Flash
+    added: 2026-06-30
+    type: openpangu_v2
+    parameters: 100B
+    context: 524288
+    experts: 256
+    weights: [BF16, INT8]
+    support: planned
+
+  - name: openPangu-Ultra-MoE-718B-V1.1
+    page: openpangu/openPangu-Ultra-MoE-718B-V1.1
+    added: 2026-03-30
+    type: pangu_ultra_moe
+    parameters: 734B
+    context: 131072
+    experts: 256
+    weights: [BF16, INT8]
+    support: planned
+
+  - name: openPangu-R-72B
+    page: openpangu/openPangu-R-72B-2512
+    added: 2026-03-28
+    type: PanguProMoE
+    parameters: 76.8B
+    context: 131072
+    experts: 80
+    weights: [BF16, INT8]
+    support: planned
+
+  - name: openPangu-Embedded-7B-V1.1
+    page: openpangu/openPangu-Embedded-7B-V1.1
+    added: 2026-03-28
+    type: PanguEmbedded
+    parameters: 8.03B
+    context: 32768
+    weights: [BF16]
+    support: planned
+
+  - name: openPangu-Embedded-1B-V1.1
+    page: openpangu/openPangu-Embedded-1B-V1.1
+    added: 2026-03-28
+    type: PanguEmbedded
+    parameters: 1.39B
+    context: 32768
+    weights: [BF16]
+    support: planned

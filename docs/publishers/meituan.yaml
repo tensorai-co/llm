@@ -1,0 +1,14 @@
+publisher: Meituan
+accounts: [meituan-longcat]
+checked: 2026-12-28
+
+models:
+  - name: LongCat-2.5
+    page: meituan-longcat/LongCat-2.5
+    added: 2026-11-04
+    type: pro_v
+    parameters: 1780B
+    context: 524288
+    experts: 768
+    weights: [BF16]
+    support: planned

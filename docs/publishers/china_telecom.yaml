@@ -1,0 +1,51 @@
+publisher: China Telecom
+accounts: [Tele-AI, XingChen-AGI]
+checked: 2026-12-28
+
+models:
+  - name: Xing4.1
+    page: XingChen-AGI/Xing4.1-Preview
+    added: 2026-11-25
+    type: Xing4.1-Preview
+    parameters: 287B
+    context: 1048576
+    experts: 256
+    weights: [BF16, NVFP4, FP8]
+    support: planned
+
+  - name: Xing4.0-29B-A4B
+    page: XingChen-AGI/Xing4.0-29B-A4B
+    added: 2026-09-16
+    type: xing4_0
+    parameters: 31.2B
+    context: 262144
+    experts: 64
+    weights: [BF16, GGUF, FP8]
+    support: planned
+
+  - name: TeleChat3-36B
+    page: Tele-AI/TeleChat3-36B-Thinking
+    added: 2025-12-24
+    type: telechat3
+    parameters: 36.2B
+    context: 32768
+    weights: [BF16]
+    support: planned
+
+  - name: TeleChat2.5-35B
+    page: Tele-AI/TeleChat2.5-35B
+    added: 2025-05-10
+    type: telechat
+    parameters: 35.4B
+    context: 32768
+    weights: [BF16]
+    support: planned
+
+  - name: TeleChat2.5-115B
+    page: Tele-AI/TeleChat2.5-115B
+    added: 2025-05-10
+    type: telechat
+    parameters: 113B
+    context: 32768
+    weights: [BF16]
+    support: planned

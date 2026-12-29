@@ -1,0 +1,67 @@
+publisher: IFM
+accounts: [IFM]
+checked: 2026-12-28
+
+models:
+  - name: K2-Horizon-MoVA-36B-A4B
+    page: IFM/K2-Horizon-MoVA-36B-A4B
+    added: 2026-09-01
+    type: k2_horizon
+    parameters: 37.4B
+    context: 524288
+    experts: 100
+    weights: [BF16, FP8, GGUF]
+    support: planned
+
+  - name: K2-Horizon-7B
+    page: IFM/K2-Horizon-7B
+    added: 2026-09-01
+    type: k2_horizon
+    parameters: 9B
+    context: 524288
+    weights: [BF16, GGUF, FP8]
+    support: planned
+
+  - name: K2-Horizon-375B-A23B
+    page: IFM/K2-Horizon-375B-A23B
+    added: 2026-09-01
+    type: k2_horizon
+    parameters: 379B
+    context: 524288
+    experts: 192
+    weights: [BF16, NVFP4, FP8]
+    support: planned
+
+  - name: K2-Horizon-32B
+    page: IFM/K2-Horizon-32B
+    added: 2026-09-01
+    type: k2_horizon
+    parameters: 34.8B
+    context: 524288
+    weights: [BF16, NVFP4, GGUF, FP8]
+    support: planned
+
+  - name: K2-Horizon-3.7B
+    page: IFM/K2-Horizon-3.7B
+    added: 2026-09-01
+    type: k2_horizon
+    parameters: 5.06B
+    context: 524288
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: K2-Horizon-0.9B
+    page: IFM/K2-Horizon-0.9B
+    added: 2026-09-01
+    type: k2_horizon
+    parameters: 1.08B
+    context: 131072
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: K2-V2
+    page: IFM/K2-V2-Instruct
+    added: 2025-12-03
+    type: llama
+    context: 524288
+    support: untested

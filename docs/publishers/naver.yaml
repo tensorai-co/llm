@@ -1,0 +1,41 @@
+publisher: Naver
+accounts: [naver-hyperclovax]
+checked: 2026-12-28
+
+models:
+  - name: HyperCLOVAX-SEED-Think-32B
+    page: naver-hyperclovax/HyperCLOVAX-SEED-Think-32B
+    added: 2025-12-23
+    type: hyperclovax
+    parameters: 33.3B
+    context: 131072
+    weights: [BF16]
+    support: planned
+
+  - name: HyperCLOVAX-SEED-Think-14B
+    page: naver-hyperclovax/HyperCLOVAX-SEED-Think-14B
+    added: 2025-07-21
+    type: hyperclovax
+    parameters: 14.7B
+    context: 131072
+    weights: [F32]
+    support: planned
+
+  - name: HyperCLOVAX-SEED-Text-Instruct-1.5B
+    page: naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-1.5B
+    added: 2025-04-22
+    type: llama
+    parameters: 1.59B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: HyperCLOVAX-SEED-Text-Instruct-0.5B
+    page: naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B
+    added: 2025-04-22
+    type: llama
+    parameters: 566M
+    context: 8192
+    weights: [BF16]
+    support: planned
+    unknown_settings: [resid_pdrop, end_token_id]

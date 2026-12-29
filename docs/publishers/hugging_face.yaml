@@ -1,0 +1,14 @@
+publisher: Hugging Face
+accounts: [HuggingFaceTB]
+checked: 2026-12-28
+
+models:
+  - name: SmolLM3-3B
+    page: HuggingFaceTB/SmolLM3-3B
+    added: 2025-07-08
+    type: smollm3
+    parameters: 3.08B
+    context: 65536
+    layers: [full_attention]
+    weights: [BF16]
+    support: planned

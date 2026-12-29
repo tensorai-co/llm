@@ -1,0 +1,84 @@
+publisher: MiniMax
+accounts: [MiniMaxAI]
+checked: 2026-12-28
+
+models:
+  - name: MiniMax-M3.1-Flash
+    page: MiniMaxAI/MiniMax-M3.1-Flash
+    added: 2026-10-17
+    type: minimax_m3_vl
+    parameters: 220B
+    context: 1048576
+    experts: 128
+    weights: [MXFP8]
+    support: planned
+
+  - name: MiniMax-M3
+    page: MiniMaxAI/MiniMax-M3
+    added: 2026-06-02
+    type: minimax_m3_vl
+    parameters: 427B
+    context: 1048576
+    experts: 128
+    weights: [BF16, MXFP8]
+    support: planned
+
+  - name: MiniMax-M2.7
+    page: MiniMaxAI/MiniMax-M2.7
+    added: 2026-04-09
+    type: minimax_m2
+    parameters: 229B
+    context: 204800
+    experts: 256
+    weights: [FP8]
+    support: planned
+
+  - name: MiniMax-M2.5
+    page: MiniMaxAI/MiniMax-M2.5
+    added: 2026-02-12
+    type: minimax_m2
+    parameters: 229B
+    context: 196608
+    experts: 256
+    weights: [FP8]
+    support: planned
+
+  - name: MiniMax-M2.1
+    page: MiniMaxAI/MiniMax-M2.1
+    added: 2025-12-20
+    type: minimax_m2
+    parameters: 229B
+    context: 196608
+    experts: 256
+    weights: [FP8]
+    support: planned
+
+  - name: MiniMax-M2
+    page: MiniMaxAI/MiniMax-M2
+    added: 2025-10-22
+    type: minimax_m2
+    parameters: 229B
+    context: 196608
+    experts: 256
+    weights: [FP8]
+    support: planned
+
+  - name: MiniMax-M1-80k
+    page: MiniMaxAI/MiniMax-M1-80k
+    added: 2025-06-13
+    type: minimax_m1
+    parameters: 456B
+    context: 10240000
+    experts: 32
+    weights: [BF16]
+    support: planned
+
+  - name: MiniMax-Text-01
+    page: MiniMaxAI/MiniMax-Text-01
+    added: 2025-01-12
+    type: minimax_text_01
+    parameters: 456B
+    context: 10240000
+    experts: 32
+    weights: [BF16]
+    support: planned

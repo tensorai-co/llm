@@ -1,0 +1,63 @@
+publisher: Xiaomi
+accounts: [XiaomiMiMo]
+checked: 2026-12-28
+
+models:
+  - name: MiMo-V2.6-Pro
+    page: XiaomiMiMo/MiMo-V2.6-Pro-RL
+    added: 2026-09-21
+    type: mimo_v2
+    parameters: 1020B
+    context: 1048576
+    experts: 384
+    weights: [FP8]
+    support: planned
+
+  - name: MiMo-V2.6-Flash
+    page: XiaomiMiMo/MiMo-V2.6-Flash-RL
+    added: 2026-09-21
+    type: mimo_v2
+    parameters: 311B
+    context: 1048576
+    experts: 256
+    weights: [FP8]
+    support: planned
+
+  - name: MiMo-V2.5-Pro
+    page: XiaomiMiMo/MiMo-V2.5-Pro
+    added: 2026-04-27
+    type: mimo_v2
+    parameters: 1020B
+    context: 1048576
+    experts: 384
+    weights: [FP8]
+    support: planned
+
+  - name: MiMo-V2.5
+    page: XiaomiMiMo/MiMo-V2.5
+    added: 2026-04-27
+    type: mimo_v2
+    parameters: 311B
+    context: 1048576
+    experts: 256
+    weights: [FP8]
+    support: planned
+
+  - name: MiMo-V2-Flash
+    page: XiaomiMiMo/MiMo-V2-Flash
+    added: 2025-12-16
+    type: mimo_v2_flash
+    parameters: 310B
+    context: 262144
+    experts: 256
+    weights: [FP8]
+    support: planned
+
+  - name: MiMo-7B
+    page: XiaomiMiMo/MiMo-7B-RL
+    added: 2025-04-29
+    type: mimo
+    parameters: 7.83B
+    context: 32768
+    weights: [BF16]
+    support: planned

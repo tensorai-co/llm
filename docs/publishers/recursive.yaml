@@ -1,0 +1,26 @@
+publisher: Recursive
+accounts: [RecursiveSI]
+checked: 2026-12-28
+
+models:
+  - name: flint-v1.1
+    page: RecursiveSI/flint-v1.1
+    added: 2026-12-02
+    type: flint
+    parameters: 39.8B
+    context: 262144
+    experts: 256
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, NVFP4, INT4]
+    support: planned
+
+  - name: flint
+    page: RecursiveSI/flint
+    added: 2026-10-21
+    type: flint
+    parameters: 39.8B
+    context: 262144
+    experts: 256
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, GGUF, INT4, NVFP4]
+    support: planned

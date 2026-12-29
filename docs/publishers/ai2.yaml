@@ -1,0 +1,131 @@
+publisher: Ai2
+accounts: [allenai]
+checked: 2026-12-28
+
+models:
+  - name: Olmo-Research-Preview-72B-A4B
+    page: allenai/Olmo-Research-Preview-72B-A4B-Base
+    added: 2026-12-15
+    type: olmo3moe
+    parameters: 72.6B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: olmicro-810m
+    page: allenai/olmicro-810m-base
+    added: 2026-11-15
+    type: olmicro
+    parameters: 810M
+    context: 65536
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: olmicro-450m
+    page: allenai/olmicro-450m-base
+    added: 2026-11-15
+    type: olmicro
+    parameters: 454M
+    context: 65536
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: olmicro-275m
+    page: allenai/olmicro-275m-base
+    added: 2026-11-15
+    type: olmicro
+    parameters: 275M
+    context: 65536
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: olmicro-2.7b
+    page: allenai/olmicro-2.7b-base
+    added: 2026-11-15
+    type: olmicro
+    parameters: 2.69B
+    context: 65536
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: olmicro-1.4b
+    page: allenai/olmicro-1.4b-base
+    added: 2026-11-15
+    type: olmicro
+    parameters: 1.42B
+    context: 65536
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Olmo-Hybrid-7B
+    page: allenai/Olmo-Hybrid-Instruct-SFT-7B
+    added: 2026-02-19
+    type: olmo_hybrid
+    parameters: 7.43B
+    context: 32768
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Olmo-3.1-32B
+    page: allenai/Olmo-3.1-32B-Instruct
+    added: 2025-12-10
+    type: olmo3
+    parameters: 32.2B
+    context: 65536
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Olmo-3-7B
+    page: allenai/Olmo-3-7B-Instruct
+    added: 2025-11-19
+    type: olmo3
+    parameters: 7.3B
+    context: 65536
+    layers: [full_attention, sliding_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: FlexOlmo-7x7B-1T
+    page: allenai/FlexOlmo-7x7B-1T
+    added: 2025-06-11
+    type: flex_olmo
+    parameters: 33.3B
+    context: 4096
+    experts: 7
+    weights: [F32]
+    support: planned
+
+  - name: OLMo-2-0425-1B
+    page: allenai/OLMo-2-0425-1B-Instruct
+    added: 2025-04-29
+    type: olmo2
+    parameters: 1.48B
+    context: 4096
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: OLMo-2-0325-32B
+    page: allenai/OLMo-2-0325-32B-Instruct
+    added: 2025-03-12
+    type: olmo2
+    parameters: 32.2B
+    context: 4096
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: OLMoE-1B-7B-0125
+    page: allenai/OLMoE-1B-7B-0125-Instruct
+    added: 2025-01-27
+    type: olmoe
+    parameters: 6.92B
+    context: 4096
+    experts: 64
+    weights: [BF16, GGUF]
+    support: planned

@@ -1,0 +1,102 @@
+publisher: Tencent
+accounts: [tencent]
+checked: 2026-12-28
+
+models:
+  - name: Hy4.1-flash
+    page: tencent/Hy4.1-flash
+    added: 2026-12-22
+    type: hy_v4_flash
+    parameters: 220B
+    context: 1048576
+    experts: 512
+    layers: [deepseek_sparse_attention, sliding_attention]
+    weights: [BF16, INT4]
+    support: planned
+
+  - name: Hy4-flash
+    page: tencent/Hy4-flash
+    added: 2026-11-17
+    type: hy_v4_flash
+    parameters: 220B
+    context: 1048576
+    experts: 512
+    layers: [deepseek_sparse_attention, sliding_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Hy4
+    page: tencent/Hy4
+    added: 2026-10-29
+    type: hy_v4
+    parameters: 774B
+    context: 1048576
+    experts: 256
+    layers: [deepseek_sparse_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Hy3
+    page: tencent/Hy3
+    added: 2026-07-02
+    type: hy_v3
+    parameters: 299B
+    context: 262144
+    experts: 192
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Youtu-LLM-2B
+    page: tencent/Youtu-LLM-2B
+    added: 2025-12-31
+    type: youtu
+    parameters: 1.96B
+    context: 131072
+    weights: [BF16]
+    support: planned
+
+  - name: Hunyuan-7B
+    page: tencent/Hunyuan-7B-Instruct
+    added: 2025-07-30
+    type: hunyuan_v1_dense
+    parameters: 7.5B
+    context: 32768
+    weights: [BF16, AWQ, GPTQ, FP8]
+    support: planned
+
+  - name: Hunyuan-4B
+    page: tencent/Hunyuan-4B-Instruct
+    added: 2025-07-30
+    type: hunyuan_v1_dense
+    parameters: 4.22B
+    context: 262144
+    weights: [BF16, AWQ, GPTQ, FP8]
+    support: planned
+
+  - name: Hunyuan-1.8B
+    page: tencent/Hunyuan-1.8B-Instruct
+    added: 2025-07-30
+    type: hunyuan_v1_dense
+    parameters: 1.79B
+    context: 262144
+    weights: [BF16, AWQ, GPTQ, FP8]
+    support: planned
+
+  - name: Hunyuan-0.5B
+    page: tencent/Hunyuan-0.5B-Instruct
+    added: 2025-07-30
+    type: hunyuan_v1_dense
+    parameters: 539M
+    context: 262144
+    weights: [BF16, AWQ, GPTQ, FP8]
+    support: planned
+
+  - name: Hunyuan-A13B
+    page: tencent/Hunyuan-A13B-Instruct
+    added: 2025-06-25
+    type: hunyuan_v1_moe
+    parameters: 80.4B
+    context: 32768
+    experts: 64
+    weights: [BF16, GGUF, FP8, GPTQ]
+    support: planned

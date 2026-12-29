@@ -1,0 +1,44 @@
+publisher: iFlytek
+accounts: [XHToken]
+checked: 2026-12-28
+
+models:
+  - name: Spark-X2.6-4B
+    page: XHToken/Spark-X2.6-4B
+    added: 2026-10-19
+    type: spark2_5
+    parameters: 4.11B
+    context: 1048576
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, INT4, INT8, FP8, GGUF]
+    support: planned
+
+  - name: Spark-X2.6-1.7B
+    page: XHToken/Spark-X2.6-1.7B
+    added: 2026-10-19
+    type: spark2_5
+    parameters: 1.71B
+    context: 1048576
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, INT4, FP8, INT8, GGUF]
+    support: planned
+
+  - name: Spark-X2.5-4B
+    page: XHToken/Spark-X2.5-4B
+    added: 2026-08-24
+    type: spark2_5
+    parameters: 4.11B
+    context: 1048576
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, FP8, INT8, GGUF]
+    support: planned
+
+  - name: Spark-X2.5-1.7B
+    page: XHToken/Spark-X2.5-1.7B
+    added: 2026-08-24
+    type: spark2_5
+    parameters: 1.71B
+    context: 1048576
+    layers: [full_attention, sliding_attention]
+    weights: [BF16, FP8, INT8, GGUF]
+    support: planned

@@ -1,0 +1,24 @@
+publisher: Sarvam
+accounts: [sarvamai]
+checked: 2026-12-28
+
+models:
+  - name: sarvam-30b
+    page: sarvamai/sarvam-30b
+    added: 2026-03-03
+    type: sarvam_moe
+    parameters: 32.2B
+    context: 131072
+    experts: 128
+    weights: [F32, FP8, GGUF]
+    support: planned
+
+  - name: sarvam-105b
+    page: sarvamai/sarvam-105b
+    added: 2026-03-03
+    type: sarvam_mla
+    parameters: 106B
+    context: 131072
+    experts: 128
+    weights: [F32, FP8, GGUF]
+    support: planned

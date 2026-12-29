@@ -1,0 +1,67 @@
+publisher: Preferred Networks
+accounts: [pfnet]
+checked: 2026-12-28
+
+models:
+  - name: plamo-3-nict-8b
+    page: pfnet/plamo-3-nict-8b-base
+    added: 2025-10-24
+    type: plamo3
+    parameters: 8.09B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: plamo-3-nict-31b
+    page: pfnet/plamo-3-nict-31b-base
+    added: 2025-10-24
+    type: plamo3
+    parameters: 31.8B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: plamo-3-nict-2b
+    page: pfnet/plamo-3-nict-2b-base
+    added: 2025-10-24
+    type: plamo3
+    parameters: 2.6B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: plamo-2.1-2b
+    page: pfnet/plamo-2.1-2b-cpt
+    added: 2025-07-10
+    type: plamo2
+    parameters: 2.45B
+    context: 32768
+    weights: [BF16]
+    support: planned
+
+  - name: plamo-2.1-8b
+    page: pfnet/plamo-2.1-8b-cpt
+    added: 2025-06-23
+    type: plamo2
+    parameters: 9.12B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: plamo-2-8b
+    page: pfnet/plamo-2-8b
+    added: 2025-02-07
+    type: plamo2
+    parameters: 9.12B
+    weights: [F32]
+    gated: true
+    support: planned
+
+  - name: plamo-2-1b
+    page: pfnet/plamo-2-1b
+    added: 2025-02-05
+    type: plamo2
+    parameters: 1.29B
+    context: 10485760
+    weights: [F32]
+    support: planned

@@ -1,0 +1,67 @@
+publisher: Swiss AI
+accounts: [swiss-ai]
+checked: 2026-12-28
+
+models:
+  - name: Apertus-v1.5-8B
+    page: swiss-ai/Apertus-v1.5-8B
+    added: 2026-07-24
+    type: apertus1p5
+    parameters: 8.9B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: Apertus-v1.5-70B
+    page: swiss-ai/Apertus-v1.5-70B
+    added: 2026-07-24
+    type: apertus1p5
+    parameters: 72B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: Apertus-v1.1-1.5B
+    page: swiss-ai/Apertus-v1.1-1.5B-Instruct
+    added: 2026-05-03
+    type: apertus
+    parameters: 1.51B
+    context: 4096
+    weights: [BF16]
+    support: planned
+
+  - name: Apertus-v1.1-4B
+    page: swiss-ai/Apertus-v1.1-4B-Instruct
+    added: 2026-05-01
+    type: apertus
+    parameters: 3.83B
+    context: 4096
+    weights: [BF16]
+    support: planned
+
+  - name: Apertus-v1.1-0.5B
+    page: swiss-ai/Apertus-v1.1-0.5B-Instruct
+    added: 2026-05-01
+    type: apertus
+    parameters: 573M
+    context: 4096
+    weights: [BF16]
+    support: planned
+
+  - name: Apertus-70B
+    page: swiss-ai/Apertus-70B-Instruct-2509
+    added: 2025-09-01
+    type: apertus
+    parameters: 70.6B
+    context: 65536
+    weights: [BF16]
+    support: planned
+
+  - name: Apertus-8B
+    page: swiss-ai/Apertus-8B-Instruct-2509
+    added: 2025-08-13
+    type: apertus
+    parameters: 8.05B
+    context: 65536
+    weights: [BF16]
+    support: planned

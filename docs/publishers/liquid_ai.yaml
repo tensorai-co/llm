@@ -1,0 +1,135 @@
+publisher: Liquid AI
+accounts: [LiquidAI]
+checked: 2026-12-28
+
+models:
+  - name: LFM3-1.7B
+    page: LiquidAI/LFM3-1.7B
+    added: 2026-10-23
+    type: lfm3
+    parameters: 1.73B
+    context: 262144
+    layers: [conv, full_attention, sliding_attention]
+    weights: [BF16, NVFP4, FP8, GGUF]
+    support: planned
+
+  - name: LFM2.5-24B-A2B
+    page: LiquidAI/LFM2.5-24B-A2B
+    added: 2026-10-12
+    type: lfm2_moe
+    parameters: 24B
+    context: 131072
+    experts: 64
+    layers: [conv, full_attention]
+    weights: [BF16, FP8, GGUF]
+    support: planned
+
+  - name: LFM2.5-2.6B
+    page: LiquidAI/LFM2.5-2.6B
+    added: 2026-07-28
+    type: lfm2
+    parameters: 2.7B
+    context: 131072
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2.5-230M
+    page: LiquidAI/LFM2.5-230M
+    added: 2026-06-24
+    type: lfm2
+    parameters: 230M
+    context: 128000
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2.5-8B-A1B
+    page: LiquidAI/LFM2.5-8B-A1B
+    added: 2026-05-28
+    type: lfm2_moe
+    parameters: 8.47B
+    context: 128000
+    experts: 32
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2.5-350M
+    page: LiquidAI/LFM2.5-350M
+    added: 2026-03-31
+    type: lfm2
+    parameters: 354M
+    context: 128000
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2-24B-A2B
+    page: LiquidAI/LFM2-24B-A2B
+    added: 2026-02-24
+    type: lfm2_moe
+    parameters: 23.8B
+    context: 128000
+    experts: 64
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2.5-1.2B
+    page: LiquidAI/LFM2.5-1.2B-Instruct
+    added: 2026-01-06
+    type: lfm2
+    parameters: 1.17B
+    context: 128000
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2-8B-A1B
+    page: LiquidAI/LFM2-8B-A1B
+    added: 2025-10-07
+    type: lfm2_moe
+    parameters: 8.34B
+    context: 128000
+    experts: 32
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2-2.6B
+    page: LiquidAI/LFM2-2.6B
+    added: 2025-09-22
+    type: lfm2
+    parameters: 2.57B
+    context: 128000
+    layers: [conv, full_attention]
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2-700M
+    page: LiquidAI/LFM2-700M
+    added: 2025-07-10
+    type: lfm2
+    parameters: 742M
+    context: 128000
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2-350M
+    page: LiquidAI/LFM2-350M
+    added: 2025-07-10
+    type: lfm2
+    parameters: 354M
+    context: 128000
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: LFM2-1.2B
+    page: LiquidAI/LFM2-1.2B
+    added: 2025-07-10
+    type: lfm2
+    parameters: 1.17B
+    context: 128000
+    weights: [BF16, GGUF]
+    support: planned

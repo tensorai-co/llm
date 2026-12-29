@@ -1,0 +1,275 @@
+publisher: Alibaba
+accounts: [Qwen]
+checked: 2026-12-28
+
+models:
+  - name: Qwen4-35B-A3B
+    page: Qwen/Qwen4-35B-A3B
+    added: 2026-12-03
+    type: qwen4_moe
+    parameters: 56.8B
+    context: 1048576
+    experts: 256
+    layers: [full_attention, linear_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Qwen3.8-Flash-Next
+    page: Qwen/Qwen3.8-Flash-Next-FP8
+    added: 2026-08-24
+    type: qwen4_exp
+    parameters: 180B
+    context: 262144
+    experts: 512
+    layers: [full_attention, linear_attention]
+    weights: [FP8, BF16]
+    support: planned
+
+  - name: Qwen3.8-2.4T-A95B
+    page: Qwen/Qwen3.8-2.4T-A95B
+    added: 2026-08-08
+    type: qwen3_5_moe
+    parameters: 2450B
+    context: 262144
+    experts: 512
+    layers: [full_attention, linear_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Qwen3.8-27B
+    page: Qwen/Qwen3.8-27B
+    added: 2026-08-05
+    type: qwen3_5
+    parameters: 27.8B
+    context: 262144
+    layers: [full_attention, linear_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Qwen3.6-27B
+    page: Qwen/Qwen3.6-27B
+    added: 2026-04-21
+    type: qwen3_5
+    parameters: 27.8B
+    context: 262144
+    layers: [full_attention, linear_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Qwen3.6-35B-A3B
+    page: Qwen/Qwen3.6-35B-A3B
+    added: 2026-04-15
+    type: qwen3_5_moe
+    parameters: 36B
+    context: 262144
+    experts: 256
+    layers: [full_attention, linear_attention]
+    weights: [BF16, FP8]
+    support: planned
+
+  - name: Qwen3.5-2B
+    page: Qwen/Qwen3.5-2B
+    added: 2026-02-28
+    type: qwen3_5
+    parameters: 2.27B
+    context: 262144
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Qwen3.5-0.8B
+    page: Qwen/Qwen3.5-0.8B
+    added: 2026-02-28
+    type: qwen3_5
+    parameters: 873M
+    context: 262144
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Qwen3.5-9B
+    page: Qwen/Qwen3.5-9B
+    added: 2026-02-27
+    type: qwen3_5
+    parameters: 9.65B
+    context: 262144
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Qwen3.5-4B
+    page: Qwen/Qwen3.5-4B
+    added: 2026-02-27
+    type: qwen3_5
+    parameters: 4.66B
+    context: 262144
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: Qwen3.5-35B-A3B
+    page: Qwen/Qwen3.5-35B-A3B
+    added: 2026-02-24
+    type: qwen3_5_moe
+    parameters: 36B
+    context: 262144
+    experts: 256
+    layers: [full_attention, linear_attention]
+    weights: [BF16, GPTQ, FP8]
+    support: planned
+
+  - name: Qwen3.5-27B
+    page: Qwen/Qwen3.5-27B
+    added: 2026-02-24
+    type: qwen3_5
+    parameters: 27.8B
+    context: 262144
+    layers: [full_attention, linear_attention]
+    weights: [BF16, GPTQ, FP8]
+    support: planned
+
+  - name: Qwen3.5-122B-A10B
+    page: Qwen/Qwen3.5-122B-A10B
+    added: 2026-02-24
+    type: qwen3_5_moe
+    parameters: 125B
+    context: 262144
+    experts: 256
+    layers: [full_attention, linear_attention]
+    weights: [BF16, GPTQ, FP8]
+    support: planned
+
+  - name: Qwen3.5-397B-A17B
+    page: Qwen/Qwen3.5-397B-A17B
+    added: 2026-02-16
+    type: qwen3_5_moe
+    parameters: 403B
+    context: 262144
+    experts: 512
+    layers: [full_attention, linear_attention]
+    weights: [BF16, GPTQ, FP8]
+    support: planned
+
+  - name: Qwen3-Coder-Next
+    page: Qwen/Qwen3-Coder-Next
+    added: 2026-01-30
+    type: qwen3_next
+    parameters: 79.7B
+    context: 262144
+    experts: 512
+    weights: [BF16, GGUF, FP8]
+    support: planned
+
+  - name: Qwen3-Next-80B-A3B
+    page: Qwen/Qwen3-Next-80B-A3B-Instruct
+    added: 2025-09-09
+    type: qwen3_next
+    parameters: 81.3B
+    context: 262144
+    experts: 512
+    weights: [BF16, GGUF, FP8]
+    support: planned
+
+  - name: Qwen3-Coder-30B-A3B
+    page: Qwen/Qwen3-Coder-30B-A3B-Instruct
+    added: 2025-07-31
+    type: qwen3_moe
+    parameters: 30.5B
+    context: 262144
+    experts: 128
+    weights: [BF16, FP8]
+    support: untested
+
+  - name: Qwen3-Coder-480B-A35B
+    page: Qwen/Qwen3-Coder-480B-A35B-Instruct
+    added: 2025-07-22
+    type: qwen3_moe
+    parameters: 480B
+    context: 262144
+    experts: 160
+    weights: [BF16, FP8]
+    support: planned
+    unknown_settings: [use_qk_norm, qkv_bias, shared_expert_intermediate_size]
+
+  - name: Qwen3-30B-A3B
+    page: Qwen/Qwen3-30B-A3B-FP8
+    added: 2025-04-28
+    type: qwen3_moe
+    parameters: 30.5B
+    context: 40960
+    experts: 128
+    weights: [FP8, GPTQ, GGUF, BF16]
+    support: compared
+
+  - name: Qwen3-8B
+    page: Qwen/Qwen3-8B
+    added: 2025-04-27
+    type: qwen3
+    parameters: 8.19B
+    context: 40960
+    weights: [BF16, GGUF, AWQ, FP8]
+    support: untested
+
+  - name: Qwen3-4B
+    page: Qwen/Qwen3-4B
+    added: 2025-04-27
+    type: qwen3
+    parameters: 4.02B
+    context: 40960
+    weights: [BF16, AWQ, GGUF, FP8]
+    support: untested
+
+  - name: Qwen3-32B
+    page: Qwen/Qwen3-32B
+    added: 2025-04-27
+    type: qwen3
+    parameters: 32.8B
+    context: 40960
+    weights: [BF16, AWQ, GGUF, FP8]
+    support: untested
+
+  - name: Qwen3-235B-A22B
+    page: Qwen/Qwen3-235B-A22B
+    added: 2025-04-27
+    type: qwen3_moe
+    parameters: 235B
+    context: 40960
+    experts: 128
+    weights: [BF16, GGUF, GPTQ, FP8]
+    support: untested
+
+  - name: Qwen3-14B
+    page: Qwen/Qwen3-14B
+    added: 2025-04-27
+    type: qwen3
+    parameters: 14.8B
+    context: 40960
+    weights: [BF16, AWQ, GGUF, FP8]
+    support: untested
+
+  - name: Qwen3-1.7B
+    page: Qwen/Qwen3-1.7B
+    added: 2025-04-27
+    type: qwen3
+    parameters: 2.03B
+    context: 40960
+    weights: [BF16, GPTQ, GGUF, FP8]
+    support: untested
+
+  - name: Qwen3-0.6B
+    page: Qwen/Qwen3-0.6B
+    added: 2025-04-27
+    type: qwen3
+    parameters: 752M
+    context: 40960
+    weights: [BF16, GPTQ, GGUF, FP8]
+    support: compared
+
+  - name: QwQ-32B
+    page: Qwen/QwQ-32B
+    added: 2025-03-05
+    type: qwen2
+    parameters: 32.8B
+    context: 40960
+    weights: [BF16, GGUF, AWQ]
+    support: planned

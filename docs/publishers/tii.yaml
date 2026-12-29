@@ -1,0 +1,85 @@
+publisher: TII
+accounts: [tiiuae]
+checked: 2026-12-28
+
+models:
+  - name: Falcon-H1-Tiny-90M
+    page: tiiuae/Falcon-H1-Tiny-90M-Instruct
+    added: 2026-01-12
+    type: falcon_h1
+    parameters: 91M
+    context: 262144
+    weights: [BF16, GGUF]
+    support: planned
+
+  - name: Falcon-H1-7B
+    page: tiiuae/Falcon-H1-7B-Instruct
+    added: 2025-05-01
+    type: falcon_h1
+    parameters: 7.59B
+    context: 262144
+    weights: [BF16, GGUF, GPTQ]
+    support: planned
+
+  - name: Falcon-H1-3B
+    page: tiiuae/Falcon-H1-3B-Instruct
+    added: 2025-05-01
+    type: falcon_h1
+    parameters: 3.15B
+    context: 131072
+    weights: [BF16, GGUF, GPTQ]
+    support: planned
+
+  - name: Falcon-H1-34B
+    page: tiiuae/Falcon-H1-34B-Instruct
+    added: 2025-05-01
+    type: falcon_h1
+    parameters: 33.6B
+    context: 262144
+    weights: [BF16, GGUF, GPTQ]
+    support: planned
+
+  - name: Falcon-H1-1.5B-Deep
+    page: tiiuae/Falcon-H1-1.5B-Deep-Instruct
+    added: 2025-05-01
+    type: falcon_h1
+    parameters: 1.55B
+    context: 131072
+    weights: [BF16, GGUF, GPTQ]
+    support: planned
+
+  - name: Falcon-H1-1.5B
+    page: tiiuae/Falcon-H1-1.5B-Instruct
+    added: 2025-05-01
+    type: falcon_h1
+    parameters: 1.55B
+    context: 131072
+    weights: [BF16, GGUF, GPTQ]
+    support: planned
+
+  - name: Falcon-H1-0.5B
+    page: tiiuae/Falcon-H1-0.5B-Instruct
+    added: 2025-05-01
+    type: falcon_h1
+    parameters: 521M
+    context: 16384
+    weights: [BF16, GGUF, GPTQ]
+    support: planned
+
+  - name: Falcon-E-3B
+    page: tiiuae/Falcon-E-3B-Instruct
+    added: 2025-04-16
+    type: llama
+    context: 32768
+    weights: [BitNet, GGUF]
+    support: planned
+    unknown_settings: [quantization_config, is_bitnet_config]
+
+  - name: Falcon-E-1B
+    page: tiiuae/Falcon-E-1B-Instruct
+    added: 2025-04-16
+    type: llama
+    context: 32768
+    weights: [BitNet, GGUF]
+    support: planned
+    unknown_settings: [quantization_config, is_bitnet_config]

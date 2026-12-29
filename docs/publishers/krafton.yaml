@@ -1,0 +1,23 @@
+publisher: KRAFTON
+accounts: [KRAFTON]
+checked: 2026-12-28
+
+models:
+  - name: Raon-1-mini
+    page: KRAFTON/Raon-1-mini
+    added: 2026-11-24
+    type: raon1_mini
+    parameters: 28.8B
+    context: 262144
+    experts: 128
+    weights: [MXFP8, GGUF, NVFP4]
+    support: planned
+
+  - name: Raon-1-nano
+    page: KRAFTON/Raon-1-nano
+    added: 2026-10-29
+    type: raon1_nano
+    parameters: 3.53B
+    context: 262144
+    weights: [BF16, GGUF]
+    support: planned

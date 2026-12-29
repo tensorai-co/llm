@@ -1,0 +1,38 @@
+publisher: BharatGen
+accounts: [bharatgenai]
+checked: 2026-12-28
+
+models:
+  - name: Param2-17B-A2.4B
+    page: bharatgenai/Param2-17B-A2.4B-Thinking
+    added: 2026-02-16
+    type: param2moe
+    parameters: 17.2B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: Param-1-7B
+    page: bharatgenai/Param-1-7B
+    added: 2025-12-19
+    type: param1MoE
+    parameters: 6.67B
+    weights: [BF16]
+    gated: true
+    support: planned
+
+  - name: Param-1-5B
+    page: bharatgenai/Param-1-5B
+    added: 2025-12-19
+    type: parambharatgen
+    gated: true
+    support: planned
+
+  - name: Param-1-2.9B
+    page: bharatgenai/Param-1-2.9B-Instruct
+    added: 2025-06-01
+    type: parambharatgen
+    parameters: 2.86B
+    weights: [BF16]
+    gated: true
+    support: planned

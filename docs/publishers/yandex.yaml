@@ -1,0 +1,24 @@
+publisher: Yandex
+accounts: [yandex]
+checked: 2026-12-28
+
+models:
+  - name: AliceAI-Foundation-80B-A3B
+    page: yandex/AliceAI-Foundation-80B-A3B-Base
+    added: 2026-09-12
+    type: alice_ai
+    parameters: 81.3B
+    context: 262144
+    experts: 512
+    layers: [full_attention, linear_attention]
+    weights: [BF16]
+    support: planned
+
+  - name: YandexGPT-5-Lite-8B
+    page: yandex/YandexGPT-5-Lite-8B-instruct
+    added: 2025-03-28
+    type: llama
+    parameters: 8.04B
+    context: 32768
+    weights: [F16, GGUF]
+    support: untested

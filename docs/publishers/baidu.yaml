@@ -1,0 +1,43 @@
+publisher: Baidu
+accounts: [baidu]
+checked: 2026-12-28
+
+models:
+  - name: ERNIE-5.5-Flash
+    page: baidu/ERNIE-5.5-Flash-Preview
+    added: 2026-11-23
+    type: ernie5_5_moe
+    parameters: 300B
+    context: 1048576
+    experts: 512
+    weights: [FP8, BF16]
+    support: planned
+
+  - name: ERNIE-4.5-300B-A47B
+    page: baidu/ERNIE-4.5-300B-A47B-PT
+    added: 2025-06-28
+    type: ernie4_5_moe
+    parameters: 300B
+    context: 131072
+    experts: 64
+    weights: [BF16]
+    support: planned
+
+  - name: ERNIE-4.5-21B-A3B
+    page: baidu/ERNIE-4.5-21B-A3B-PT
+    added: 2025-06-28
+    type: ernie4_5_moe
+    parameters: 21.9B
+    context: 131072
+    experts: 64
+    weights: [BF16]
+    support: planned
+
+  - name: ERNIE-4.5-0.3B
+    page: baidu/ERNIE-4.5-0.3B-PT
+    added: 2025-06-28
+    type: ernie4_5
+    parameters: 361M
+    context: 131072
+    weights: [BF16]
+    support: planned

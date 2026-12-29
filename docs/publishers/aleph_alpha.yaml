@@ -1,0 +1,37 @@
+publisher: Aleph Alpha
+accounts: [Aleph-Alpha]
+checked: 2026-12-28
+
+models:
+  - name: Bienenelfe-Mini
+    page: Aleph-Alpha/Bienenelfe-Mini
+    added: 2026-11-24
+    type: bienenelfe1
+    parameters: 11.9B
+    context: 262144
+    experts: 384
+    layers: [full_attention, sliding_attention]
+    weights: [FP8, GGUF]
+    support: planned
+
+  - name: Bienenelfe-1.1
+    page: Aleph-Alpha/Bienenelfe-1.1
+    added: 2026-11-20
+    type: kolibri1_1
+    parameters: 75.1B
+    context: 262144
+    experts: 384
+    layers: [indexed_attention, sliding_attention]
+    weights: [FP8, GGUF]
+    support: planned
+
+  - name: Bienenelfe-1
+    page: Aleph-Alpha/Bienenelfe-1
+    added: 2026-10-02
+    type: kolibri1
+    parameters: 78.1B
+    context: 262144
+    experts: 384
+    layers: [full_attention, sliding_attention]
+    weights: [FP8, BF16]
+    support: planned
