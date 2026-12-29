@@ -1,0 +1,26 @@
+//! gpt-oss from OpenAI.
+
+mod config;
+mod experts;
+mod weights;
+
+use self::{config::Config, experts::Experts};
+use crate::{
+    Decoder, Result,
+    config::Settings,
+    layers::{Attention, AttentionConfig},
+    weights::Weights,
+};
+
+pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+    let config = Config::read(settings, weights.device())?;
+    Decoder::build(&config.sizes, weights, |index, name| {
+        let attention = AttentionConfig {
+            window: config.windows[index],
+            ..config.attention.clone()
+        };
+        let attention = Attention::open(weights, &format!("{name}.self_attn"), attention)?;
+        let experts = Experts::open(weights, &format!("{name}.mlp"), &config)?;
+        Ok((Box::new(attention), Box::new(experts)))
+    })
+}

@@ -81,9 +81,14 @@ device.
 
 | Model | `model_type` |
 |---|---|
+| gpt-oss, with weights in MXFP4 | `gpt_oss` |
+| Llama 1 to 3, and others with the same layout | `llama` |
 | Qwen3 | `qwen3` |
+| Qwen3 with experts, also in FP8 | `qwen3_moe` |
 
-[MODELS.md](docs/MODELS.md) shows how close the results are to Transformers.
+[MODELS.md](docs/MODELS.md) links to the published models that were compared with
+Transformers, and shows how close the results are. In code, the same list is
+`llm::MODELS`.
 
 Only original models from the companies and labs that made them are added.
 Fine-tuned versions usually work too, because they have the same `model_type`.

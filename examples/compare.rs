@@ -131,6 +131,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             other += new;
         }
         difference.print(&format!("{dtype}"));
+        if dtype != DType::BF16 {
+            continue; // Only the usual type has to be fast.
+        }
 
         let token = |i: usize| tokens[i % tokens.len()];
         for count in [1, 64] {

@@ -1,47 +1,32 @@
-use crate::{Error, Result, config::Settings};
+use nn::Device;
+
+use crate::{
+    Result,
+    config::{Settings, Sizes},
+    layers::{AttentionConfig, Rope},
+};
 
 pub(super) struct Config {
-    pub vocabulary: usize,
-    pub context: usize,
-    pub layers: usize,
-    pub hidden: usize,
+    pub sizes: Sizes,
+    pub attention: AttentionConfig,
+    /// Values between the two layers of the feed-forward part
     pub inner: usize,
-    pub heads: usize,
-    pub key_heads: usize,
-    pub head_dim: usize,
-    pub eps: f32,
-    pub rope_base: f32,
-    /// Whether the embedding is also the head
-    pub tied: bool,
 }
 
 impl Config {
-    pub fn read(mut settings: Settings) -> Result<Self> {
+    pub fn read(mut settings: Settings, device: &Device) -> Result<Self> {
+        let sizes = Sizes::read(&mut settings)?;
+        let rope = Rope::read(&mut settings, &sizes, device)?;
         settings.only("hidden_act", "silu")?;
-        settings.only("attention_bias", false)?;
-        settings.only("use_sliding_window", false)?;
-        settings.ignore(&["sliding_window", "max_window_layers"]);
-        let kinds: Option<Vec<String>> = settings.optional("layer_types")?;
-        if let Some(kind) = kinds
-            .iter()
-            .flatten()
-            .find(|kind| *kind != "full_attention")
-        {
-            let message = format!("the layer type `{kind}` is not supported");
-            return Err(Error::Config(message));
-        }
+        settings.no_sliding_window(sizes.layers)?;
         let config = Self {
-            vocabulary: settings.size("vocab_size")?,
-            context: settings.size("max_position_embeddings")?,
-            layers: settings.size("num_hidden_layers")?,
-            hidden: settings.size("hidden_size")?,
+            attention: AttentionConfig {
+                bias: settings.optional("attention_bias")?.unwrap_or(false),
+                norm_eps: Some(sizes.eps),
+                ..AttentionConfig::new(&sizes, rope)
+            },
             inner: settings.size("intermediate_size")?,
-            heads: settings.size("num_attention_heads")?,
-            key_heads: settings.size("num_key_value_heads")?,
-            head_dim: settings.size("head_dim")?,
-            eps: settings.required("rms_norm_eps")?,
-            rope_base: settings.rope_base()?,
-            tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
+            sizes,
         };
         settings.finish()?;
         Ok(config)

@@ -5,7 +5,7 @@ runs and is checked.
 
 - [x] **1. One model:** `Decoder` runs Qwen3 and gives the same scores as
       Transformers.
-- [ ] **2. More models:** Llama, Qwen3 with experts in FP8, and gpt-oss in MXFP4.
+- [x] **2. More models:** Llama, Qwen3 with experts in FP8, and gpt-oss in MXFP4.
 - [ ] **3. Many requests:** an engine that hands out cache pages, adds and removes
       requests between steps, and chooses tokens. Compared with vLLM on the same
       GPU before going on.
@@ -19,7 +19,8 @@ guessing several tokens at once (speculative decoding), and GGUF.
 
 Smaller things:
 
-- [ ] Longer contexts with `yarn` and other kinds of `rope_scaling`
+- [ ] Models with experts are slow with many sequences at once. This is the first
+      thing to look at when comparing with vLLM.
 - [ ] Faster loading, with several files read at once
 
 ## What belongs in llm
@@ -47,5 +48,6 @@ Smaller things:
    - Other files are for layers that only this model has. A layer moves to
      `src/layers/` when a second model needs it.
 4. **Add a tiny version** to `tests/reference.py` and `tests/decoder.rs`.
-5. **Compare the published model** on a GPU with the `compare` example, and add
-   the result to [MODELS.md](MODELS.md).
+5. **Compare the published model** on a GPU with the `compare` example. Add its
+   address to the list in `src/models/mod.rs`, and the result and the exact version
+   to [MODELS.md](MODELS.md). A test checks that both name the same models.

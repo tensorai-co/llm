@@ -3,13 +3,12 @@
 
 use std::{fs, path::Path};
 
-use llm::{Decoder, Error};
+use llm::{Decoder, Error, MODELS};
 use nn::{DType, Device, Pages, Sequence, Tensor};
 use safetensors::{Dtype, SafeTensors, SafeTensorsFile, TensorView, Writer};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-const MODELS: &[&str] = &["qwen3"];
 const PAGE: usize = 4;
 
 fn folder(model: &str) -> std::path::PathBuf {
@@ -98,7 +97,7 @@ const LIMIT: f32 = 2e-3;
 
 #[test]
 fn gives_the_same_scores_as_transformers() {
-    for model in MODELS {
+    for model in MODELS.iter().map(|model| model.model_type) {
         let expected = Expected::read(model);
         let all = expected.tokens.len();
         let pages: Vec<_> = (0..all.div_ceil(PAGE)).collect();
@@ -120,7 +119,7 @@ fn gives_the_same_scores_as_transformers() {
 
 #[test]
 fn a_split_prompt_gives_the_same_scores() {
-    for model in MODELS {
+    for model in MODELS.iter().map(|model| model.model_type) {
         let expected = Expected::read(model);
         let all = expected.tokens.len();
         let pages: Vec<_> = (0..all.div_ceil(PAGE)).rev().collect();
@@ -141,7 +140,7 @@ fn a_split_prompt_gives_the_same_scores() {
 
 #[test]
 fn sequences_do_not_disturb_each_other() {
-    for model in MODELS {
+    for model in MODELS.iter().map(|model| model.model_type) {
         let expected = Expected::read(model);
         let tokens = &expected.tokens;
         for device in devices() {
@@ -173,6 +172,19 @@ fn describes_the_model() {
     assert_eq!(decoder.vocabulary(), 64);
     assert_eq!(decoder.context(), 128);
     assert_eq!(decoder.cache(12).unwrap().positions(), 12);
+}
+
+#[test]
+fn the_documentation_names_every_model() {
+    let results = include_str!("../docs/MODELS.md");
+    let readme = include_str!("../README.md");
+    for model in MODELS {
+        assert!(!model.compared.is_empty(), "{}", model.model_type);
+        assert!(readme.contains(&format!("`{}`", model.model_type)));
+        for url in model.compared {
+            assert!(results.contains(&format!("]({url})")), "{url}");
+        }
+    }
 }
 
 /// A copy of a tiny model with some changes.
@@ -257,9 +269,17 @@ fn rejects_settings_it_does_not_know() {
     );
     let error = copy().remove("hidden_size").error();
     assert!(error.contains("`hidden_size` is missing"), "{error}");
-    let yarn = json!({"rope_type": "yarn", "rope_theta": 10000.0, "factor": 4.0});
-    let error = copy().set("rope_parameters", yarn).error();
-    assert!(error.contains("\"yarn\""), "{error}");
+    let rope = json!({"rope_type": "new", "rope_theta": 10000.0, "factor": 4.0});
+    let error = copy().set("rope_parameters", rope).error();
+    assert!(error.contains("`rope_type` is \"new\""), "{error}");
+    let rope = json!({"rope_type": "yarn", "rope_theta": 10000.0, "factor": 4.0});
+    let error = copy().set("rope_parameters", rope).error();
+    assert!(
+        error.contains("`original_max_position_embeddings` is missing"),
+        "{error}"
+    );
+    let rope = json!({"rope_type": "default", "rope_theta": 10000.0, "factor": null});
+    copy().set("rope_parameters", rope).open().unwrap();
     let layers = json!(["full_attention", "sliding_attention"]);
     let error = copy().set("layer_types", layers).error();
     assert!(error.contains("`sliding_attention`"), "{error}");

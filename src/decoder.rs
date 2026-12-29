@@ -2,7 +2,7 @@ use std::path::Path;
 
 use nn::{DType, Device, Embedding, Linear, Pages, RmsNorm, Tensor, add};
 
-use crate::{Error, Result, models};
+use crate::{Error, Result, config::Sizes, models, weights::Weights};
 
 /// How a layer looks at other positions.
 pub(crate) trait Mixer: Send + Sync {
@@ -18,11 +18,14 @@ pub(crate) trait FeedForward: Send + Sync {
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor>;
 }
 
-pub(crate) struct Layer {
-    pub mixer_norm: RmsNorm,
-    pub mixer: Box<dyn Mixer>,
-    pub feed_forward_norm: RmsNorm,
-    pub feed_forward: Box<dyn FeedForward>,
+/// The two parts of a layer that differ between models.
+pub(crate) type Parts = (Box<dyn Mixer>, Box<dyn FeedForward>);
+
+struct Layer {
+    mixer_norm: RmsNorm,
+    mixer: Box<dyn Mixer>,
+    feed_forward_norm: RmsNorm,
+    feed_forward: Box<dyn FeedForward>,
 }
 
 impl Layer {
@@ -96,13 +99,13 @@ impl Options {
 /// This is the lowest level of `llm`. It runs one step for any number of
 /// sequences. Choosing tokens and handing out cache pages is up to the caller.
 pub struct Decoder {
-    pub(crate) embedding: Embedding,
-    pub(crate) layers: Vec<Layer>,
-    pub(crate) norm: RmsNorm,
-    pub(crate) head: Linear,
-    pub(crate) device: Device,
-    pub(crate) vocabulary: usize,
-    pub(crate) context: usize,
+    embedding: Embedding,
+    layers: Vec<Layer>,
+    norm: RmsNorm,
+    head: Linear,
+    device: Device,
+    vocabulary: usize,
+    context: usize,
 }
 
 impl Decoder {
@@ -117,6 +120,46 @@ impl Decoder {
             device: Device::best(),
             dtype: DType::BF16,
         }
+    }
+
+    /// Puts a model together. `parts` gives the two parts of layer number
+    /// `index`, whose weights start with `name`.
+    ///
+    /// The names of the other weights are the same in all models so far.
+    pub(crate) fn build(
+        sizes: &Sizes,
+        weights: &Weights,
+        parts: impl Fn(usize, &str) -> Result<Parts>,
+    ) -> Result<Self> {
+        let table = [sizes.vocabulary, sizes.hidden];
+        let embedding = weights.tensor("model.embed_tokens.weight", &table)?;
+        let head = if sizes.tied {
+            // Some files have a second copy.
+            weights.ignore("lm_head.weight");
+            embedding.clone()
+        } else {
+            weights.tensor("lm_head.weight", &table)?
+        };
+        let norm = |name: &str| weights.rms_norm(name, sizes.hidden, sizes.eps);
+        let layer = |index| {
+            let name = format!("model.layers.{index}");
+            let (mixer, feed_forward) = parts(index, &name)?;
+            Ok(Layer {
+                mixer_norm: norm(&format!("{name}.input_layernorm"))?,
+                mixer,
+                feed_forward_norm: norm(&format!("{name}.post_attention_layernorm"))?,
+                feed_forward,
+            })
+        };
+        Ok(Self {
+            embedding: Embedding::new(embedding),
+            layers: (0..sizes.layers).map(layer).collect::<Result<_>>()?,
+            norm: norm("model.norm")?,
+            head: Linear::new(head, None),
+            device: weights.device().clone(),
+            vocabulary: sizes.vocabulary,
+            context: sizes.context,
+        })
     }
 
     /// Where the model runs.
