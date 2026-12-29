@@ -19,10 +19,12 @@ impl Config {
         let rope = Rope::read(&mut settings, &sizes, device)?;
         settings.only("hidden_act", "silu")?;
         settings.no_sliding_window(sizes.layers)?;
+        let bias = settings.optional("attention_bias")?.unwrap_or(false);
         let config = Self {
             attention: AttentionConfig {
-                bias: settings.optional("attention_bias")?.unwrap_or(false),
-                norm_eps: Some(sizes.eps),
+                bias,
+                output_bias: bias,
+                norm: Some(sizes.norm),
                 ..AttentionConfig::new(&sizes, rope)
             },
             inner: settings.size("intermediate_size")?,

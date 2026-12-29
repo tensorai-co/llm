@@ -53,26 +53,45 @@ UPDATE_DOCS=1 cargo test --test publishers          # checks the files, writes t
 
 <!-- written by tests/publishers.rs -->
 
-**354 models from 59 publishers:** 3 compared, 20 untested, 331 planned.
+**354 models from 59 publishers:** 14 compared, 28 untested, 312 planned.
 
 ## With code
 
 | Model | Type | Support |
 |---|---|---|
+| [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | `qwen3_5` | compared |
+| [Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B) | `qwen3_5` | compared |
+| [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) | `qwen3_5_moe` | compared |
+| [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | `qwen3_5` | compared |
+| [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) | `qwen3_5` | compared |
+| [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | `qwen3_5` | compared |
+| [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | `qwen3_5` | compared |
 | [Qwen3-30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8) | `qwen3_moe` | compared |
+| [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) | `qwen3` | compared |
+| [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) | `qwen3` | compared |
+| [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) | `qwen3` | compared |
+| [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) | `qwen3` | compared |
 | [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) | `qwen3` | compared |
 | [gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) | `gpt_oss` | compared |
+| [Qwen3.8-2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B) | `qwen3_5_moe` | untested |
+| [Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) | `qwen3_5_moe` | untested |
+| [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) | `qwen3_5` | untested |
+| [Qwen3.5-122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B) | `qwen3_5_moe` | untested |
+| [Qwen3.5-397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B) | `qwen3_5_moe` | untested |
+| [Qwen3-Coder-Next](https://huggingface.co/Qwen/Qwen3-Coder-Next) | `qwen3_next` | untested |
+| [Qwen3-Next-80B-A3B](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct) | `qwen3_next` | untested |
 | [Qwen3-Coder-30B-A3B](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct) | `qwen3_moe` | untested |
-| [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) | `qwen3` | untested |
-| [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) | `qwen3` | untested |
+| [Qwen3-Coder-480B-A35B](https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct) | `qwen3_moe` | untested |
 | [Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B) | `qwen3` | untested |
 | [Qwen3-235B-A22B](https://huggingface.co/Qwen/Qwen3-235B-A22B) | `qwen3_moe` | untested |
-| [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) | `qwen3` | untested |
-| [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) | `qwen3` | untested |
+| [QwQ-32B](https://huggingface.co/Qwen/QwQ-32B) | `qwen2` | untested |
+| [Seed-Coder-8B](https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct) | `llama` | untested |
 | [K2-V2](https://huggingface.co/IFM/K2-V2-Instruct) | `llama` | untested |
 | [kanana-2-3b](https://huggingface.co/kakaocorp/kanana-2-3b-instruct) | `qwen3` | untested |
 | [kanana-1.5-8b](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505) | `llama` | untested |
 | [kanana-1.5-2.1b](https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505) | `llama` | untested |
+| [Nanbeige4.1-3B](https://huggingface.co/Nanbeige/Nanbeige4.1-3B) | `llama` | untested |
+| [Nanbeige4-3B](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511) | `llama` | untested |
 | [gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b) | `gpt_oss` | untested |
 | [MiniCPM5-2B](https://huggingface.co/openbmb/MiniCPM5-2B) | `llama` | untested |
 | [MiniCPM5-1B](https://huggingface.co/openbmb/MiniCPM5-1B) | `llama` | untested |
@@ -89,19 +108,15 @@ UPDATE_DOCS=1 cargo test --test publishers          # checks the files, writes t
 
 | Model | Type | Settings |
 |---|---|---|
-| [Qwen3-Coder-480B-A35B](https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct) | `qwen3_moe` | `use_qk_norm`, `qkv_bias`, `shared_expert_intermediate_size` |
-| [Seed-Coder-8B](https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct) | `llama` | `resid_pdrop` |
 | [Mellum-4b](https://huggingface.co/JetBrains/Mellum-4b-base) | `llama` | `max_sequence_length` |
-| [Nanbeige4.3-33B](https://huggingface.co/Nanbeige/Nanbeige4.3-33B) | `llama` | `resid_pdrop`, `embd_pdrop`, `ffn_hidden_size`, `rotary_base`, `seq_length`, `num_query_groups`, `kv_channels` |
-| [Nanbeige4.1-3B](https://huggingface.co/Nanbeige/Nanbeige4.1-3B) | `llama` | `resid_pdrop`, `embd_pdrop` |
-| [Nanbeige4-3B](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511) | `llama` | `resid_pdrop`, `embd_pdrop` |
-| [HyperCLOVAX-SEED-Text-Instruct-0.5B](https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B) | `llama` | `resid_pdrop`, `end_token_id` |
+| [Nanbeige4.3-33B](https://huggingface.co/Nanbeige/Nanbeige4.3-33B) | `llama` | `ffn_hidden_size`, `rotary_base`, `seq_length`, `num_query_groups`, `kv_channels` |
+| [HyperCLOVAX-SEED-Text-Instruct-0.5B](https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B) | `llama` | `end_token_id` |
 | [Falcon-E-3B](https://huggingface.co/tiiuae/Falcon-E-3B-Instruct) | `llama` | `quantization_config`, `is_bitnet_config` |
 | [Falcon-E-1B](https://huggingface.co/tiiuae/Falcon-E-1B-Instruct) | `llama` | `quantization_config`, `is_bitnet_config` |
 
 ## Types without code
 
-There are 146. These are used by at least four models:
+There are 142. These are used by at least four models:
 
 | Type | Models | |
 |---|---|---|
@@ -111,7 +126,6 @@ There are 146. These are used by at least four models:
 | `granitemoehybrid` | 8 | granite-4.0-h-350m, granite-4.0-h-1b, granite-4.0-350m, granite-4.0-1b, granite-4.0-micro, granite-4.0-h-tiny, granite-4.0-h-small, granite-4.0-h-micro |
 | `lfm2` | 8 | LFM2.5-2.6B, LFM2.5-230M, LFM2.5-350M, LFM2.5-1.2B, LFM2-2.6B, LFM2-700M, LFM2-350M, LFM2-1.2B |
 | `falcon_h1` | 7 | Falcon-H1-Tiny-90M, Falcon-H1-7B, Falcon-H1-3B, Falcon-H1-34B, Falcon-H1-1.5B-Deep, Falcon-H1-1.5B, Falcon-H1-0.5B |
-| `qwen3_5` | 7 | Qwen3.8-27B, Qwen3.6-27B, Qwen3.5-2B, Qwen3.5-0.8B, Qwen3.5-9B, Qwen3.5-4B, Qwen3.5-27B |
 | `bailing_moe` | 6 | Ling-1T, Ling-flash-2.0, Ling-mini-2.0, Ling-lite-1.5, Ling-plus, Ling-lite |
 | `k2_horizon` | 6 | K2-Horizon-MoVA-36B-A4B, K2-Horizon-7B, K2-Horizon-375B-A23B, K2-Horizon-32B, K2-Horizon-3.7B, K2-Horizon-0.9B |
 | `ministral3` | 6 | Mistral-Medium-3.5-128B, Devstral-Small-2-24B, Devstral-2-123B, Ministral-3-8B, Ministral-3-3B, Ministral-3-14B |
@@ -120,7 +134,6 @@ There are 146. These are used by at least four models:
 | `gemma3` | 5 | gemma-3-270m, gemma-3-1b, gemma-3-27b, gemma-3-12b, gemma-3-4b |
 | `jamba` | 5 | Jamba2-Mini, Jamba2-3B, Jamba-Reasoning-3B, Jamba-Large-1.7, Jamba-Mini-1.7 |
 | `olmicro` | 5 | olmicro-810m, olmicro-450m, olmicro-275m, olmicro-2.7b, olmicro-1.4b |
-| `qwen3_5_moe` | 5 | Qwen3.8-2.4T-A95B, Qwen3.6-35B-A3B, Qwen3.5-35B-A3B, Qwen3.5-122B-A10B, Qwen3.5-397B-A17B |
 | `gemma4` | 4 | gemma-4-31B, gemma-4-26B-A4B, gemma-4-E4B, gemma-4-E2B |
 | `glm4_moe` | 4 | GLM-4.7, GLM-4.6, GLM-4.5-Air, GLM-4.5 |
 | `glm_moe_dsa` | 4 | GLM-5.3, GLM-5.2, GLM-5.1, GLM-5 |

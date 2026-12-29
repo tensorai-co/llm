@@ -9,8 +9,12 @@ use crate::{Decoder, Error, Result, chat::OpenFormat, config::Settings, weights:
 
 mod gpt_oss;
 mod llama;
+mod qwen2;
 mod qwen3;
+mod qwen3_5;
+mod qwen3_5_moe;
 mod qwen3_moe;
+mod qwen3_next;
 
 type Build = fn(Settings, &Weights) -> Result<Decoder>;
 
@@ -29,11 +33,21 @@ pub struct ModelKind {
 }
 
 /// All kinds of models that `llm` can open.
-pub const MODELS: &[ModelKind] = &[gpt_oss::MODEL, llama::MODEL, qwen3::MODEL, qwen3_moe::MODEL];
+pub const MODELS: &[ModelKind] = &[
+    gpt_oss::MODEL,
+    llama::MODEL,
+    qwen2::MODEL,
+    qwen3::MODEL,
+    qwen3_5::MODEL,
+    qwen3_5_moe::MODEL,
+    qwen3_moe::MODEL,
+    qwen3_next::MODEL,
+];
 
 /// Finds the code for a model.
 fn find(settings: &mut Settings) -> Result<&'static ModelKind> {
     let name: String = settings.required("model_type")?;
+    let name = name.strip_suffix("_text").unwrap_or(&name);
     let model = MODELS.iter().find(|model| model.model_type == name);
     model.ok_or_else(|| {
         let known: Vec<_> = MODELS.iter().map(|model| model.model_type).collect();
@@ -45,11 +59,11 @@ fn find(settings: &mut Settings) -> Result<&'static ModelKind> {
 }
 
 pub(crate) fn kind(folder: &Path) -> Result<&'static ModelKind> {
-    find(&mut Settings::open(folder)?)
+    find(&mut Settings::open(folder)?.text()?)
 }
 
 pub(crate) fn open(folder: &Path, dtype: DType, device: &Device) -> Result<Decoder> {
-    let mut settings = Settings::open(folder)?;
+    let mut settings = Settings::open(folder)?.text()?;
     let model = find(&mut settings)?;
     let weights = Weights::open(folder, dtype, settings.fp8()?, device)?;
     let decoder = (model.build)(settings, &weights)?;
@@ -62,7 +76,7 @@ pub(crate) fn open(folder: &Path, dtype: DType, device: &Device) -> Result<Decod
 #[cfg(feature = "hf")]
 pub(crate) fn fetch(name: &str, options: &hf::Options) -> Result<std::path::PathBuf> {
     let config = options.config(&compared(name.parse()?)?)?;
-    find(&mut Settings::open(&config.folder)?)?;
+    find(&mut Settings::open(&config.folder)?.text()?)?;
     Ok(options.fetch(&config.name)?)
 }
 

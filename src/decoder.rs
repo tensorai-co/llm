@@ -9,8 +9,8 @@ pub(crate) trait Mixer: Send + Sync {
     /// Reads and extends `cache`.
     fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor>;
 
-    /// An empty cache with room for `positions`.
-    fn cache(&self, positions: usize) -> nn::Result<LayerCache>;
+    /// An empty cache.
+    fn cache(&self, room: Room) -> nn::Result<LayerCache>;
 }
 
 /// What a layer does with each position on its own.
@@ -37,13 +37,28 @@ impl Layer {
     }
 }
 
+/// What fits into a cache, for all sequences together.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Room {
+    pub positions: usize,
+    pub sequences: usize,
+}
+
+/// What a layer needs more memory for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Per {
+    /// For each position, as in attention
+    Position,
+    /// For each sequence, however long it is
+    Sequence,
+}
+
 /// What one layer remembers about earlier positions.
 #[derive(Debug)]
 pub(crate) struct LayerCache {
-    /// `[1, heads, positions, head_dim]`
-    pub keys: Tensor,
-    /// `[1, heads, positions, head_dim]`
-    pub values: Tensor,
+    pub per: Per,
+    /// Keys and values, or whatever the layer needs
+    pub parts: [Tensor; 2],
 }
 
 /// What a [`Decoder`] remembers about the tokens it has seen.
@@ -53,27 +68,56 @@ pub(crate) struct LayerCache {
 #[derive(Debug)]
 pub struct Cache {
     layers: Vec<LayerCache>,
-    positions: usize,
+    room: Room,
 }
 
 impl Cache {
     /// How many positions fit, for all sequences together.
     pub fn positions(&self) -> usize {
-        self.positions
+        self.room.positions
     }
 
-    /// How many pages of `length` positions a cache of this kind can have in this
-    /// many bytes.
-    pub(crate) fn pages_in(&self, bytes: usize, length: usize) -> usize {
-        let tensors = self.layers.iter().flat_map(|l| [&l.keys, &l.values]);
-        let position = |x: &Tensor| x.len() * x.dtype().size() / self.positions;
-        let all: usize = tensors.clone().map(position).sum();
-        // `nn` keeps large blocks in sizes that are 16 to a power of two. This finds
-        // the largest cache that wastes nothing.
-        let round = |bytes: usize| bytes - bytes % (bytes.next_power_of_two() / 16).max(512);
-        let fits = |x: &Tensor| round(bytes / all * position(x)) / position(x);
-        tensors.map(fits).min().unwrap_or(0) / length
+    /// How many sequences fit, if some layers keep a state for each of them.
+    /// Otherwise there is no limit.
+    pub fn sequences(&self) -> Option<usize> {
+        let mut layers = self.layers.iter();
+        let has_states = layers.any(|layer| layer.per == Per::Sequence);
+        has_states.then_some(self.room.sequences)
     }
+
+    /// The bytes that each part needs for one position or one sequence.
+    fn sizes(&self, per: Per) -> impl Iterator<Item = usize> + Clone {
+        let count = match per {
+            Per::Position => self.room.positions,
+            Per::Sequence => self.room.sequences,
+        };
+        let layers = self.layers.iter().filter(move |layer| layer.per == per);
+        let parts = layers.flat_map(|layer| &layer.parts);
+        parts.map(move |x| x.len() * x.dtype().size() / count.max(1))
+    }
+
+    /// How many positions or sequences a cache of this kind can have in this many
+    /// bytes.
+    pub(crate) fn fits(&self, per: Per, bytes: usize) -> usize {
+        let sizes = self.sizes(per).filter(|&size| size > 0);
+        let all: usize = sizes.clone().sum();
+        // This finds the largest cache that wastes nothing.
+        let round = |bytes: usize| bytes - bytes % block(bytes);
+        let fits = |size: usize| round((bytes as f64 / all as f64 * size as f64) as usize) / size;
+        sizes.map(fits).min().unwrap_or(0)
+    }
+
+    /// The bytes that a cache of this kind needs for this many.
+    pub(crate) fn needs(&self, per: Per, count: usize) -> usize {
+        let needs = |size: usize| (size * count).next_multiple_of(block(size * count));
+        self.sizes(per).map(needs).sum()
+    }
+}
+
+/// `nn` keeps large blocks in sizes that are 16 to a power of two. This is the step
+/// between them.
+fn block(bytes: usize) -> usize {
+    (bytes.next_power_of_two() / 16).max(512)
 }
 
 /// How to open a model. Start with [`Decoder::options`].
@@ -198,7 +242,7 @@ impl Decoder {
         } else {
             weights.tensor("lm_head.weight", &table)?
         };
-        let norm = |name: &str| weights.rms_norm(name, sizes.hidden, sizes.eps);
+        let norm = |name: &str| weights.rms_norm(name, sizes.hidden, sizes.norm);
         let layer = |index| {
             let name = format!("model.layers.{index}");
             let (mixer, feed_forward) = parts(index, &name)?;
@@ -235,16 +279,20 @@ impl Decoder {
         self.context
     }
 
-    /// An empty cache with room for `positions`, for all sequences together.
-    pub fn cache(&self, positions: usize) -> Result<Cache> {
-        let layers: nn::Result<_> = self
-            .layers
-            .iter()
-            .map(|l| l.mixer.cache(positions))
-            .collect();
-        Ok(Cache {
-            layers: layers?,
+    /// An empty cache with room for `positions`, for all sequences together, and for
+    /// this many `sequences`.
+    ///
+    /// Some layers keep a state of a fixed size for each sequence instead of
+    /// something for each position. [`nn::Sequence::state`] says which one.
+    pub fn cache(&self, positions: usize, sequences: usize) -> Result<Cache> {
+        let room = Room {
             positions,
+            sequences,
+        };
+        let layers = self.layers.iter().map(|layer| layer.mixer.cache(room));
+        Ok(Cache {
+            layers: layers.collect::<nn::Result<_>>()?,
+            room,
         })
     }
 

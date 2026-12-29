@@ -34,7 +34,7 @@ models:
     experts: 512
     layers: [full_attention, linear_attention]
     weights: [BF16, FP8]
-    support: planned
+    support: untested
 
   - name: Qwen3.8-27B
     page: Qwen/Qwen3.8-27B
@@ -44,7 +44,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16, FP8]
-    support: planned
+    support: compared
 
   - name: Qwen3.6-27B
     page: Qwen/Qwen3.6-27B
@@ -54,7 +54,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16, FP8]
-    support: planned
+    support: compared
 
   - name: Qwen3.6-35B-A3B
     page: Qwen/Qwen3.6-35B-A3B
@@ -65,7 +65,7 @@ models:
     experts: 256
     layers: [full_attention, linear_attention]
     weights: [BF16, FP8]
-    support: planned
+    support: compared
 
   - name: Qwen3.5-2B
     page: Qwen/Qwen3.5-2B
@@ -75,7 +75,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: Qwen3.5-0.8B
     page: Qwen/Qwen3.5-0.8B
@@ -85,7 +85,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: Qwen3.5-9B
     page: Qwen/Qwen3.5-9B
@@ -95,7 +95,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: Qwen3.5-4B
     page: Qwen/Qwen3.5-4B
@@ -105,7 +105,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16]
-    support: planned
+    support: compared
 
   - name: Qwen3.5-35B-A3B
     page: Qwen/Qwen3.5-35B-A3B
@@ -116,7 +116,7 @@ models:
     experts: 256
     layers: [full_attention, linear_attention]
     weights: [BF16, GPTQ, FP8]
-    support: planned
+    support: untested
 
   - name: Qwen3.5-27B
     page: Qwen/Qwen3.5-27B
@@ -126,7 +126,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention]
     weights: [BF16, GPTQ, FP8]
-    support: planned
+    support: untested
 
   - name: Qwen3.5-122B-A10B
     page: Qwen/Qwen3.5-122B-A10B
@@ -137,7 +137,7 @@ models:
     experts: 256
     layers: [full_attention, linear_attention]
     weights: [BF16, GPTQ, FP8]
-    support: planned
+    support: untested
 
   - name: Qwen3.5-397B-A17B
     page: Qwen/Qwen3.5-397B-A17B
@@ -148,7 +148,7 @@ models:
     experts: 512
     layers: [full_attention, linear_attention]
     weights: [BF16, GPTQ, FP8]
-    support: planned
+    support: untested
 
   - name: Qwen3-Coder-Next
     page: Qwen/Qwen3-Coder-Next
@@ -158,7 +158,7 @@ models:
     context: 262144
     experts: 512
     weights: [BF16, GGUF, FP8]
-    support: planned
+    support: untested
 
   - name: Qwen3-Next-80B-A3B
     page: Qwen/Qwen3-Next-80B-A3B-Instruct
@@ -168,7 +168,7 @@ models:
     context: 262144
     experts: 512
     weights: [BF16, GGUF, FP8]
-    support: planned
+    support: untested
 
   - name: Qwen3-Coder-30B-A3B
     page: Qwen/Qwen3-Coder-30B-A3B-Instruct
@@ -188,8 +188,7 @@ models:
     context: 262144
     experts: 160
     weights: [BF16, FP8]
-    support: planned
-    unknown_settings: [use_qk_norm, qkv_bias, shared_expert_intermediate_size]
+    support: untested
 
   - name: Qwen3-30B-A3B
     page: Qwen/Qwen3-30B-A3B-FP8
@@ -208,7 +207,7 @@ models:
     parameters: 8.19B
     context: 40960
     weights: [BF16, GGUF, AWQ, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3-4B
     page: Qwen/Qwen3-4B
@@ -217,7 +216,7 @@ models:
     parameters: 4.02B
     context: 40960
     weights: [BF16, AWQ, GGUF, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3-32B
     page: Qwen/Qwen3-32B
@@ -245,7 +244,7 @@ models:
     parameters: 14.8B
     context: 40960
     weights: [BF16, AWQ, GGUF, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3-1.7B
     page: Qwen/Qwen3-1.7B
@@ -254,7 +253,7 @@ models:
     parameters: 2.03B
     context: 40960
     weights: [BF16, GPTQ, GGUF, FP8]
-    support: untested
+    support: compared
 
   - name: Qwen3-0.6B
     page: Qwen/Qwen3-0.6B
@@ -272,4 +271,4 @@ models:
     parameters: 32.8B
     context: 40960
     weights: [BF16, GGUF, AWQ]
-    support: planned
+    support: untested

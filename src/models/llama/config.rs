@@ -21,9 +21,11 @@ impl Config {
         settings.only("mlp_bias", false)?;
         // Splits the calculation, which gives the same result.
         settings.ignore(&["pretraining_tp"]);
+        let bias = settings.optional("attention_bias")?.unwrap_or(false);
         let config = Self {
             attention: AttentionConfig {
-                bias: settings.optional("attention_bias")?.unwrap_or(false),
+                bias,
+                output_bias: bias,
                 ..AttentionConfig::new(&sizes, rope)
             },
             inner: settings.size("intermediate_size")?,

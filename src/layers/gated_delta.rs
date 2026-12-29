@@ -1,0 +1,225 @@
+use std::ops::Range;
+
+use nn::{
+    DType, Device, Linear, Pages, RmsNorm, Tensor, add, affine, causal_conv1d, exp, gated_delta,
+    mul, sigmoid, silu, softplus, swiglu,
+};
+
+use crate::{
+    Error, Result,
+    config::{Settings, Sizes},
+    decoder::{LayerCache, Mixer, Per, Room},
+    weights::Weights,
+};
+
+/// How the weights are stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Inputs {
+    /// In four layers: queries, keys and values; gates; rates; and fading
+    Separate,
+    /// In two layers, where everything for one key head is next to each other
+    ByHead,
+}
+
+/// What differs between models in [`GatedDelta`].
+#[derive(Clone)]
+pub(crate) struct GatedDeltaConfig {
+    pub hidden: usize,
+    pub heads: usize,
+    pub key_heads: usize,
+    pub key_dim: usize,
+    pub value_dim: usize,
+    /// How many positions the convolution sees
+    pub window: usize,
+    /// For the results
+    pub eps: f32,
+    pub inputs: Inputs,
+}
+
+impl GatedDeltaConfig {
+    pub fn read(settings: &mut Settings, sizes: &Sizes, inputs: Inputs) -> Result<Self> {
+        let config = Self {
+            hidden: sizes.hidden,
+            heads: settings.size("linear_num_value_heads")?,
+            key_heads: settings.size("linear_num_key_heads")?,
+            key_dim: settings.size("linear_key_head_dim")?,
+            value_dim: settings.size("linear_value_head_dim")?,
+            window: settings.size("linear_conv_kernel_dim")?,
+            eps: sizes.norm.eps,
+            inputs,
+        };
+        if !config.heads.is_multiple_of(config.key_heads) {
+            let message = "`linear_num_key_heads` does not divide `linear_num_value_heads`";
+            return Err(Error::Config(message.into()));
+        }
+        Ok(config)
+    }
+
+    /// The parts of the input layer: queries, keys, values and gates.
+    fn sizes(&self) -> [usize; 4] {
+        let (keys, values) = (self.key_heads * self.key_dim, self.heads * self.value_dim);
+        [keys, keys, values, values]
+    }
+}
+
+/// Where each part is, if every key head has a piece of each of them. First comes the
+/// first part of all heads.
+fn by_part(heads: usize, parts: &[usize]) -> Vec<Range<usize>> {
+    let pieces: Vec<_> = parts.iter().map(|part| part / heads).collect();
+    let step: usize = pieces.iter().sum();
+    let mut order = Vec::new();
+    let mut before = 0;
+    for piece in pieces {
+        let start = |head: usize| head * step + before;
+        order.extend((0..heads).map(|head| start(head)..start(head) + piece));
+        before += piece;
+    }
+    order
+}
+
+/// Linear attention that remembers a table of a fixed size for each head, as in
+/// [`gated_delta`].
+pub(crate) struct GatedDelta {
+    config: GatedDeltaConfig,
+    /// Queries, keys, values and gates, next to each other
+    input: Linear,
+    /// How fast each head learns, and how fast it forgets
+    rates: Linear,
+    /// `[window, channels]`, for queries, keys and values
+    mixing: Tensor,
+    /// Added before the sizes below are applied
+    forget_bias: Tensor,
+    /// How fast each head forgets, below 0
+    forget_scale: Tensor,
+    norm: RmsNorm,
+    output: Linear,
+    device: Device,
+    dtype: DType,
+}
+
+impl GatedDelta {
+    pub fn open(weights: &Weights, name: &str, config: GatedDeltaConfig) -> Result<Self> {
+        let GatedDeltaConfig {
+            hidden,
+            heads,
+            key_heads,
+            window,
+            ..
+        } = config;
+        let sizes = config.sizes();
+        let [keys, _, values, _] = sizes;
+        let channels = 2 * keys + values;
+        let name = |part: &str| format!("{name}.{part}");
+        let (input, rates) = match config.inputs {
+            Inputs::Separate => {
+                let input = [(name("in_proj_qkv"), channels), (name("in_proj_z"), values)];
+                let rates = [(name("in_proj_b"), heads), (name("in_proj_a"), heads)];
+                (
+                    weights.joined(&input, hidden, false)?,
+                    weights.joined(&rates, hidden, false)?,
+                )
+            }
+            Inputs::ByHead => {
+                let input = by_part(key_heads, &sizes);
+                let rates = by_part(key_heads, &[heads, heads]);
+                (
+                    weights.reordered(&name("in_proj_qkvz"), &input, hidden)?,
+                    weights.reordered(&name("in_proj_ba"), &rates, hidden)?,
+                )
+            }
+        };
+        // The file has the positions of each channel next to each other.
+        let mixing = weights.tensor(&name("conv1d.weight"), &[channels, 1, window])?;
+        let mixing = mixing.reshape([channels, window])?.transpose(0, 1)?;
+        let packed = Tensor::zeros([window, channels], weights.dtype(), weights.device())?;
+        packed.copy_from(&mixing)?;
+        // These have to be exact, because small changes add up from step to step.
+        let exact = |part| weights.tensor_as(&name(part), &[heads], DType::F32);
+        let norm = RmsNorm::new(
+            weights.tensor(&name("norm.weight"), &[config.value_dim])?,
+            config.eps,
+        );
+        Ok(Self {
+            input,
+            rates,
+            mixing: packed,
+            forget_bias: exact("dt_bias")?,
+            forget_scale: affine(&exp(&exact("A_log")?)?, -1.0, 0.0)?,
+            norm,
+            output: weights.linear(&name("out_proj"), hidden, values, false)?,
+            device: weights.device().clone(),
+            dtype: weights.dtype(),
+            config,
+        })
+    }
+}
+
+impl Mixer for GatedDelta {
+    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+        let GatedDeltaConfig {
+            heads,
+            key_heads,
+            key_dim,
+            value_dim,
+            ..
+        } = self.config;
+        let length = x.shape()[0];
+        let [keys, _, values, _] = self.config.sizes();
+        let channels = 2 * keys + values;
+        let [recent, tables] = &cache.parts;
+
+        let all = self.input.forward(x)?;
+        let qkv = causal_conv1d(&all.slice(1, 0..channels)?, &self.mixing, recent, pages)?;
+        let qkv = silu(&qkv)?;
+        let part = |start, heads, dim| {
+            let part = qkv.slice(1, start..start + heads * dim)?;
+            part.reshape([length, heads, dim])
+        };
+        let q = part(0, key_heads, key_dim)?;
+        let k = part(keys, key_heads, key_dim)?;
+        let v = part(2 * keys, heads, value_dim)?;
+
+        let rates = self.rates.forward(x)?;
+        let learn = sigmoid(&rates.slice(1, 0..heads)?)?.cast(DType::F32)?;
+        let forget = rates.slice(1, heads..2 * heads)?.cast(DType::F32)?;
+        let forget = softplus(&add(&forget, &self.forget_bias)?)?;
+        let keep = exp(&mul(&forget, &self.forget_scale)?)?;
+
+        let y = gated_delta(&q, &k, &v, &keep, &learn, tables, pages)?;
+        let gate = all.slice(1, channels..channels + values)?;
+        let gate = gate.reshape([length, heads, value_dim])?;
+        let y = swiglu(&gate, &self.norm.forward(&y)?)?;
+        self.output.forward(&y.reshape([length, values])?)
+    }
+
+    fn cache(&self, room: Room) -> nn::Result<LayerCache> {
+        let GatedDeltaConfig {
+            heads,
+            key_dim,
+            value_dim,
+            window,
+            ..
+        } = self.config;
+        let [keys, _, values, _] = self.config.sizes();
+        let recent = [room.sequences, window - 1, 2 * keys + values];
+        let tables = [room.sequences, heads, key_dim, value_dim];
+        Ok(LayerCache {
+            per: Per::Sequence,
+            parts: [
+                Tensor::zeros(recent, self.dtype, &self.device)?,
+                Tensor::zeros(tables, DType::F32, &self.device)?,
+            ],
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::by_part;
+
+    #[test]
+    fn collects_the_parts_of_all_heads() {
+        let order: Vec<_> = by_part(2, &[2, 4]).into_iter().flatten().collect();
+        assert_eq!(order, [0, 3, 1, 2, 4, 5]);
+    }
+}

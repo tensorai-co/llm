@@ -20,17 +20,30 @@ impl Rope {
     /// From the old or the new form of these settings.
     pub fn read(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Self> {
         let mut base: Option<f64> = settings.optional("rope_theta")?;
+        // Some models turn only the first part of each query and key.
+        const PART: &str = "partial_rotary_factor";
+        let mut part: Option<f64> = settings.optional(PART)?;
         let mut scaling = None;
         for name in ["rope_scaling", "rope_parameters"] {
             if let Some(mut group) = settings.group(name)? {
                 base = group.optional("rope_theta")?.or(base);
+                part = group.optional(PART)?.or(part);
+                // Pictures have a position in each of three directions. For text, all
+                // three are the same, so it does not matter how they are mixed.
+                group.ignore(&["mrope_section", "mrope_interleaved"]);
                 scaling = Some(group);
             }
         }
         let base = base.ok_or_else(|| Error::Config("`rope_theta` is missing".into()))?;
+        let dim = (sizes.head_dim as f64 * part.unwrap_or(1.0)) as usize;
+        if dim < 2 || dim > sizes.head_dim {
+            return Err(Error::Config(format!(
+                "`{PART}` does not fit the head size"
+            )));
+        }
         let (frequencies, scale) = match scaling {
-            Some(scaling) => scaled(scaling, sizes.head_dim, base)?,
-            None => (plain(sizes.head_dim, base), 1.0),
+            Some(scaling) => scaled(scaling, dim, base)?,
+            None => (plain(dim, base), 1.0),
         };
         let frequencies: Vec<_> = frequencies.into_iter().map(|value| value as f32).collect();
         Ok(Self {

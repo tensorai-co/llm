@@ -45,6 +45,7 @@ fn sequence(owner: usize, count: usize, cached: usize, new: usize) -> Sequence {
         pages: pages.collect(),
         cached,
         new,
+        state: owner,
     }
 }
 
@@ -100,7 +101,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         device.synchronize()?;
         println!("{dtype}: opened in {:.1} s", start.elapsed().as_secs_f64());
         let vocabulary = decoder.vocabulary();
-        let cache = decoder.cache(64 * 3 * PAGE)?;
+        let cache = decoder.cache(64 * 3 * PAGE, 64)?;
         let run = Runner { decoder, cache };
 
         // A long prompt first. Then it goes on with one token at a time, while

@@ -5,7 +5,7 @@ use std::{path::Path, thread};
 use llm::{Decoder, Engine, Error, Finish, Generation, Request};
 use nn::{DType, Device, Pages, Sequence, Tensor, argmax, embedding};
 
-const MODELS: [&str; 4] = ["gpt_oss", "llama", "qwen3", "qwen3_moe"];
+const MODELS: [&str; 5] = ["gpt_oss", "llama", "qwen3", "qwen3_5", "qwen3_moe"];
 
 /// A GPU, if there is one, and the CPU.
 fn devices() -> Vec<Device> {
@@ -28,7 +28,7 @@ fn open(model: &str, device: &Device) -> Decoder {
 /// The most likely tokens after a prompt, one step at a time.
 fn alone(decoder: &Decoder, prompt: &[u32], count: usize) -> Vec<u32> {
     let device = decoder.device();
-    let cache = decoder.cache(256).unwrap();
+    let cache = decoder.cache(256, 1).unwrap();
     let mut new: Vec<_> = prompt.iter().map(|&token| token as i32).collect();
     let (mut cached, mut tokens) = (0, Vec::new());
     for _ in 0..count {
@@ -36,6 +36,7 @@ fn alone(decoder: &Decoder, prompt: &[u32], count: usize) -> Vec<u32> {
             pages: vec![0],
             cached,
             new: new.len(),
+            state: 0,
         };
         let pages = Pages::new(256, &[sequence], device).unwrap();
         let input = Tensor::from_slice(&new, [new.len()], device).unwrap();

@@ -19,8 +19,7 @@ models:
     parameters: 8.25B
     context: 32768
     weights: [BF16]
-    support: planned
-    unknown_settings: [resid_pdrop]
+    support: untested
 
   - name: academic-ds-9B
     page: ByteDance-Seed/academic-ds-9B

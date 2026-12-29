@@ -106,8 +106,12 @@ fn every_fact_agrees_with_the_code() {
             assert!(*model["added"] >= *"2025", "{page} is too old");
 
             let has_code = model.get("type").is_some_and(|t| types.contains(&&**t));
-            let address = format!("https://huggingface.co/{page}/");
-            let is_compared = compared.iter().any(|url| url.starts_with(&address));
+            // The small version of the same model counts, too.
+            let is_page = |url: &str| {
+                let rest = url.strip_prefix(&format!("https://huggingface.co/{page}"));
+                rest.is_some_and(|rest| rest.starts_with('/') || rest.starts_with("-FP8/"))
+            };
+            let is_compared = compared.iter().any(|url| is_page(url));
             let is_refused = model.contains_key("unknown_settings");
             match &*model["support"] {
                 "compared" => assert!(is_compared, "{page} was not compared"),

@@ -1,16 +1,15 @@
 //! Qwen3 from Alibaba, with experts.
 
 mod config;
-mod experts;
 
-use self::{config::Config, experts::Experts};
+use self::config::Config;
 use super::ModelKind;
 use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
     decoder::FeedForward,
-    layers::{Attention, Gated},
+    layers::{Attention, Experts, Gated},
     weights::Weights,
 };
 
@@ -33,7 +32,7 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
             let hidden = config.sizes.hidden;
             Box::new(Gated::open(weights, &mlp, hidden, config.inner)?)
         } else {
-            Box::new(Experts::open(weights, &mlp, &config)?)
+            Box::new(Experts::open(weights, &mlp, &config.experts)?)
         };
         Ok((Box::new(attention), feed_forward))
     })

@@ -12,10 +12,12 @@ const IGNORED: &[&str] = &[
     "attention_dropout", // only for training
     "bos_token_id",
     "dtype",
+    "embd_pdrop", // only for training
     "eos_token_id",
     "initializer_range",
     "output_router_logits",
     "pad_token_id",
+    "resid_pdrop",          // only for training
     "router_aux_loss_coef", // only for training
     "torch_dtype",
     "transformers.js_config",
@@ -78,6 +80,35 @@ impl Settings {
         self.0.retain(|name, _| !names.contains(&name.as_str()));
     }
 
+    /// Leaves only what is about text, if the model can also read pictures or sound.
+    pub fn text(mut self) -> Result<Self> {
+        let Some(mut text) = self.group("text_config")? else {
+            return Ok(self);
+        };
+        text.0.retain(|name, _| !IGNORED.contains(&name.as_str()));
+        for name in ["model_type", "tie_word_embeddings", "quantization_config"] {
+            if let Some(value) = self.0.remove(name) {
+                text.0.insert(name.into(), value);
+            }
+        }
+        self.only("language_model_only", false)?;
+        // Tokens that stand for pictures
+        let is_token = |name: &str| name.ends_with("_token_id");
+        self.0
+            .retain(|name, _| name != "vision_config" && !is_token(name));
+        self.finish()?;
+        Ok(text)
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.0.contains_key(name)
+    }
+
+    /// Sets a setting that is not there.
+    pub fn default(&mut self, name: &str, value: impl Into<Value>) {
+        self.0.entry(name).or_insert(value.into());
+    }
+
     /// A setting that contains other settings.
     pub fn group(&mut self, name: &str) -> Result<Option<Self>> {
         Ok(self.optional(name)?.map(Self))
@@ -116,6 +147,8 @@ impl Settings {
         }
         let mut group: Self = self.required(NAME).map(Self)?;
         group.only("fmt", "e4m3")?;
+        group.only("weight_per_tensor", false)?;
+        group.only("act_per_tensor", false)?;
         // The type of each weight in the file says whether it was converted.
         // Inputs stay in the type the model runs in, which is more exact.
         group.ignore(&[
@@ -146,6 +179,14 @@ pub(crate) fn unknown_layer(kind: &str) -> Error {
     Error::Config(format!("the layer type `{kind}` is not supported"))
 }
 
+/// How the normalization layers of a model work.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Norm {
+    pub eps: f32,
+    /// Whether the files say how far each weight is from 1
+    pub from_one: bool,
+}
+
 /// The settings that all models have.
 pub(crate) struct Sizes {
     pub vocabulary: usize,
@@ -157,8 +198,7 @@ pub(crate) struct Sizes {
     /// Several query heads can share a key head.
     pub key_heads: usize,
     pub head_dim: usize,
-    /// For the normalization layers
-    pub eps: f32,
+    pub norm: Norm,
     /// Whether the embedding is also the head
     pub tied: bool,
 }
@@ -181,7 +221,10 @@ impl Sizes {
             heads,
             key_heads,
             head_dim,
-            eps: settings.required("rms_norm_eps")?,
+            norm: Norm {
+                eps: settings.required("rms_norm_eps")?,
+                from_one: false,
+            },
             tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
         })
     }

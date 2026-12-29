@@ -1,9 +1,9 @@
-use std::{cell::RefCell, collections::BTreeSet, path::Path};
+use std::{cell::RefCell, collections::BTreeSet, ops::Range, path::Path};
 
-use nn::{DType, Device, Format, Linear, Quantized, RmsNorm, Tensor, Weight};
+use nn::{DType, Device, Format, Linear, Quantized, RmsNorm, Tensor, Weight, affine};
 use safetensors::{Checkpoint, Dtype};
 
-use crate::{Error, Result};
+use crate::{Error, Result, config::Norm};
 
 /// The weights of a model, copied to the device one by one.
 pub(crate) struct Weights<'a> {
@@ -42,13 +42,31 @@ impl<'a> Weights<'a> {
         self.dtype
     }
 
+    /// The name of a weight in the files. The text part of a larger model has a name
+    /// of its own there.
+    fn place(&self, name: &str) -> String {
+        if let Some(rest) = name.strip_prefix("model.") {
+            let nested = format!("model.language_model.{rest}");
+            if self.files.get(&nested).is_some() {
+                return nested;
+            }
+        }
+        name.to_owned()
+    }
+
+    /// Whether the files have this weight.
+    pub fn has(&self, name: &str) -> bool {
+        self.files.get(&self.place(name)).is_some()
+    }
+
     /// Several weights of the same type, as they are in the file, one after the
     /// other.
     fn read(&self, weights: &[(String, Vec<usize>)]) -> Result<(Vec<u8>, Dtype)> {
         let (mut bytes, mut dtype) = (Vec::new(), None);
         for (name, shape) in weights {
             let missing = || Error::Weight(format!("the weight `{name}` is missing"));
-            let info = self.files.get(name).ok_or_else(missing)?;
+            let place = self.place(name);
+            let info = self.files.get(&place).ok_or_else(missing)?;
             if info.shape != *shape {
                 let found = &info.shape;
                 return Err(Error::Weight(format!(
@@ -63,8 +81,8 @@ impl<'a> Weights<'a> {
                 bytes.reserve_exact(info.byte_len() as usize * weights.len());
             }
             bytes.resize(start + info.byte_len() as usize, 0);
-            self.files.read_into(name, &mut bytes[start..])?;
-            self.ignore(name);
+            self.files.read_into(&place, &mut bytes[start..])?;
+            self.ignore(&place);
         }
         let dtype = dtype.ok_or_else(|| Error::Weight("there are no weights to read".into()))?;
         Ok((bytes, dtype))
@@ -72,9 +90,14 @@ impl<'a> Weights<'a> {
 
     /// A weight, converted to the type the model runs in.
     pub fn tensor(&self, name: &str, shape: &[usize]) -> Result<Tensor> {
-        let (bytes, dtype) = self.read(&[(name.to_owned(), shape.to_vec())])?;
-        let stored = float(dtype).ok_or_else(|| unsupported(name, dtype))?;
-        Ok(Tensor::from_bytes(&bytes, stored, shape, self.device)?.cast(self.dtype)?)
+        self.tensor_as(name, shape, self.dtype)
+    }
+
+    /// A weight, converted to a type.
+    pub fn tensor_as(&self, name: &str, shape: &[usize], dtype: DType) -> Result<Tensor> {
+        let (bytes, found) = self.read(&[(name.to_owned(), shape.to_vec())])?;
+        let stored = float(found).ok_or_else(|| unsupported(name, found))?;
+        Ok(Tensor::from_bytes(&bytes, stored, shape, self.device)?.cast(dtype)?)
     }
 
     /// A weight of one-byte integers.
@@ -89,7 +112,26 @@ impl<'a> Weights<'a> {
     /// `[names, out, in]`. FP8 stays small.
     pub fn stack(&self, names: &[String], out: usize, r#in: usize) -> Result<Weight> {
         let parts: Vec<_> = names.iter().map(|name| (name.clone(), out)).collect();
-        self.matrix(&parts, &[names.len()], r#in)
+        self.stack_joined(&parts, names.len(), r#in)
+    }
+
+    /// The same for matrices that consist of several weights each, as in
+    /// [`joined`](Self::joined).
+    pub fn stack_joined(
+        &self,
+        parts: &[(String, usize)],
+        count: usize,
+        r#in: usize,
+    ) -> Result<Weight> {
+        self.matrix(parts, &[count], r#in, None)
+    }
+
+    /// A linear layer without a bias, with its outputs in another order. The new
+    /// first outputs are those of the first range, and so on.
+    pub fn reordered(&self, name: &str, order: &[Range<usize>], r#in: usize) -> Result<Linear> {
+        let out = order.iter().map(ExactSizeIterator::len).sum();
+        let weight = self.matrix(&[(name.to_owned(), out)], &[], r#in, Some(order))?;
+        Ok(Linear::new(weight, None))
     }
 
     /// `[out, in]` values in `{name}.weight`, and `{name}.bias` if there is one.
@@ -102,7 +144,7 @@ impl<'a> Weights<'a> {
     /// their outputs. As one layer, which gives all outputs next to each other, they
     /// are faster.
     pub fn joined(&self, parts: &[(String, usize)], r#in: usize, bias: bool) -> Result<Linear> {
-        let weight = self.matrix(parts, &[], r#in)?;
+        let weight = self.matrix(parts, &[], r#in, None)?;
         if !bias {
             return Ok(Linear::new(weight, None));
         }
@@ -118,8 +160,14 @@ impl<'a> Weights<'a> {
     }
 
     /// The matrices of all parts. With `first`, they become a stack of this many,
-    /// and without it one long matrix.
-    fn matrix(&self, parts: &[(String, usize)], first: &[usize], r#in: usize) -> Result<Weight> {
+    /// and without it one long matrix, which can have its rows in another order.
+    fn matrix(
+        &self,
+        parts: &[(String, usize)],
+        first: &[usize],
+        r#in: usize,
+        order: Option<&[Range<usize>]>,
+    ) -> Result<Weight> {
         // The shape of everything, with this many rows for each part
         let whole = |rows: &[usize], columns| {
             let count = rows.iter().sum::<usize>() / first.iter().product::<usize>();
@@ -131,7 +179,10 @@ impl<'a> Weights<'a> {
             .map(|(name, out)| (format!("{name}.weight"), vec![*out, r#in]));
         let shapes: Vec<_> = shapes.collect();
         let shape = whole(&rows, r#in);
-        let (bytes, dtype) = self.read(&shapes)?;
+        let (mut bytes, dtype) = self.read(&shapes)?;
+        if let Some(order) = order {
+            bytes = reorder(&bytes, rows.iter().sum(), order.iter().cloned());
+        }
         if let Some(stored) = float(dtype) {
             let values = Tensor::from_bytes(&bytes, stored, shape, self.device)?;
             return Ok(values.cast(self.dtype)?.into());
@@ -143,7 +194,12 @@ impl<'a> Weights<'a> {
             return Err(Error::Config("`weight_block_size` cannot be 0".into()));
         }
         let codes = Tensor::from_bytes(&bytes, DType::F8E4M3, shape, self.device)?;
-        if first.is_empty() && rows.iter().rev().skip(1).any(|out| out % block[0] != 0) {
+        // Only the last part of each matrix can end inside of a block.
+        let each = parts.len() / first.iter().product::<usize>().max(1);
+        let is_torn = |rows: &[usize]| rows[..rows.len() - 1].iter().any(|out| out % block[0] != 0);
+        let mut moved = order.into_iter().flatten();
+        let is_moved_apart = moved.any(|r| r.start % block[0] != 0 || r.end % block[0] != 0);
+        if is_moved_apart || rows.chunks_exact(each.max(1)).any(is_torn) {
             let message = "`weight_block_size` does not fit the sizes of the layers";
             return Err(Error::Config(message.into()));
         }
@@ -153,22 +209,39 @@ impl<'a> Weights<'a> {
         let shapes = shapes
             .map(|((name, _), rows)| (format!("{name}.weight_scale_inv"), vec![*rows, columns]));
         let shapes: Vec<_> = shapes.collect();
-        let (bytes, dtype) = self.read(&shapes)?;
+        let (mut bytes, dtype) = self.read(&shapes)?;
         let stored = float(dtype).ok_or_else(|| unsupported(&shapes[0].0, dtype))?;
+        if let Some(order) = order {
+            // The blocks move with their rows.
+            let order = order.iter().map(|r| r.start / block[0]..r.end / block[0]);
+            bytes = reorder(&bytes, blocks.iter().sum(), order);
+        }
         let blocks = whole(&blocks, columns);
         let scales = Tensor::from_bytes(&bytes, stored, blocks, self.device)?;
         Ok(Quantized::new(Format::F8E4M3, codes, scales, block)?.into())
     }
 
     /// `size` values in `{name}.weight`.
-    pub fn rms_norm(&self, name: &str, size: usize, eps: f32) -> Result<RmsNorm> {
-        let weight = self.tensor(&format!("{name}.weight"), &[size])?;
-        Ok(RmsNorm::new(weight, eps))
+    pub fn rms_norm(&self, name: &str, size: usize, norm: Norm) -> Result<RmsNorm> {
+        let name = format!("{name}.weight");
+        let weight = if norm.from_one {
+            // `BF16` has too few digits for the sum.
+            affine(&self.tensor_as(&name, &[size], DType::F32)?, 1.0, 1.0)?
+        } else {
+            self.tensor(&name, &[size])?
+        };
+        Ok(RmsNorm::new(weight, norm.eps))
     }
 
     /// For weights that may be in the file, but have no effect.
     pub fn ignore(&self, name: &str) {
         self.unused.borrow_mut().remove(name);
+    }
+
+    /// For parts of a larger model that have nothing to do with the next token.
+    pub fn ignore_parts(&self, starts: &[&str]) {
+        let is_ignored = |name: &String| starts.iter().any(|start| name.starts_with(start));
+        self.unused.borrow_mut().retain(|name| !is_ignored(name));
     }
 
     /// Fails if there is a weight that nothing has asked for.
@@ -182,6 +255,13 @@ impl<'a> Weights<'a> {
             "the model does not use {count} of the weights, such as `{first}`"
         )))
     }
+}
+
+/// Puts rows of the same size in another order.
+fn reorder(bytes: &[u8], rows: usize, order: impl Iterator<Item = Range<usize>>) -> Vec<u8> {
+    let size = bytes.len() / rows.max(1);
+    let ranges = order.map(|range| &bytes[range.start * size..range.end * size]);
+    ranges.collect::<Vec<_>>().concat()
 }
 
 fn float(dtype: Dtype) -> Option<DType> {

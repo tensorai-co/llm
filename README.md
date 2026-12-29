@@ -191,13 +191,13 @@ use nn::{Pages, Sequence, Tensor, argmax, embedding};
 fn main() -> llm::Result<()> {
     let model = Decoder::open("models/Qwen3-0.6B")?;
     let device = model.device();
-    let cache = model.cache(256)?; // room for 256 tokens
+    let cache = model.cache(256, 1)?; // room for 256 tokens of one sequence
 
     let mut new = vec![785, 6722, 315, 9625, 374]; // "The capital of France is"
     let mut cached = 0;
     for _ in 0..20 {
         // One sequence that uses the whole cache, as a single page
-        let sequence = Sequence { pages: vec![0], cached, new: new.len() };
+        let sequence = Sequence { pages: vec![0], cached, new: new.len(), state: 0 };
         let pages = Pages::new(256, &[sequence], device)?;
         let tokens = Tensor::from_slice(&new, [new.len()], device)?;
         let rows = model.forward(&tokens, &pages, &cache)?;
@@ -214,7 +214,8 @@ fn main() -> llm::Result<()> {
 ```
 
 One step can run many sequences of different lengths. Each one has its own pages
-in the cache, and sequences that start the same way can share pages.
+in the cache, and sequences that start the same way can share pages. Some models also
+keep a state of fixed size for each sequence, which cannot be shared.
 
 ## Models
 
@@ -222,8 +223,12 @@ in the cache, and sequences that start the same way can share pages.
 |---|---|
 | gpt-oss, with weights in MXFP4 | `gpt_oss` |
 | Llama 3, and others with the same layout | `llama` |
-| Qwen3 | `qwen3` |
+| Qwen3.5, Qwen3.6 and Qwen3.8, also in FP8 | `qwen3_5` |
+| The same with experts | `qwen3_5_moe` |
+| Qwen3-Next and Qwen3-Coder-Next, also in FP8 | `qwen3_next` |
+| Qwen3, also in FP8 | `qwen3` |
 | Qwen3 with experts, also in FP8 | `qwen3_moe` |
+| QwQ, and Qwen2.5 before it | `qwen2` |
 
 [MODELS.md](docs/MODELS.md) links to the published models that were compared with
 Transformers, and shows how close the results are. In code, the same list is

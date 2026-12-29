@@ -31,6 +31,8 @@ struct Active {
     /// steps, and two after planning the next one.
     pending: usize,
     pages: Vec<usize>,
+    /// The slot of its state
+    state: usize,
 }
 
 impl Active {
@@ -76,6 +78,8 @@ pub struct Scheduler {
     running: BTreeMap<u64, Active>,
     waiting: BTreeMap<u64, Active>,
     free: Vec<usize>,
+    /// Slots for states that nobody has. There is one for each running request.
+    free_states: Vec<usize>,
     next: u64,
 }
 
@@ -86,6 +90,7 @@ impl Scheduler {
             running: BTreeMap::new(),
             waiting: BTreeMap::new(),
             free: (0..limits.pages).rev().collect(),
+            free_states: (0..limits.sequences).rev().collect(),
             next: 0,
         }
     }
@@ -102,6 +107,7 @@ impl Scheduler {
             cached: 0,
             pending: 0,
             pages: Vec::new(),
+            state: 0,
         };
         self.waiting.insert(id, active);
         id
@@ -113,12 +119,13 @@ impl Scheduler {
 
     /// Forgets a request.
     ///
-    /// Its pages can be used again at once. A step that is still running may write
-    /// to them, but the next user comes after it.
+    /// Its pages and its state can be used again at once. A step that is still
+    /// running may write to them, but the next user comes after it.
     pub fn remove(&mut self, id: u64) {
         self.waiting.remove(&id);
         if let Some(active) = self.running.remove(&id) {
             self.free.extend(active.pages);
+            self.free_states.push(active.state);
         }
     }
 
@@ -188,7 +195,11 @@ impl Scheduler {
             if pages > self.free.len() || first.get().unread() == 0 {
                 break;
             }
+            let Some(state) = self.free_states.pop() else {
+                break;
+            };
             let (id, mut active) = first.remove_entry();
+            active.state = state;
             active.pages = self.free.split_off(self.free.len() - pages);
             let new = active.unread().min(left);
             left -= new;
@@ -211,6 +222,7 @@ impl Scheduler {
                 return false;
             };
             self.free.append(&mut active.pages);
+            self.free_states.push(active.state);
             active.cached = 0;
             self.waiting.insert(newest, active);
             if newest == id {
@@ -242,6 +254,7 @@ impl Step {
             pages: active.pages.clone(),
             cached: active.cached,
             new,
+            state: active.state,
         });
         active.cached = end;
         if end == active.length() {
@@ -268,9 +281,11 @@ mod tests {
         hash.wrapping_mul(0x9e37_79b9) >> 20
     }
 
-    /// What the device has: a cache that holds the tokens themselves.
+    /// What the device has: a cache that holds the tokens themselves, and a state
+    /// that holds how many there were.
     struct Model {
         cache: Vec<u32>,
+        states: Vec<usize>,
         page_length: usize,
     }
 
@@ -283,7 +298,17 @@ mod tests {
             }
             let mut start = 0;
             let mut results = vec![0; tokens.len()];
-            for Sequence { pages, cached, new } in &step.sequences {
+            for Sequence {
+                pages,
+                cached,
+                new,
+                state,
+            } in &step.sequences
+            {
+                if *cached > 0 {
+                    assert_eq!(self.states[*state], *cached, "somebody else used the state");
+                }
+                self.states[*state] = cached + new;
                 let slot = |at: usize| {
                     pages[at / self.page_length] * self.page_length + at % self.page_length
                 };
@@ -307,6 +332,7 @@ mod tests {
         let mut scheduler = Scheduler::new(limits);
         let mut model = Model {
             cache: vec![u32::MAX; limits.pages * limits.page_length],
+            states: vec![0; limits.sequences],
             page_length: limits.page_length,
         };
         let mut written = vec![Vec::new(); requests.len()];
@@ -338,6 +364,7 @@ mod tests {
             } else if is_last && arrived == requests.len() {
                 assert!(scheduler.is_empty(), "it stopped too early");
                 assert_eq!(scheduler.free.len(), limits.pages);
+                assert_eq!(scheduler.free_states.len(), limits.sequences);
                 return (written, steps);
             }
             assert!(steps < 100_000, "it never ends");
@@ -357,6 +384,11 @@ mod tests {
         let mut pages: Vec<_> = running.chain(&scheduler.free).copied().collect();
         pages.sort_unstable();
         assert_eq!(pages, (0..limits.pages).collect::<Vec<_>>());
+        let running = scheduler.running.values().map(|a| a.state);
+        let states = running.chain(scheduler.free_states.iter().copied());
+        let mut states: Vec<_> = states.collect();
+        states.sort_unstable();
+        assert_eq!(states, (0..limits.sequences).collect::<Vec<_>>());
     }
 
     fn expected(requests: &[(Vec<u32>, usize)]) -> Vec<Vec<u32>> {

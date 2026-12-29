@@ -38,4 +38,4 @@ models:
     context: 8192
     weights: [BF16]
     support: planned
-    unknown_settings: [resid_pdrop, end_token_id]
+    unknown_settings: [end_token_id]

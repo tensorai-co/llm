@@ -46,9 +46,11 @@ impl Config {
         quantization.ignore(&["modules_to_not_convert"]);
         quantization.finish()?;
 
+        let bias = settings.optional("attention_bias")?.unwrap_or(true);
         let config = Self {
             attention: AttentionConfig {
-                bias: settings.optional("attention_bias")?.unwrap_or(true),
+                bias,
+                output_bias: bias,
                 sinks: true,
                 ..AttentionConfig::new(&sizes, rope)
             },

@@ -18,7 +18,7 @@ use self::{
     generation::Writer,
     scheduler::{Choice, Limits, Scheduler, Step},
 };
-use crate::{Cache, Decoder, Error, Result};
+use crate::{Cache, Decoder, Error, Result, decoder::Per};
 
 pub use generation::{Finish, Generation, Output};
 pub use request::Request;
@@ -27,6 +27,8 @@ pub use request::Request;
 const PAGE: usize = 64;
 /// The size of the cache on devices that use main memory
 const CPU_CACHE: usize = 8192;
+/// How many states there are on those
+const CPU_STATES: usize = 16;
 
 /// Settings for an [`Engine`]. Start with [`Engine::options`].
 #[derive(Debug, Clone)]
@@ -63,6 +65,9 @@ impl EngineOptions {
 
     /// The most requests that run at the same time. Others wait. The default is
     /// 256.
+    ///
+    /// Some models keep a state for each request. Then there are only as many as
+    /// half of the cache has room for.
     pub fn requests(mut self, count: usize) -> Self {
         self.requests = count;
         self
@@ -77,19 +82,16 @@ impl EngineOptions {
         if !(self.memory > 0.0 && self.memory <= 1.0) {
             return bad("the share of the memory has to be above 0 and at most 1");
         }
-        let pages = match self.cache_tokens {
-            Some(count) => count.div_ceil(PAGE),
-            None => self.pages(&decoder)?,
-        };
-        if pages == 0 {
+        let (pages, sequences) = self.room(&decoder)?;
+        if pages == 0 || sequences == 0 {
             return bad("there is no memory left for the cache");
         }
-        let cache = decoder.cache(pages * PAGE)?;
+        let cache = decoder.cache(pages * PAGE, sequences)?;
         let limits = Limits {
             page_length: PAGE,
             pages,
             step_tokens: self.step_tokens,
-            sequences: self.requests,
+            sequences,
         };
         let (vocabulary, context) = (decoder.vocabulary(), decoder.context());
         let (requests, receiver) = mpsc::channel();
@@ -107,37 +109,68 @@ impl EngineOptions {
             vocabulary,
             context,
             cache_tokens: pages * PAGE,
+            requests_at_once: sequences,
         })
     }
 
-    /// How many pages fit into the memory.
-    fn pages(&self, decoder: &Decoder) -> Result<usize> {
-        let small = decoder.cache(PAGE)?;
-        if decoder.device().memory()?.is_none() {
-            return Ok(CPU_CACHE / PAGE);
+    /// How many pages and how many requests fit into the memory.
+    fn room(&self, decoder: &Decoder) -> Result<(usize, usize)> {
+        let pages = self.cache_tokens.map(|count| count.div_ceil(PAGE));
+        let small = decoder.cache(PAGE, 1)?;
+        let has_states = small.sequences().is_some();
+        if let (Some(pages), false) = (pages, has_states) {
+            return Ok((pages, self.requests));
         }
-        // The largest step shows how much memory the model needs while it runs.
-        let count = self.step_tokens;
-        let sequences: Vec<_> = (0..count.div_ceil(PAGE))
-            .map(|i| nn::Sequence {
-                pages: vec![0],
-                cached: 0,
-                new: PAGE.min(count - i * PAGE),
-            })
-            .collect();
+        let Some(left) = self.memory_left(decoder, &small)? else {
+            let most = if has_states {
+                CPU_STATES
+            } else {
+                self.requests
+            };
+            let pages = pages.unwrap_or(CPU_CACHE / PAGE);
+            return Ok((pages, self.requests.min(most)));
+        };
+        if !has_states {
+            return Ok((small.fits(Per::Position, left) / PAGE, self.requests));
+        }
+        let for_states = match pages {
+            Some(pages) => left.saturating_sub(small.needs(Per::Position, pages * PAGE)),
+            None => left / 2,
+        };
+        let sequences = small.fits(Per::Sequence, for_states).min(self.requests);
+        let pages = pages.unwrap_or_else(|| {
+            let left = left - small.needs(Per::Sequence, sequences);
+            small.fits(Per::Position, left) / PAGE
+        });
+        Ok((pages, sequences))
+    }
+
+    /// The bytes that the cache can have, if the device has its own memory.
+    fn memory_left(&self, decoder: &Decoder, small: &Cache) -> Result<Option<usize>> {
         let device = decoder.device();
+        if device.memory()?.is_none() {
+            return Ok(None);
+        }
+        // The largest step shows how much memory the model needs while it runs. What
+        // it calculates does not matter, so one page is enough.
+        let count = self.step_tokens;
+        let sequence = nn::Sequence {
+            pages: vec![0; count.div_ceil(PAGE)],
+            cached: 0,
+            new: count,
+            state: 0,
+        };
         let tokens = Tensor::from_slice(&vec![0; count], [count], device)?;
-        let rows = decoder.forward(&tokens, &Pages::new(PAGE, &sequences, device)?, &small)?;
+        let rows = decoder.forward(&tokens, &Pages::new(PAGE, &[sequence], device)?, small)?;
         let last = Tensor::from_slice(&vec![0; self.requests], [self.requests], device)?;
         decoder.scores(&embedding(&last, &rows)?)?;
         device.synchronize()?;
 
-        let Some(memory) = device.memory()? else {
-            return Ok(CPU_CACHE / PAGE);
-        };
-        let keep = memory.total as f64 * f64::from(1.0 - self.memory);
-        let left = memory.free.saturating_sub(keep as usize);
-        Ok(small.pages_in(left, PAGE))
+        let left = device.memory()?.map(|memory| {
+            let keep = memory.total as f64 * f64::from(1.0 - self.memory);
+            memory.free.saturating_sub(keep as usize)
+        });
+        Ok(left)
     }
 }
 
@@ -165,6 +198,7 @@ pub struct Engine {
     vocabulary: usize,
     context: usize,
     cache_tokens: usize,
+    requests_at_once: usize,
 }
 
 impl Engine {
@@ -215,12 +249,18 @@ impl Engine {
     pub fn cache_tokens(&self) -> usize {
         self.cache_tokens
     }
+
+    /// How many requests run at the same time. Others wait.
+    pub fn requests_at_once(&self) -> usize {
+        self.requests_at_once
+    }
 }
 
 impl fmt::Debug for Engine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Engine")
             .field("cache_tokens", &self.cache_tokens)
+            .field("requests_at_once", &self.requests_at_once)
             .finish_non_exhaustive()
     }
 }

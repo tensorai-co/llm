@@ -20,7 +20,7 @@ models:
     context: 524288
     weights: [BF16, INT4, INT8, FP8]
     support: planned
-    unknown_settings: [resid_pdrop, embd_pdrop, ffn_hidden_size, rotary_base, seq_length, num_query_groups, kv_channels]
+    unknown_settings: [ffn_hidden_size, rotary_base, seq_length, num_query_groups, kv_channels]
 
   - name: Nanbeige4.2-3B
     page: Nanbeige/Nanbeige4.2-3B
@@ -38,8 +38,7 @@ models:
     parameters: 3.93B
     context: 262144
     weights: [BF16]
-    support: planned
-    unknown_settings: [resid_pdrop, embd_pdrop]
+    support: untested
 
   - name: Nanbeige4-3B
     page: Nanbeige/Nanbeige4-3B-Thinking-2511
@@ -48,5 +47,4 @@ models:
     parameters: 3.93B
     context: 65536
     weights: [BF16]
-    support: planned
-    unknown_settings: [resid_pdrop, embd_pdrop]
+    support: untested
