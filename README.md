@@ -2,9 +2,9 @@
 
 Run large language models in Rust, on NVIDIA GPUs and CPUs.
 
-**This is an early version.** It runs the model itself: token numbers go in, and
-scores for the next token come out. Text, chat and many requests at once come
-next. See [the plan](docs/TODO.md).
+**This is an early version.** It runs many requests at once, but only with token
+numbers: they go in, and new ones come out. Text and chat come next. See
+[the plan](docs/TODO.md).
 
 ## What is llm?
 
@@ -41,14 +41,45 @@ the first two.
 
 ## Use it
 
-This continues a list of tokens, always with the most likely one:
+An `Engine` runs any number of requests with one model:
+
+```rust,no_run
+use llm::{Decoder, Engine, Request};
+
+fn main() -> llm::Result<()> {
+    let model = Decoder::open("models/Qwen3-0.6B")?; // the first GPU, or else the CPU
+    let engine = Engine::start(model)?;
+
+    let prompt = [785, 6722, 315, 9625, 374]; // "The capital of France is"
+    let request = Request::new(prompt).max_tokens(20).temperature(0.6).top_p(0.95);
+    for token in engine.generate(request)? {
+        println!("{}", token?); // as soon as it is there
+    }
+    Ok(())
+}
+```
+
+- **Many requests:** `generate` does not wait, and works from any thread. New
+  requests join the ones that are already running. This is much faster than one
+  after the other.
+- **Async code:** `recv().await` gives the next token, with any runtime.
+- **Stopping:** a request ends after `max_tokens`, after one of its `stop` tokens,
+  or when you drop it.
+- **Memory:** the engine uses 90% of the GPU's memory. What the model does not need
+  becomes the cache. If it gets full, the newest requests wait and continue later.
+  `Engine::options()` changes this.
+
+### One step at a time
+
+`Decoder` is the model without the engine. You decide what each step does, and get
+the scores of all tokens. This always takes the most likely one:
 
 ```rust,no_run
 use llm::{Decoder, nn};
 use nn::{Pages, Sequence, Tensor, argmax, embedding};
 
 fn main() -> llm::Result<()> {
-    let model = Decoder::open("models/Qwen3-0.6B")?; // the first GPU, or else the CPU
+    let model = Decoder::open("models/Qwen3-0.6B")?;
     let device = model.device();
     let cache = model.cache(256)?; // room for 256 tokens
 
@@ -74,6 +105,8 @@ fn main() -> llm::Result<()> {
 
 One step can run many sequences of different lengths. Each one has its own pages
 in the cache, and sequences that start the same way can share pages.
+
+### Models by name
 
 With the feature `hf`, a name is enough. The model is downloaded the first time:
 
@@ -106,6 +139,36 @@ Fine-tuned versions usually work too, because they have the same `model_type`.
 If a model has a setting or a weight that `llm` does not know, it does not open,
 and the error says why. Running a model slightly wrong is worse than not running
 it.
+
+## Speed
+
+Seconds until all requests are done, on an NVIDIA L40S. Lower is better.
+
+| Model | Requests × prompt tokens | `llm` | vLLM | llama.cpp |
+|---|---|---|---|---|
+| Qwen3-0.6B | 1 × 128, writes 256 | 0.83 | 0.68 | 0.79 |
+| | 64 × 128, writes 256 | 1.66 | 1.47 | 3.10 |
+| | 256 × 512, writes 128 | 4.60 | 4.45 | 11.85 |
+| | 32 × 2048, writes 1 | 0.57 | 0.51 | 1.89 |
+| R1-Distill-Llama-8B | 1 × 128, writes 256 | 5.62 | 5.44 | 5.64 |
+| | 64 × 128, writes 256 | 8.18 | 7.66 | 14.92 |
+| | 256 × 512, writes 128 | 19.45 | 17.60 | 23.22 |
+| | 32 × 2048, writes 1 | 5.22 | 5.37 | 6.29 |
+| gpt-oss-20b | 1 × 128, writes 256 | 2.32 | 1.63 | 1.90 |
+| | 64 × 128, writes 256 | 9.46 | 5.10 | 6.87 |
+| | 256 × 512, writes 128 | 21.32 | 8.94 | 16.45 |
+| | 32 × 2048, writes 1 | 6.18 | 2.80 | 4.62 |
+
+- **Same work for all:** prompts of the same lengths, always the most likely token,
+  `BF16`, and no prompt that starts like another. gpt-oss-20b keeps its 4-bit
+  weights.
+- **Versions:** vLLM 0.36.0, and llama.cpp at commit `4ce0974` with its
+  `llama-batched-bench` and GGUF files from Unsloth.
+- **Models with experts,** such as gpt-oss, are still slower here than in the other
+  two. [The plan](docs/TODO.md) says why.
+- **Starting** is not included. It takes 1 to 16 seconds here.
+
+[`speed`](examples/speed.rs) measures this on your own GPU.
 
 ## Test
 

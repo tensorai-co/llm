@@ -1,0 +1,114 @@
+use std::{
+    collections::hash_map::RandomState,
+    hash::{BuildHasher, Hasher},
+};
+
+/// A prompt, and how to continue it.
+///
+/// ```
+/// let request = llm::Request::new([785, 6722, 315])
+///     .max_tokens(100)
+///     .stop([151645])
+///     .temperature(0.6)
+///     .top_p(0.95);
+/// ```
+///
+/// Without [`temperature`](Self::temperature), it always takes the most likely
+/// token.
+#[derive(Debug, Clone)]
+#[must_use]
+pub struct Request {
+    pub(crate) tokens: Vec<i32>,
+    pub(crate) max_tokens: usize,
+    pub(crate) stop: Vec<i32>,
+    pub(crate) sampling: Sampling,
+}
+
+/// How to choose a token from its scores.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Sampling {
+    /// 0 takes the most likely token
+    pub temperature: f32,
+    /// How many tokens to choose from. 0 means all
+    pub top_k: usize,
+    pub top_p: f32,
+    pub seed: u64,
+}
+
+impl Request {
+    /// Continues these tokens.
+    pub fn new(tokens: impl Into<Vec<i32>>) -> Self {
+        Self {
+            tokens: tokens.into(),
+            max_tokens: usize::MAX,
+            stop: Vec::new(),
+            sampling: Sampling {
+                temperature: 0.0,
+                top_k: 0,
+                top_p: 1.0,
+                seed: RandomState::new().build_hasher().finish(),
+            },
+        }
+    }
+
+    /// The most new tokens. Without it, only the model and the cache are the limit.
+    pub fn max_tokens(mut self, count: usize) -> Self {
+        self.max_tokens = count;
+        self
+    }
+
+    /// Stops after any of these tokens. It is the last token of the result.
+    pub fn stop(mut self, tokens: impl Into<Vec<i32>>) -> Self {
+        self.stop = tokens.into();
+        self
+    }
+
+    /// Chooses by chance. Below 1, likely tokens become even more likely, and
+    /// above 1 less so. 0 always takes the most likely token.
+    pub fn temperature(mut self, temperature: f32) -> Self {
+        self.sampling.temperature = temperature;
+        self
+    }
+
+    /// Chooses only from this many of the most likely tokens. 0 means all.
+    pub fn top_k(mut self, count: usize) -> Self {
+        self.sampling.top_k = count;
+        self
+    }
+
+    /// Chooses only from the most likely tokens that have this probability
+    /// together. 1 means all.
+    pub fn top_p(mut self, probability: f32) -> Self {
+        self.sampling.top_p = probability;
+        self
+    }
+
+    /// Makes the choices repeatable. The other requests that run at the same time
+    /// can still change the scores a little, and so the result.
+    pub fn seed(mut self, seed: u64) -> Self {
+        self.sampling.seed = seed;
+        self
+    }
+}
+
+impl Sampling {
+    pub fn is_greedy(&self) -> bool {
+        self.temperature == 0.0 || self.top_k == 1
+    }
+
+    /// Says what is wrong, if something is.
+    pub fn check(&self) -> Result<(), String> {
+        let Self {
+            temperature, top_p, ..
+        } = *self;
+        if !(temperature.is_finite() && temperature >= 0.0) {
+            return Err(format!("the temperature cannot be {temperature}"));
+        }
+        if !(top_p > 0.0 && top_p <= 1.0) {
+            return Err(format!(
+                "top_p has to be above 0 and at most 1, not {top_p}"
+            ));
+        }
+        Ok(())
+    }
+}

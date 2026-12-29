@@ -45,9 +45,8 @@ impl AttentionConfig {
 /// Attention to earlier positions, with rotary position embeddings.
 pub(crate) struct Attention {
     config: AttentionConfig,
-    query: Linear,
-    key: Linear,
-    value: Linear,
+    /// Queries, keys and values, next to each other
+    input: Linear,
     output: Linear,
     /// For queries and keys
     norms: Option<(RmsNorm, RmsNorm)>,
@@ -63,15 +62,14 @@ impl Attention {
         let queries = config.heads * head_dim;
         let keys = config.key_heads * head_dim;
         let name = |part: &str| format!("{name}.{part}");
-        let linear = |part, out, r#in| weights.linear(&name(part), out, r#in, config.bias);
+        let inputs = [("q_proj", queries), ("k_proj", keys), ("v_proj", keys)];
+        let inputs = inputs.map(|(part, out)| (name(part), out));
         let norm = |part, eps| weights.rms_norm(&name(part), head_dim, eps);
         let norms = |eps| -> Result<_> { Ok((norm("q_norm", eps)?, norm("k_norm", eps)?)) };
         let sinks = || weights.tensor(&name("sinks"), &[config.heads]);
         Ok(Self {
-            query: linear("q_proj", queries, hidden)?,
-            key: linear("k_proj", keys, hidden)?,
-            value: linear("v_proj", keys, hidden)?,
-            output: linear("o_proj", hidden, queries)?,
+            input: weights.joined(&inputs, hidden, config.bias)?,
+            output: weights.linear(&name("o_proj"), hidden, queries, config.bias)?,
             norms: config.norm_eps.map(norms).transpose()?,
             sinks: config.sinks.then(sinks).transpose()?,
             dtype: weights.dtype(),
@@ -90,11 +88,13 @@ impl Mixer for Attention {
             ..
         } = self.config;
         let length = x.shape()[0];
-        let split = |x: Tensor, heads| x.reshape([1, length, heads, head_dim]);
+        let all = self.input.forward(x)?;
+        let all = all.reshape([1, length, heads + 2 * key_heads, head_dim])?;
+        let part = |start, count| all.slice(2, start..start + count);
 
-        let mut q = split(self.query.forward(x)?, heads)?;
-        let mut k = split(self.key.forward(x)?, key_heads)?;
-        let v = split(self.value.forward(x)?, key_heads)?.transpose(1, 2)?;
+        let mut q = part(0, heads)?;
+        let mut k = part(heads, key_heads)?;
+        let v = part(heads + key_heads, key_heads)?.transpose(1, 2)?;
         if let Some((q_norm, k_norm)) = &self.norms {
             (q, k) = (q_norm.forward(&q)?, k_norm.forward(&k)?);
         }

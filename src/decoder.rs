@@ -61,6 +61,19 @@ impl Cache {
     pub fn positions(&self) -> usize {
         self.positions
     }
+
+    /// How many pages of `length` positions a cache of this kind can have in this
+    /// many bytes.
+    pub(crate) fn pages_in(&self, bytes: usize, length: usize) -> usize {
+        let tensors = self.layers.iter().flat_map(|l| [&l.keys, &l.values]);
+        let position = |x: &Tensor| x.len() * x.dtype().size() / self.positions;
+        let all: usize = tensors.clone().map(position).sum();
+        // `nn` keeps large blocks in sizes that are 16 to a power of two. This finds
+        // the largest cache that wastes nothing.
+        let round = |bytes: usize| bytes - bytes % (bytes.next_power_of_two() / 16).max(512);
+        let fits = |x: &Tensor| round(bytes / all * position(x)) / position(x);
+        tensors.map(fits).min().unwrap_or(0) / length
+    }
 }
 
 /// How to open a model. Start with [`Decoder::options`].

@@ -18,6 +18,8 @@ pub enum Error {
     Weight(String),
     /// The input does not fit the model or the cache.
     Input(String),
+    /// The engine had to end a request.
+    Engine(String),
     /// A weight file is not valid.
     Safetensors(safetensors::Error),
     /// An operation failed, for example because the device is out of memory.
@@ -36,7 +38,9 @@ impl fmt::Display for Error {
         match self {
             Self::Io { path, .. } => write!(f, "cannot read {}", path.display()),
             Self::Config(message) => write!(f, "config.json: {message}"),
-            Self::Weight(message) | Self::Input(message) => f.write_str(message),
+            Self::Weight(message) | Self::Input(message) | Self::Engine(message) => {
+                f.write_str(message)
+            }
             Self::Safetensors(_) => f.write_str("cannot read the weights"),
             Self::Nn(_) => f.write_str("cannot run the model"),
             #[cfg(feature = "hf")]
@@ -53,7 +57,7 @@ impl std::error::Error for Error {
             Self::Nn(source) => Some(source),
             #[cfg(feature = "hf")]
             Self::Hf(source) => Some(source),
-            Self::Config(_) | Self::Weight(_) | Self::Input(_) => None,
+            Self::Config(_) | Self::Weight(_) | Self::Input(_) | Self::Engine(_) => None,
         }
     }
 }

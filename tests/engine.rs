@@ -1,0 +1,221 @@
+//! Many requests at once have to give the same tokens as one alone.
+
+use std::{path::Path, thread};
+
+use llm::{Decoder, Engine, Error, Finish, Generation, Request};
+use nn::{DType, Device, Pages, Sequence, Tensor, argmax, embedding};
+
+const MODELS: [&str; 4] = ["gpt_oss", "llama", "qwen3", "qwen3_moe"];
+
+/// A GPU, if there is one, and the CPU.
+fn devices() -> Vec<Device> {
+    let mut devices = vec![Device::cpu()];
+    if Device::best() != devices[0] {
+        devices.push(Device::best());
+    } else {
+        let is_required = std::env::var_os("LLM_REQUIRE_GPU").is_some();
+        assert!(!is_required, "there is no GPU");
+    }
+    devices
+}
+
+fn open(model: &str, device: &Device) -> Decoder {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let options = Decoder::options().dtype(DType::F32).device(device);
+    options.open(data.join(model)).unwrap()
+}
+
+/// The most likely tokens after a prompt, one step at a time.
+fn alone(decoder: &Decoder, prompt: &[i32], count: usize) -> Vec<i32> {
+    let device = decoder.device();
+    let cache = decoder.cache(256).unwrap();
+    let (mut new, mut cached, mut tokens) = (prompt.to_vec(), 0, Vec::new());
+    for _ in 0..count {
+        let sequence = Sequence {
+            pages: vec![0],
+            cached,
+            new: new.len(),
+        };
+        let pages = Pages::new(256, &[sequence], device).unwrap();
+        let input = Tensor::from_slice(&new, [new.len()], device).unwrap();
+        let rows = decoder.forward(&input, &pages, &cache).unwrap();
+        let last = Tensor::from_slice(&[new.len() as i32 - 1], [1], device).unwrap();
+        let scores = decoder.scores(&embedding(&last, &rows).unwrap()).unwrap();
+        cached += new.len();
+        new = argmax(&scores).unwrap().to_vec().unwrap();
+        tokens.push(new[0]);
+    }
+    tokens
+}
+
+/// Prompts of different lengths.
+fn prompts(vocabulary: usize) -> Vec<Vec<i32>> {
+    let token = |i: usize| (i * 7919 % vocabulary) as i32;
+    let prompt = |i: usize| (0..1 + i * 13 % 90).map(|at| token(i * 100 + at)).collect();
+    (0..12).map(prompt).collect()
+}
+
+#[test]
+fn many_requests_give_the_same_tokens_as_one() {
+    for device in devices() {
+        for model in MODELS {
+            let decoder = open(model, &device);
+            let prompts = prompts(decoder.vocabulary());
+            let count = |i: usize| 5 + i * 3 % 20;
+            let expected = prompts.iter().enumerate();
+            let expected = expected.map(|(i, prompt)| alone(&decoder, prompt, count(i)));
+            let expected: Vec<_> = expected.collect();
+            // Enough room, long prompts in pieces, and too few pages for all.
+            for (step, requests, room) in [(4096, 256, 8192), (17, 8, 8192), (64, 12, 320)] {
+                let options = Engine::options().step_tokens(step).requests(requests);
+                let engine = options.cache_tokens(room).start(open(model, &device));
+                let engine = engine.unwrap();
+                let start = |(i, prompt): (usize, &Vec<i32>)| {
+                    let request = Request::new(prompt.clone()).max_tokens(count(i));
+                    engine.generate(request).unwrap()
+                };
+                let running: Vec<_> = prompts.iter().enumerate().map(start).collect();
+                for (i, generation) in running.into_iter().enumerate() {
+                    let output = generation.wait().unwrap();
+                    assert_eq!(output.tokens, expected[i], "{model} on {device}: {i}");
+                    assert_eq!(output.finish, Finish::Length);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ends_at_the_right_token() {
+    let device = Device::cpu();
+    let decoder = open("qwen3", &device);
+    let (context, vocabulary) = (decoder.context(), decoder.vocabulary() as i32);
+    let expected = alone(&decoder, &[1, 2, 3], 20);
+    let engine = Engine::options().cache_tokens(8192).start(decoder).unwrap();
+    // The first time that this token appears
+    let end = expected.iter().position(|token| *token == expected[10]);
+    let end = end.unwrap();
+    let request = Request::new([1, 2, 3]).stop([vocabulary + 5, expected[10]]);
+    let mut generation = engine.generate(request).unwrap();
+    let tokens: Vec<_> = generation.by_ref().map(Result::unwrap).collect();
+    assert_eq!(tokens, expected[..=end]);
+    assert_eq!(generation.finish(), Some(Finish::Stop));
+    assert!(generation.next().is_none());
+
+    // The model or the cache is the limit.
+    let room = context.min(engine.cache_tokens());
+    let output = engine.generate(Request::new([1, 2, 3])).unwrap().wait();
+    let output = output.unwrap();
+    assert_eq!(
+        (output.tokens.len(), output.finish),
+        (room - 3, Finish::Length)
+    );
+}
+
+#[test]
+fn a_seed_repeats_the_choices() {
+    for device in devices() {
+        let engine = Engine::options().cache_tokens(8192);
+        let engine = engine.start(open("llama", &device)).unwrap();
+        let start = |seed| {
+            let request = Request::new([1, 2, 3]).max_tokens(30);
+            let request = request.temperature(1.5).top_p(0.99).seed(seed);
+            engine.generate(request).unwrap()
+        };
+        let running: Vec<_> = [1, 2, 1, 2, 3].map(start).into_iter().collect();
+        let tokens = |generation: Generation| generation.wait().unwrap().tokens;
+        let tokens: Vec<_> = running.into_iter().map(tokens).collect();
+        assert_eq!((&tokens[0], &tokens[1]), (&tokens[2], &tokens[3]));
+        assert!(tokens[0] != tokens[1] && tokens[1] != tokens[4]);
+    }
+}
+
+#[test]
+fn a_dropped_request_makes_room() {
+    // Room for one of them at a time
+    let options = Engine::options()
+        .cache_tokens(192)
+        .step_tokens(8)
+        .requests(8);
+    let engine = options.start(open("qwen3", &Device::cpu())).unwrap();
+    let request = || Request::new(vec![1; 100]);
+    let mut first = engine.generate(request()).unwrap();
+    first.next().unwrap().unwrap();
+    let second = engine.generate(request().max_tokens(3)).unwrap();
+    drop(first);
+    assert_eq!(second.wait().unwrap().tokens.len(), 3);
+}
+
+#[test]
+fn requests_come_from_any_thread_and_from_async_code() {
+    let options = Engine::options().cache_tokens(8192);
+    let engine = options.start(open("qwen3", &Device::cpu())).unwrap();
+    let request = Request::new([1, 2, 3]).max_tokens(10);
+    let expected = engine.generate(request.clone()).unwrap().wait().unwrap();
+    let threads: Vec<_> = (0..8)
+        .map(|_| {
+            let (engine, request) = (engine.clone(), request.clone());
+            thread::spawn(move || engine.generate(request).unwrap().wait().unwrap())
+        })
+        .collect();
+    let mut running = engine.generate(request.clone()).unwrap();
+    // It goes on after the last engine is gone.
+    drop(engine);
+    for thread in threads {
+        assert_eq!(thread.join().unwrap(), expected);
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread().build();
+    let tokens = runtime.unwrap().block_on(async {
+        let mut tokens = Vec::new();
+        while let Some(token) = running.recv().await {
+            tokens.push(token.unwrap());
+        }
+        tokens
+    });
+    assert_eq!(tokens, expected.tokens);
+    assert_eq!(running.finish(), Some(Finish::Length));
+}
+
+#[test]
+fn refuses_what_cannot_work() {
+    let decoder = open("qwen3", &Device::cpu());
+    let vocabulary = decoder.vocabulary() as i32;
+    let engine = Engine::options().cache_tokens(128).start(decoder).unwrap();
+    let good = || Request::new([1, 2, 3]).max_tokens(2);
+    let bad = [
+        Request::new([]),
+        Request::new([1, -1]),
+        Request::new([vocabulary]),
+        Request::new(vec![1; 128]),
+        good().max_tokens(0),
+        good().temperature(-1.0),
+        good().temperature(f32::NAN),
+        good().top_p(0.0),
+        good().top_p(1.1),
+    ];
+    for request in bad {
+        let result = engine.generate(request.clone());
+        assert!(matches!(result, Err(Error::Input(_))), "{request:?}");
+    }
+    assert_eq!(
+        engine
+            .generate(good())
+            .unwrap()
+            .wait()
+            .unwrap()
+            .tokens
+            .len(),
+        2
+    );
+
+    let options = Engine::options;
+    for options in [
+        options().cache_tokens(0),
+        options().requests(0),
+        options().requests(10).step_tokens(9),
+        options().memory(0.0),
+    ] {
+        let result = options.start(open("qwen3", &Device::cpu()));
+        assert!(matches!(result, Err(Error::Input(_))), "{options:?}");
+    }
+}

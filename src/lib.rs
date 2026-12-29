@@ -3,12 +3,14 @@
 
 mod config;
 mod decoder;
+mod engine;
 mod error;
 mod layers;
 mod models;
 mod weights;
 
 pub use decoder::{Cache, Decoder, Options};
+pub use engine::{Engine, EngineOptions, Finish, Generation, Output, Request};
 pub use error::{Error, Result};
 /// Finds and downloads models. `llm` uses its settings for downloads.
 #[cfg(feature = "hf")]

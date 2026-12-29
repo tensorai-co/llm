@@ -6,9 +6,9 @@ runs and is checked.
 - [x] **1. One model:** `Decoder` runs Qwen3 and gives the same scores as
       Transformers.
 - [x] **2. More models:** Llama, Qwen3 with experts in FP8, and gpt-oss in MXFP4.
-- [ ] **3. Many requests:** an engine that hands out cache pages, adds and removes
-      requests between steps, and chooses tokens. Compared with vLLM on the same
-      GPU before going on.
+- [x] **3. Many requests:** `Engine` hands out cache pages, adds and removes
+      requests between steps, and chooses tokens. [The README](../README.md#speed)
+      compares its speed with vLLM and llama.cpp.
 - [ ] **4. Text:** tokens, chat templates, streaming and stop words.
 - [ ] **5. Shared beginnings:** requests that start the same way use the same
       cache pages.
@@ -19,8 +19,12 @@ guessing several tokens at once (speculative decoding), and GGUF.
 
 Smaller things:
 
-- [ ] Models with experts are slow with many sequences at once. This is the first
-      thing to look at when comparing with vLLM.
+- [ ] Models with experts are slower than in vLLM and llama.cpp. About half of the
+      time goes into the products with the experts' matrices, which is work for
+      `nn`. The rest is about 900 small GPU calls for each step of gpt-oss-20b.
+      Joining some of them would help.
+- [ ] Measure the speed with random sampling. The comparison always takes the most
+      likely token.
 - [ ] Faster loading, with several files read at once
 
 ## What belongs in llm
