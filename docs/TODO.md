@@ -63,10 +63,13 @@ Smaller things:
 - [ ] A smaller cache for DeepSeek's attention. It has a key and a value for each head,
       which are 12,288 values for each position and layer of GigaChat 3.1. The compressed
       form has 576. For that, `attention` in `nn` has to be fast with heads of this size.
-- [ ] Models with experts are slower than in vLLM and llama.cpp. About half of the
-      time goes into the products with the experts' matrices, which is work for
-      `nn`. The rest is about 900 small GPU calls for each step of gpt-oss-20b.
-      Joining some of them would help.
+- [ ] Reading prompts with gated delta layers (Qwen3.5) is slower than in vLLM. Each token
+      waits for the one before it. Working on blocks of tokens is a task for `nn`.
+- [ ] Fewer GPU calls for one request at a time. Normalizing, turning and storing keys, and
+      choosing the experts, are still separate calls. Each takes 2 to 3 µs, and
+      Qwen3.5-35B-A3B needs about 1,500 of them for each token.
+- [ ] gpt-oss-20b takes about 20% longer than in vLLM, except for prompts. Most of the time
+      goes into the products with the experts' matrices.
 - [ ] In `BF16`, the fast kernels sometimes round worse than the portable ones, and so does
       Transformers. [MODELS.md](MODELS.md) has numbers for Gemma 4 E2B and LFM2.5-8B-A1B.
       The operation that causes most of it is not known yet.

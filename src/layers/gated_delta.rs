@@ -216,12 +216,16 @@ impl Mixer for GatedDelta {
         } = self.config;
         let [keys, _, values, _] = self.config.sizes();
         let recent = [room.sequences, window - 1, 2 * keys + values];
+        // Models that round anyway get tables of half the size, because short steps spend
+        // most of their time on reading and writing them.
+        let exact = self.dtype == DType::F32;
+        let tables_dtype = if exact { DType::F32 } else { DType::F16 };
         let tables = [room.sequences, heads, key_dim, value_dim];
         Ok(LayerCache {
             per: Per::Sequence,
             parts: [
                 Tensor::zeros(recent, self.dtype, &self.device)?,
-                Tensor::zeros(tables, DType::F32, &self.device)?,
+                Tensor::zeros(tables, tables_dtype, &self.device)?,
             ],
         })
     }

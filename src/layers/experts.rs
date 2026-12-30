@@ -1,6 +1,6 @@
-use nn::{DType, Linear, Tensor, Weight, add, grouped_linear, mul, sigmoid, softmax, top_k};
+use nn::{DType, Linear, Tensor, add, mul, sigmoid, softmax, top_k};
 
-use super::{Activation, Gated, Router, RouterConfig, mixture, share_out};
+use super::{Activation, Gated, Router, RouterConfig, TwoLayers, mixture, share_out};
 use crate::{
     Result,
     config::{Settings, Sizes},
@@ -69,9 +69,8 @@ enum Choice {
 /// Many small [`Gated`] layers, of which each position uses a few.
 pub(crate) struct Experts {
     choice: Choice,
-    /// The gates of an expert, and below them the values they apply to
-    gate_up: Weight,
-    down: Weight,
+    /// The first one gives the gates, and below them the values they apply to.
+    layers: TwoLayers,
     /// The expert for every position, and how much of it to keep if not all
     shared: Option<(Gated, Option<Linear>)>,
 }
@@ -128,8 +127,11 @@ impl Experts {
         };
         Ok(Self {
             choice,
-            gate_up,
-            down,
+            layers: TwoLayers {
+                first: gate_up,
+                second: down,
+                biases: None,
+            },
             shared: config.shared.map(shared).transpose()?,
         })
     }
@@ -158,8 +160,11 @@ impl Experts {
         let router = weights.linear(&name(router), count, hidden, false)?;
         Ok(Self {
             choice: Choice::Chosen(router, config.per_token),
-            gate_up,
-            down,
+            layers: TwoLayers {
+                first: gate_up,
+                second: down,
+                biases: None,
+            },
             shared: shared.map(|shared| (shared, None)),
         })
     }
@@ -168,8 +173,8 @@ impl Experts {
 impl FeedForward for Experts {
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
         let run = |x: &Tensor, experts: &Tensor| {
-            let both = grouped_linear(x, &self.gate_up, experts)?;
-            grouped_linear(&Activation::Silu.forward(&both)?, &self.down, experts)
+            let activation = |both: &Tensor| Activation::Silu.forward(both);
+            self.layers.forward(x, experts, activation)
         };
         let y = match &self.choice {
             Choice::Chosen(scores, count) => mixture(x, &scores.forward(x)?, *count, None, run)?,

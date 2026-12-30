@@ -7,16 +7,25 @@ const BLOCK: usize = 32;
 
 /// One matrix for each expert, as `[experts, out, in]`, in MXFP4: 4-bit floats
 /// in blocks, each with a power of two as its scale.
+///
+/// If several matrices take turns with their rows in the file, `turns` is how many. Here
+/// they are below each other.
 pub(super) fn mxfp4(
     weights: &Weights,
     name: &str,
     [experts, out, r#in]: [usize; 3],
+    turns: usize,
 ) -> Result<Quantized> {
     if !r#in.is_multiple_of(BLOCK) {
         let message = format!("`{name}` cannot be split into blocks of {BLOCK} values");
         return Err(Error::Weight(message));
     }
     let blocks = r#in / BLOCK;
+    let sort = |x: Tensor| -> nn::Result<Tensor> {
+        let width = x.shape()[2];
+        let turns = x.reshape([experts, out / turns, turns, width])?;
+        turns.transpose(1, 2)?.reshape([experts, out, width])
+    };
     let codes = weights.bytes(
         &format!("{name}_blocks"),
         &[experts, out, blocks, BLOCK / 2],
@@ -33,5 +42,6 @@ pub(super) fn mxfp4(
     let scales: Vec<_> = scales.collect();
     // Powers of two are exact in `BF16`, too.
     let scales = Tensor::from_slice(&scales, shape, weights.device())?.cast(DType::BF16)?;
-    Ok(Quantized::new(Format::F4E2M1, codes, scales, [1, BLOCK])?)
+    let block = [1, BLOCK];
+    Ok(Quantized::new(Format::F4E2M1, sort(codes)?, sort(scales)?, block)?.prepare()?)
 }

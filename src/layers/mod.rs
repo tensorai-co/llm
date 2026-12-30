@@ -16,7 +16,7 @@ pub(crate) use experts::{Experts, ExpertsConfig, Shares};
 pub(crate) use gated::{Activation, Gated};
 pub(crate) use gated_delta::{GatedDelta, GatedDeltaConfig, Inputs};
 pub(crate) use latent_attention::{LatentAttention, LatentAttentionConfig};
-pub(crate) use mixture::{mixture, share_out};
+pub(crate) use mixture::{TwoLayers, mixture, share_out};
 pub(crate) use rope::Rope;
 pub(crate) use router::{Router, RouterConfig};
 pub(crate) use state_space::{StateSpace, StateSpaceConfig};

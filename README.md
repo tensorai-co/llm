@@ -274,7 +274,8 @@ it.
 
 ## Speed
 
-Seconds until all requests are done. Lower is better. On an NVIDIA L40S:
+Seconds until all requests are done. Lower is better. On an NVIDIA L40S, measured before the
+kernels were changed for the numbers further below:
 
 | Model | Requests × prompt tokens | `llm` | vLLM | llama.cpp |
 |---|---|---|---|---|
@@ -295,24 +296,38 @@ On an NVIDIA A40:
 
 | Model | Requests × prompt tokens | `llm` | vLLM | llama.cpp |
 |---|---|---|---|---|
-| Qwen3.5-4B | 1 × 128, writes 256 | 4.96 | 4.38 | 4.17 |
-| | 64 × 128, writes 256 | 10.22 | 8.75 | 10.81 |
-| | 256 × 512, writes 128 | 26.89 | 21.98 | 29.01 |
-| | 32 × 2048, writes 1 | 7.13 | 5.53 | 7.26 |
-| Qwen3.5-35B-A3B, FP8 | 1 × 128, writes 256 | 3.53 | 2.34 | 2.37 |
-| | 64 × 128, writes 256 | 19.9 | 16.4 | 16.3 |
-| | 256 × 512, writes 128 | 61.2 | 43.6 | |
-| | 32 × 2048, writes 1 | 11.1 | 6.42 | 9.98 |
+| Qwen3-8B | 1 × 128, writes 256 | 7.81 | 7.47 | 7.23 |
+| | 64 × 128, writes 256 | 11.3 | 10.9 | 22.1 |
+| | 256 × 512, writes 128 | 30.0 | 30.4 | 40.2 |
+| | 32 × 2048, writes 1 | 9.71 | 9.36 | 12.4 |
+| Qwen3-8B, FP8 | 1 × 128, writes 256 | 4.56 | 4.13 | 4.00 |
+| | 64 × 128, writes 256 | 9.24 | 7.85 | 20.0 |
+| | 256 × 512, writes 128 | 32.5 | 39.0 | 40.0 |
+| | 32 × 2048, writes 1 | 10.1 | 12.8 | 12.1 |
+| gpt-oss-20b | 1 × 128, writes 256 | 2.58 | 2.15 | 2.31 |
+| | 64 × 128, writes 256 | 8.84 | 7.06 | 11.4 |
+| | 256 × 512, writes 128 | 19.2 | 15.9 | 29.4 |
+| | 32 × 2048, writes 1 | 5.87 | 5.53 | 8.90 |
+| Qwen3.5-4B | 1 × 128, writes 256 | 4.94 | 4.38 | 4.17 |
+| | 64 × 128, writes 256 | 8.03 | 8.75 | 10.8 |
+| | 256 × 512, writes 128 | 20.8 | 22.0 | 29.0 |
+| | 32 × 2048, writes 1 | 6.76 | 5.53 | 7.26 |
+| Qwen3.5-35B-A3B, FP8 | 1 × 128, writes 256 | 3.56 | 2.34 | 2.37 |
+| | 64 × 128, writes 256 | 12.8 | 16.4 | 16.3 |
+| | 256 × 512, writes 128 | 39.1 | 43.6 | |
+| | 32 × 2048, writes 1 | 7.81 | 6.42 | 9.98 |
 
 - **Same work for all:** prompts of the same lengths, always the most likely token,
   `BF16`, and no prompt that starts like another. gpt-oss-20b keeps its 4-bit
   weights.
-- **Qwen3.5-35B-A3B** in llama.cpp has `Q8_0` weights, which also have 8 bits. There, 256
-  requests at once gave no result. vLLM ran up to 224 at once.
-- **Versions:** vLLM 0.36.0, and llama.cpp at commit `4ce0974` with its
-  `llama-batched-bench` and GGUF files from Unsloth.
-- **Models with experts,** such as gpt-oss, are still slower here than in the other
-  two. [The plan](docs/TODO.md) says why.
+- **FP8 models** in llama.cpp have `Q8_0` weights, which also have 8 bits.
+- **Qwen3.5-35B-A3B** gave no result with 256 requests at once in llama.cpp. vLLM ran up to
+  224 at once.
+- **Versions:** vLLM 0.36.0, and llama.cpp with its `llama-batched-bench` and GGUF files
+  from Unsloth. Its commit is `2bbde6c` for the first three models on the A40, and `4ce0974`
+  for the others.
+- **Where `llm` is still slower:** single requests, gpt-oss, reading prompts with Qwen3.5,
+  and 64 requests with Qwen3-8B in FP8. [The plan](docs/TODO.md) says more.
 - **Starting** is not included. It takes 1 to 16 seconds here.
 - **Text** instead of tokens takes no extra time that we could measure.
 

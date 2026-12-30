@@ -1,10 +1,10 @@
-use nn::{DType, Linear, RmsNorm, Tensor, Weight, affine, grouped_linear};
+use nn::{DType, Linear, RmsNorm, Tensor, affine};
 
 use super::config::ExpertsConfig;
 use crate::{
     Result,
     config::Sizes,
-    layers::{Activation, mixture},
+    layers::{Activation, TwoLayers, mixture},
     weights::Weights,
 };
 
@@ -17,8 +17,7 @@ pub(super) struct Experts {
     /// One more factor for each expert
     factors: Tensor,
     before: RmsNorm,
-    gate_up: Weight,
-    down: Weight,
+    layers: TwoLayers,
     after: RmsNorm,
 }
 
@@ -44,8 +43,11 @@ impl Experts {
             per_token: config.per_token,
             factors: factors.reshape([count, 1])?,
             before: norm("pre_feedforward_layernorm_2")?,
-            gate_up: stack("experts.gate_up_proj", 2 * inner, hidden)?,
-            down: stack("experts.down_proj", hidden, inner)?,
+            layers: TwoLayers {
+                first: stack("experts.gate_up_proj", 2 * inner, hidden)?,
+                second: stack("experts.down_proj", hidden, inner)?,
+                biases: None,
+            },
             after: norm("post_feedforward_layernorm_2")?,
         })
     }
@@ -54,8 +56,8 @@ impl Experts {
         let scores = self.router.forward(&self.router_norm.forward(x)?)?;
         let (x, factors) = (self.before.forward(x)?, Some(&self.factors));
         let y = mixture(&x, &scores, self.per_token, factors, |x, experts| {
-            let both = grouped_linear(x, &self.gate_up, experts)?;
-            grouped_linear(&Activation::GeluTanh.forward(&both)?, &self.down, experts)
+            let activation = |both: &Tensor| Activation::GeluTanh.forward(both);
+            self.layers.forward(x, experts, activation)
         })?;
         self.after.forward(&y)
     }

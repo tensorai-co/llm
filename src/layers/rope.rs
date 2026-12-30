@@ -102,22 +102,39 @@ impl Rope {
         self.score_scale
     }
 
+    /// Multiplies queries and keys after they are turned.
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
     /// The same as [`forward`](Self::forward), for queries.
     pub fn forward_queries(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
-        let y = self.forward(x, positions)?;
+        self.scaled(self.turn_queries(x, positions)?)
+    }
+
+    /// `x` is `[1, heads, length, head_dim]`.
+    pub fn forward(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
+        self.scaled(self.turn(x, positions)?)
+    }
+
+    /// The same as [`forward_queries`](Self::forward_queries), without [`scale`](Self::scale).
+    pub fn turn_queries(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
+        let y = self.turn(x, positions)?;
         match &self.sharpness {
             Some(factors) => mul(&y, &factors.forward(positions)?.cast(y.dtype())?),
             None => Ok(y),
         }
     }
 
-    /// `x` is `[1, heads, length, head_dim]`.
-    pub fn forward(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
-        let y = if self.neighbors {
-            rope_interleaved(x, positions, &self.frequencies)?
-        } else {
-            rope(x, positions, &self.frequencies)?
-        };
+    /// The same as [`forward`](Self::forward), without [`scale`](Self::scale).
+    pub fn turn(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
+        if self.neighbors {
+            return rope_interleaved(x, positions, &self.frequencies);
+        }
+        rope(x, positions, &self.frequencies)
+    }
+
+    fn scaled(&self, y: Tensor) -> nn::Result<Tensor> {
         if self.scale == 1.0 {
             return Ok(y);
         }

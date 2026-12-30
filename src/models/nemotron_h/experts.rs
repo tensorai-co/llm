@@ -1,18 +1,17 @@
-use nn::{Linear, Tensor, Weight, add, grouped_linear};
+use nn::{Linear, Tensor, add};
 
 use super::{Plain, config::ExpertsConfig, squares};
 use crate::{
     Result,
     decoder::FeedForward,
-    layers::{Router, share_out},
+    layers::{Router, TwoLayers, share_out},
     weights::Weights,
 };
 
 /// Many small [`Plain`] layers, of which each position uses a few, and one for all.
 pub(super) struct Experts {
     router: Router,
-    up: Weight,
-    down: Weight,
+    layers: TwoLayers,
     /// Before and after the experts, if they get fewer values
     narrow: Option<[Linear; 2]>,
     shared: Plain,
@@ -41,8 +40,11 @@ impl Experts {
         let (sizes, per_token) = ([count, hidden], config.per_token);
         Ok(Self {
             router: Router::open(weights, &name("gate"), sizes, per_token, config.router)?,
-            up: weights.stack(&part("up_proj"), inner, size)?,
-            down: weights.stack(&part("down_proj"), size, inner)?,
+            layers: TwoLayers {
+                first: weights.stack(&part("up_proj"), inner, size)?,
+                second: weights.stack(&part("down_proj"), size, inner)?,
+                biases: None,
+            },
             narrow: config.narrow.map(narrow).transpose()?,
             shared: Plain::open(weights, &name("shared_experts"), hidden, config.shared)?,
         })
@@ -54,8 +56,7 @@ impl FeedForward for Experts {
         let (experts, shares) = self.router.forward(x)?;
         let run = |x: &Tensor| {
             share_out(x, &experts, &shares, |x, experts| {
-                let y = squares(&grouped_linear(x, &self.up, experts)?)?;
-                grouped_linear(&y, &self.down, experts)
+                self.layers.forward(x, experts, squares)
             })
         };
         let y = match &self.narrow {

@@ -1,10 +1,10 @@
-use nn::{DType, Tensor, add, embedding, mul, softmax, sum, top_k};
+use nn::{DType, Tensor, Weight, embedding, grouped_linear, mul, softmax, top_k, weighted_sum};
 
 /// Sends each row of `x` to the experts with the best `scores`, and adds up what they
 /// give. `factors` has one more factor for each expert, as `[experts, 1]`.
 ///
-/// `run` gets one row for each pair of a position and an expert, and the number
-/// of the expert as `I32`.
+/// `run` gets `x` and the experts, as `I32` and `[rows, experts for each]`. It returns one
+/// row for each expert of each row, as `[rows * experts for each, hidden]`.
 pub(crate) fn mixture(
     x: &Tensor,
     scores: &Tensor,
@@ -31,15 +31,34 @@ pub(crate) fn share_out(
     shares: &Tensor,
     run: impl Fn(&Tensor, &Tensor) -> nn::Result<Tensor>,
 ) -> nn::Result<Tensor> {
-    let (length, hidden, count) = (x.shape()[0], x.shape()[1], experts.shape()[1]);
-    let shares = shares.cast(x.dtype())?;
-    // Repeats each row once for each expert.
-    let zeros = Tensor::zeros([1, count, 1], x.dtype(), x.device())?;
-    let rows = add(&x.reshape([length, 1, hidden])?, &zeros)?;
-    let y = run(
-        &rows.reshape([length * count, hidden])?,
-        &experts.reshape([length * count])?,
-    )?;
-    let y = y.reshape([length, count, hidden])?;
-    sum(&mul(&y, &shares.reshape([length, count, 1])?)?, 1)
+    let &[length, count] = experts.shape() else {
+        unreachable!("`experts` has two dimensions");
+    };
+    let y = run(x, experts)?.reshape([length, count, x.shape()[1]])?;
+    weighted_sum(&y, &shares.cast(DType::F32)?)
+}
+
+/// What each expert does: a layer, something between, and another layer.
+pub(crate) struct TwoLayers {
+    pub first: Weight,
+    pub second: Weight,
+    /// A row for each expert, for both layers
+    pub biases: Option<[Tensor; 2]>,
+}
+
+impl TwoLayers {
+    /// For the `run` of [`mixture`] and [`share_out`]
+    pub fn forward(
+        &self,
+        x: &Tensor,
+        experts: &Tensor,
+        activation: impl Fn(&Tensor) -> nn::Result<Tensor>,
+    ) -> nn::Result<Tensor> {
+        let bias = |index: usize| self.biases.as_ref().map(|biases| &biases[index]);
+        let y = grouped_linear(x, &self.first, bias(0), experts)?;
+        // From here on, each expert has a row of its own.
+        let (rows, inner) = (experts.len(), y.shape()[2]);
+        let y = activation(&y.reshape([rows, inner])?)?;
+        grouped_linear(&y, &self.second, bias(1), &experts.reshape([rows])?)
+    }
 }

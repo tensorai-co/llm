@@ -57,7 +57,7 @@ impl EngineOptions {
         self
     }
 
-    /// The most tokens in one step, for all requests together. The default is 4096.
+    /// The most tokens in one step, for all requests together. The default is 8192.
     ///
     /// Long prompts are split into pieces of this size. More makes them faster, but
     /// other requests wait longer for their next token.
@@ -219,7 +219,7 @@ impl Engine {
         EngineOptions {
             memory: 0.9,
             cache_tokens: None,
-            step_tokens: 4096,
+            step_tokens: 8192,
             requests: 256,
         }
     }

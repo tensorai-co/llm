@@ -154,9 +154,15 @@ impl Mixer for Attention {
             (q, k) = (run(q_norm, &q, heads)?, run(k_norm, &k, key_heads)?);
         }
         (q, k) = (q.transpose(1, 2)?, k.transpose(1, 2)?);
+        let mut scale = self.config.scale;
         if let Some(rope) = &self.config.rope {
-            q = rope.forward_queries(&q, pages.positions())?;
-            k = rope.forward(&k, pages.positions())?;
+            q = rope.turn_queries(&q, pages.positions())?;
+            k = rope.turn(&k, pages.positions())?;
+            // Scaling the products takes no extra time.
+            if rope.scale() != 1.0 {
+                let before = scale.unwrap_or(1.0 / (head_dim as f32).sqrt());
+                scale = Some(before * rope.scale() * rope.scale());
+            }
         }
 
         let [keys, values] = &cache.parts;
@@ -164,7 +170,7 @@ impl Mixer for Attention {
         values.index_copy(2, pages.slots(), &v)?;
         let mut options = AttentionOptions::new().causal(true).pages(pages.clone());
         options.window = self.config.window;
-        options.scale = self.config.scale;
+        options.scale = scale;
         options.sink = self.sinks.clone();
         let mut y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
         if let Some(gate) = gate {

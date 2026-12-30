@@ -162,7 +162,9 @@ impl<'a> Weights<'a> {
         let (bytes, dtype) = self.read(&[(name.clone(), shape.to_vec())])?;
         let stored = float(dtype).ok_or_else(|| unsupported(&name, dtype))?;
         let scales = Tensor::from_bytes(&bytes, stored, shape, self.device)?;
-        Ok(Quantized::new(Format::F8E4M3, codes, scales, [1, columns])?.into())
+        Ok(Quantized::new(Format::F8E4M3, codes, scales, [1, columns])?
+            .prepare()?
+            .into())
     }
 
     /// A linear layer without a bias, with its outputs in another order. The new
@@ -284,7 +286,9 @@ impl<'a> Weights<'a> {
         }
         let blocks = whole(&blocks, columns);
         let scales = Tensor::from_bytes(&bytes, stored, blocks, self.device)?;
-        Ok(Quantized::new(Format::F8E4M3, codes, scales, block)?.into())
+        Ok(Quantized::new(Format::F8E4M3, codes, scales, block)?
+            .prepare()?
+            .into())
     }
 
     /// For `nn::causal_conv1d`, which needs `[window, channels]`. The files have the
