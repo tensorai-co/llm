@@ -1440,7 +1440,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 [[package]]
 name = "nn-build"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#da478ae0c594d18ea3e21196f2dc24a11a20282f"
+source = "git+https://github.com/tensorai-co/nn#bb9ff6e11b7197ca334f58d6f99a91ef662e6f92"
 dependencies = [
  "lzma-rust2",
  "sha2",
@@ -1451,7 +1451,7 @@ dependencies = [
 [[package]]
 name = "nn-core"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#da478ae0c594d18ea3e21196f2dc24a11a20282f"
+source = "git+https://github.com/tensorai-co/nn#bb9ff6e11b7197ca334f58d6f99a91ef662e6f92"
 dependencies = [
  "bytemuck",
  "half",
@@ -1460,7 +1460,7 @@ dependencies = [
 [[package]]
 name = "nn-cpu"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#da478ae0c594d18ea3e21196f2dc24a11a20282f"
+source = "git+https://github.com/tensorai-co/nn#bb9ff6e11b7197ca334f58d6f99a91ef662e6f92"
 dependencies = [
  "bytemuck",
  "half",
@@ -1472,7 +1472,7 @@ dependencies = [
 [[package]]
 name = "nn-cuda"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#da478ae0c594d18ea3e21196f2dc24a11a20282f"
+source = "git+https://github.com/tensorai-co/nn#bb9ff6e11b7197ca334f58d6f99a91ef662e6f92"
 dependencies = [
  "libloading",
  "log",
@@ -1484,7 +1484,7 @@ dependencies = [
 [[package]]
 name = "nn-kernels"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#da478ae0c594d18ea3e21196f2dc24a11a20282f"
+source = "git+https://github.com/tensorai-co/nn#bb9ff6e11b7197ca334f58d6f99a91ef662e6f92"
 
 [[package]]
 name = "ntapi"
@@ -2462,7 +2462,7 @@ dependencies = [
 [[package]]
 name = "tensorai-nn"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#da478ae0c594d18ea3e21196f2dc24a11a20282f"
+source = "git+https://github.com/tensorai-co/nn#bb9ff6e11b7197ca334f58d6f99a91ef662e6f92"
 dependencies = [
  "half",
  "nn-core",

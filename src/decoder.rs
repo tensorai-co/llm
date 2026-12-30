@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use nn::{DType, Device, Embedding, Linear, Pages, RmsNorm, Tensor, add, affine, tanh};
+use nn::{
+    DType, Device, Embedding, Linear, Pages, RmsNorm, Tensor, add, add_rms_norm, affine, tanh,
+};
 
 use crate::{
     Error, Result,
@@ -35,10 +37,46 @@ pub(crate) struct Step<'a> {
     pub extra: Option<&'a Tensor>,
 }
 
+/// What goes from one part of a model to the next: a tensor, and what the last part adds to
+/// it. Most parts begin with a norm, and adding both at the same time is faster.
+pub(crate) struct Sum {
+    x: Tensor,
+    added: Option<Tensor>,
+}
+
+impl Sum {
+    pub fn new(x: Tensor, added: Tensor) -> Self {
+        let added = Some(added);
+        Self { x, added }
+    }
+
+    pub fn tensor(self) -> nn::Result<Tensor> {
+        match &self.added {
+            Some(added) => add(&self.x, added),
+            None => Ok(self.x),
+        }
+    }
+
+    /// The tensor, and the same after `norm`.
+    pub fn normalized(self, norm: &RmsNorm) -> nn::Result<(Tensor, Tensor)> {
+        if let Some(added) = &self.added {
+            return add_rms_norm(&self.x, added, norm);
+        }
+        let y = norm.forward(&self.x)?;
+        Ok((self.x, y))
+    }
+}
+
+impl From<Tensor> for Sum {
+    fn from(x: Tensor) -> Self {
+        Self { x, added: None }
+    }
+}
+
 /// One layer of a model.
 pub(crate) trait Layer: Send + Sync {
     /// `index` is the number of this layer.
-    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor>;
+    fn forward(&self, x: Sum, index: usize, step: &Step) -> nn::Result<Sum>;
 
     /// An empty cache for each part that needs one.
     fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>>;
@@ -114,28 +152,32 @@ impl Common {
     /// Runs one part, and adds what it gives.
     fn add(
         &self,
-        x: &Tensor,
+        x: Sum,
         norms: &Norms,
         part: impl Fn(&Tensor) -> nn::Result<Tensor>,
-    ) -> nn::Result<Tensor> {
-        let mut y = match &norms.before {
-            Some(norm) => part(&norm.forward(x)?)?,
-            None => part(x)?,
+    ) -> nn::Result<Sum> {
+        let (x, mut y) = match &norms.before {
+            Some(norm) => x.normalized(norm)?,
+            None => {
+                let x = x.tensor()?;
+                (x.clone(), x)
+            }
         };
+        y = part(&y)?;
         if let Some(norm) = &norms.after {
             y = norm.forward(&y)?;
         }
-        add(x, &times(y, self.factor)?)
+        Ok(Sum::new(x, times(y, self.factor)?))
     }
 }
 
 impl Layer for Common {
-    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor> {
+    fn forward(&self, x: Sum, index: usize, step: &Step) -> nn::Result<Sum> {
         let cache = &step.caches[index][0];
         let x = self.add(x, &self.mixer_norms, |x| {
             self.mixer.forward(x, step.pages, cache)
         })?;
-        self.add(&x, &self.feed_forward_norms, |x| {
+        self.add(x, &self.feed_forward_norms, |x| {
             self.feed_forward.forward(x)
         })
     }
@@ -451,7 +493,7 @@ impl Decoder {
         if cache.layers.len() != self.layers.len() {
             return Err(Error::Input("the cache is from another model".into()));
         }
-        let mut x = times(self.embedding.forward(tokens)?, self.factors.embedding)?;
+        let x = times(self.embedding.forward(tokens)?, self.factors.embedding)?;
         let extra = self.extra.as_ref();
         let extra = extra.map(|extra| extra.forward(tokens, &x)).transpose()?;
         let step = Step {
@@ -459,10 +501,11 @@ impl Decoder {
             caches: &cache.layers,
             extra: extra.as_ref(),
         };
+        let mut x = Sum::from(x);
         for (index, layer) in self.layers.iter().enumerate() {
-            x = layer.forward(&x, index, &step)?;
+            x = layer.forward(x, index, &step)?;
         }
-        Ok(self.norm.forward(&x)?)
+        Ok(x.normalized(&self.norm)?.1)
     }
 
     /// How likely each token is to come next, as `[rows, vocabulary]`. Higher is

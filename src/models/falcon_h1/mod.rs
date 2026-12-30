@@ -11,7 +11,7 @@ use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
-    decoder::{Layer, LayerCache, Mixer, Room, Step, times},
+    decoder::{Layer, LayerCache, Mixer, Room, Step, Sum, times},
     layers::{Attention, StateSpace},
     weights::Weights,
 };
@@ -81,11 +81,11 @@ impl Falcon {
 }
 
 impl Layer for Falcon {
-    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor> {
+    fn forward(&self, x: Sum, index: usize, step: &Step) -> nn::Result<Sum> {
         let [positions, states] = step.caches[index].as_slice() else {
             unreachable!("`cache` makes two");
         };
-        let y = self.mixer_norm.forward(x)?;
+        let (x, y) = x.normalized(&self.mixer_norm)?;
         let states = self.state_space.forward(&y, step.pages, states)?;
         let y = times(y, self.factors.attention_in)?;
         let attention = self.attention.forward(&y, step.pages, positions)?;
@@ -93,11 +93,8 @@ impl Layer for Falcon {
             &times(states, self.factors.state_space)?,
             &times(attention, self.factors.attention)?,
         )?;
-        let x = add(x, &y)?;
-        add(
-            &x,
-            &self.feed_forward(&self.feed_forward_norm.forward(&x)?)?,
-        )
+        let (x, y) = Sum::new(x, y).normalized(&self.feed_forward_norm)?;
+        Ok(Sum::new(x, self.feed_forward(&y)?))
     }
 
     fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>> {

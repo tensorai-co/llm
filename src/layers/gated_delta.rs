@@ -1,8 +1,8 @@
 use std::ops::Range;
 
 use nn::{
-    DType, Device, Linear, Pages, RmsNorm, Tensor, add, affine, causal_conv1d, exp, gated_delta,
-    mul, sigmoid, silu, softplus, swiglu,
+    DType, Device, Linear, Pages, RmsNorm, Tensor, affine, causal_conv1d_silu, exp, gated_delta,
+    gated_delta_rates, gated_rms_norm,
 };
 
 use crate::{
@@ -182,8 +182,7 @@ impl Mixer for GatedDelta {
         let [recent, tables] = &cache.parts;
 
         let all = self.input.forward(x)?;
-        let qkv = causal_conv1d(&all.slice(1, 0..channels)?, &self.mixing, recent, pages)?;
-        let qkv = silu(&qkv)?;
+        let qkv = causal_conv1d_silu(&all.slice(1, 0..channels)?, &self.mixing, recent, pages)?;
         let part = |start, heads, dim| {
             let part = qkv.slice(1, start..start + heads * dim)?;
             part.reshape([length, heads, dim])
@@ -193,16 +192,15 @@ impl Mixer for GatedDelta {
         let v = part(2 * keys, heads, value_dim)?;
 
         let rates = self.rates.forward(x)?;
-        let learn = sigmoid(&rates.slice(1, 0..heads)?)?;
-        let learn = times(learn, self.config.fastest)?.cast(DType::F32)?;
-        let forget = rates.slice(1, heads..2 * heads)?.cast(DType::F32)?;
-        let forget = softplus(&add(&forget, &self.forget_bias)?)?;
-        let keep = exp(&mul(&forget, &self.forget_scale)?)?;
+        let (learn, forget) = (rates.slice(1, 0..heads)?, rates.slice(1, heads..2 * heads)?);
+        let (keep, learn) =
+            gated_delta_rates(&learn, &forget, &self.forget_bias, &self.forget_scale)?;
+        let learn = times(learn, self.config.fastest)?;
 
         let y = gated_delta(&q, &k, &v, &keep, &learn, tables, pages)?;
         let gate = all.slice(1, channels..channels + values)?;
         let gate = gate.reshape([length, heads, value_dim])?;
-        let y = swiglu(&gate, &self.norm.forward(&y)?)?;
+        let y = gated_rms_norm(&gate, &y, &self.norm)?;
         self.output.forward(&y.reshape([length, values])?)
     }
 

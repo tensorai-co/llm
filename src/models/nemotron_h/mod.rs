@@ -3,7 +3,7 @@
 mod config;
 mod experts;
 
-use nn::{Linear, RmsNorm, Tensor, add, mul, relu};
+use nn::{Linear, RmsNorm, Tensor, mul, relu};
 
 use self::{
     config::{Config, Kind},
@@ -14,7 +14,7 @@ use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
-    decoder::{FeedForward, Layer, LayerCache, Mixer, Room, Step},
+    decoder::{FeedForward, Layer, LayerCache, Mixer, Room, Step, Sum},
     layers::{Attention, StateSpace},
     weights::Weights,
 };
@@ -68,13 +68,13 @@ struct Single {
 }
 
 impl Layer for Single {
-    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor> {
-        let y = self.norm.forward(x)?;
+    fn forward(&self, x: Sum, index: usize, step: &Step) -> nn::Result<Sum> {
+        let (x, y) = x.normalized(&self.norm)?;
         let y = match &self.part {
             Part::Mixer(mixer) => mixer.forward(&y, step.pages, &step.caches[index][0])?,
             Part::FeedForward(part) => part.forward(&y)?,
         };
-        add(x, &y)
+        Ok(Sum::new(x, y))
     }
 
     fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>> {

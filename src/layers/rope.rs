@@ -102,6 +102,13 @@ impl Rope {
         self.score_scale
     }
 
+    /// The frequencies, if a plain [`rope`] is all that [`turn_queries`](Self::turn_queries)
+    /// and [`turn`](Self::turn) do.
+    pub fn plain(&self) -> Option<&Tensor> {
+        let is_plain = !self.neighbors && self.sharpness.is_none();
+        is_plain.then_some(&self.frequencies)
+    }
+
     /// Multiplies queries and keys after they are turned.
     pub fn scale(&self) -> f32 {
         self.scale

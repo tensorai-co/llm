@@ -1,4 +1,4 @@
-use nn::{DType, Linear, Tensor, add, mul, sigmoid, softmax, top_k};
+use nn::{DType, Linear, Tensor, add, add_gated, softmax, top_k};
 
 use super::{Activation, Gated, Router, RouterConfig, TwoLayers, mixture, share_out};
 use crate::{
@@ -191,10 +191,10 @@ impl FeedForward for Experts {
         let Some((shared, gate)) = &self.shared else {
             return Ok(y);
         };
-        let mut all = shared.forward(x)?;
-        if let Some(gate) = gate {
-            all = mul(&all, &sigmoid(&gate.forward(x)?)?)?;
+        let all = shared.forward(x)?;
+        match gate {
+            Some(gate) => add_gated(&y, &all, &gate.forward(x)?),
+            None => add(&y, &all),
         }
-        add(&y, &all)
     }
 }

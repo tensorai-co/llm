@@ -1,4 +1,4 @@
-use nn::{DType, Tensor, Weight, embedding, grouped_linear, mul, softmax, top_k, weighted_sum};
+use nn::{DType, Tensor, Weight, embedding, grouped_linear, mul, top_k_softmax, weighted_sum};
 
 /// Sends each row of `x` to the experts with the best `scores`, and adds up what they
 /// give. `factors` has one more factor for each expert, as `[experts, 1]`.
@@ -13,9 +13,8 @@ pub(crate) fn mixture(
     run: impl Fn(&Tensor, &Tensor) -> nn::Result<Tensor>,
 ) -> nn::Result<Tensor> {
     let (length, count) = (x.shape()[0], experts_per_token);
-    let (best, experts) = top_k(scores, count)?;
     // The shares of the chosen experts add up to 1.
-    let mut shares = softmax(&best.cast(DType::F32)?)?;
+    let (mut shares, experts) = top_k_softmax(scores, count)?;
     if let Some(factors) = factors {
         let factors = embedding(&experts, &factors.cast(DType::F32)?)?;
         shares = mul(&shares, &factors.reshape([length, count])?)?;

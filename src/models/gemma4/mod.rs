@@ -5,7 +5,7 @@ mod config;
 mod experts;
 mod extra;
 
-use nn::{DType, RmsNorm, Tensor, add};
+use nn::{DType, RmsNorm, add};
 
 use self::{
     attention::Attention,
@@ -18,7 +18,7 @@ use crate::{
     Decoder, Result,
     chat::between,
     config::Settings,
-    decoder::{FeedForward, Layer, LayerCache, Room, Step, times},
+    decoder::{FeedForward, Layer, LayerCache, Room, Step, Sum, times},
     layers::{Activation, Gated},
     weights::Weights,
 };
@@ -89,10 +89,11 @@ impl Gemma {
 }
 
 impl Layer for Gemma {
-    fn forward(&self, x: &Tensor, index: usize, step: &Step) -> nn::Result<Tensor> {
+    fn forward(&self, x: Sum, index: usize, step: &Step) -> nn::Result<Sum> {
         let [before, after] = &self.attention_norms;
-        let y = self.attention.forward(&before.forward(x)?, step)?;
-        let x = add(x, &after.forward(&y)?)?;
+        let (x, y) = x.normalized(before)?;
+        let y = self.attention.forward(&y, step)?;
+        let x = add(&x, &after.forward(&y)?)?;
 
         let [before, after] = &self.gated_norms;
         let mut y = self.gated.forward(&before.forward(&x)?)?;
@@ -104,7 +105,7 @@ impl Layer for Gemma {
         if let (Some(layer), Some(extra)) = (&self.extra, step.extra) {
             x = layer.forward(&x, index, extra)?;
         }
-        times(x, self.factor)
+        Ok(times(x, self.factor)?.into())
     }
 
     fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>> {

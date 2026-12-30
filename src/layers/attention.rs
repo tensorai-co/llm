@@ -1,5 +1,6 @@
 use nn::{
-    AttentionOptions, DType, Device, Linear, Pages, RmsNorm, Tensor, attention, mul, sigmoid,
+    AttentionOptions, DType, Device, Linear, NewHeads, Pages, RmsNorm, Tensor, attention, glu,
+    store_heads,
 };
 
 use super::Rope;
@@ -129,7 +130,7 @@ impl Mixer for Attention {
         if self.config.gated_heads {
             let size = (queries + 2 * key_heads) * head_dim;
             let heads = all.slice(1, size..size + heads)?;
-            gate = Some(sigmoid(&heads)?.reshape([1, length, heads.shape()[1], 1])?);
+            gate = Some(heads.reshape([1, length, heads.shape()[1], 1])?);
             all = all.slice(1, 0..size)?;
         }
         let all = all.reshape([1, length, queries + 2 * key_heads, head_dim])?;
@@ -139,42 +140,59 @@ impl Mixer for Attention {
         if gated {
             let both = q.reshape([1, length, heads, 2 * head_dim])?;
             q = both.slice(3, 0..head_dim)?;
-            gate = Some(sigmoid(&both.slice(3, head_dim..2 * head_dim)?)?);
+            gate = Some(both.slice(3, head_dim..2 * head_dim)?);
         }
         let mut k = part(queries, key_heads)?;
         let v = part(queries + key_heads, key_heads)?.transpose(1, 2)?;
-        if let Some((q_norm, k_norm)) = &self.norms {
+        let mut norms = self.norms.as_ref();
+        if self.config.joint_norm
+            && let Some((q_norm, k_norm)) = norms.take()
+        {
             let run = |norm: &RmsNorm, x: &Tensor, heads| {
-                if !self.config.joint_norm {
-                    return norm.forward(x);
-                }
                 let all = norm.forward(&x.reshape([1, length, heads * head_dim])?)?;
                 all.reshape([1, length, heads, head_dim])
             };
             (q, k) = (run(q_norm, &q, heads)?, run(k_norm, &k, key_heads)?);
         }
         (q, k) = (q.transpose(1, 2)?, k.transpose(1, 2)?);
-        let mut scale = self.config.scale;
-        if let Some(rope) = &self.config.rope {
-            q = rope.turn_queries(&q, pages.positions())?;
-            k = rope.turn(&k, pages.positions())?;
-            // Scaling the products takes no extra time.
-            if rope.scale() != 1.0 {
-                let before = scale.unwrap_or(1.0 / (head_dim as f32).sqrt());
-                scale = Some(before * rope.scale() * rope.scale());
-            }
-        }
 
         let [keys, values] = &cache.parts;
-        keys.index_copy(2, pages.slots(), &k)?;
-        values.index_copy(2, pages.slots(), &v)?;
+        let (rope, positions) = (self.config.rope.as_ref(), pages.positions());
+        if let Some(frequencies) = rope.and_then(Rope::plain) {
+            let new = NewHeads {
+                query: &q,
+                key: &k,
+                value: &v,
+                norms: norms.map(|(q_norm, k_norm)| (q_norm, k_norm)),
+                positions,
+                frequencies,
+                slots: pages.slots(),
+            };
+            q = store_heads(new, keys, values)?;
+        } else {
+            if let Some((q_norm, k_norm)) = norms {
+                (q, k) = (q_norm.forward(&q)?, k_norm.forward(&k)?);
+            }
+            if let Some(rope) = rope {
+                q = rope.turn_queries(&q, positions)?;
+                k = rope.turn(&k, positions)?;
+            }
+            keys.index_copy(2, pages.slots(), &k)?;
+            values.index_copy(2, pages.slots(), &v)?;
+        }
+        let mut scale = self.config.scale;
+        // Scaling the products takes no extra time.
+        if let Some(rope) = rope.filter(|rope| rope.scale() != 1.0) {
+            let before = scale.unwrap_or(1.0 / (head_dim as f32).sqrt());
+            scale = Some(before * rope.scale() * rope.scale());
+        }
         let mut options = AttentionOptions::new().causal(true).pages(pages.clone());
         options.window = self.config.window;
         options.scale = scale;
         options.sink = self.sinks.clone();
         let mut y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
         if let Some(gate) = gate {
-            y = mul(&y, &gate)?;
+            y = glu(&y, &gate)?;
         }
         self.output.forward(&y.reshape([length, heads * head_dim])?)
     }
