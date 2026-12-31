@@ -281,6 +281,12 @@ fn scaled(
             settings.only("factor", 1.0)?;
             settings.ignore(&["beta_fast", "beta_slow", "mscale", "mscale_all_dim"]);
         }
+        // This only changes texts that are longer than the model was made for, and those are
+        // not possible here.
+        Some("dynamic") => {
+            let _: f64 = settings.required("factor")?;
+            settings.only("original_max_position_embeddings", longest)?;
+        }
         Some("longrope") => {
             let context: f64 = settings.required("original_max_position_embeddings")?;
             let factor = settings

@@ -11,16 +11,20 @@ const IGNORED: &[&str] = &[
     "_name_or_path",
     "architectures",
     "attention_dropout", // only for training
+    "attn_pdrop",        // only for training
     "auto_map",          // Python code in the same folder, which never runs here
     "bos_token_id",
     "dtype",
-    "embd_pdrop", // only for training
+    "embd_pdrop",    // only for training
+    "embed_dropout", // only for training
+    "end_token_id",  // an older name of the next one
     "eos_token_id",
     "initializer_range",
     "output_router_logits",
     "pad_token_id",
-    "resid_pdrop",          // only for training
-    "router_aux_loss_coef", // only for training
+    "resid_pdrop",           // only for training
+    "router_aux_loss_coef",  // only for training
+    "summary_first_dropout", // only for training
     "torch_dtype",
     "transformers.js_config",
     "transformers_version",
@@ -164,6 +168,13 @@ impl Settings {
     /// Sets a setting that is not there.
     pub fn default(&mut self, name: &str, value: impl Into<Value>) {
         self.0.entry(name).or_insert(value.into());
+    }
+
+    /// For a setting that has another name in the files of some models.
+    pub fn rename(&mut self, from: &str, to: &str) {
+        if let Some(value) = self.0.remove(from) {
+            self.default(to, value);
+        }
     }
 
     /// A setting that contains other settings.

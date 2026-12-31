@@ -3,6 +3,8 @@
     python scripts/models.py
 
 The names and the addresses are from docs/publishers. Run this after something changed there.
+It asks Hugging Face only about versions that are not in models.json yet: each address is an
+exact version, so nothing about it can change.
 """
 
 import json
@@ -97,15 +99,30 @@ def is_instruct(model):
     return "chat_template" in get(f"/{original}/resolve/{commit}/tokenizer_config.json")
 
 
+def known():
+    """What models.json says already: the facts of each version, and what can chat."""
+    facts, chats = {}, {}
+    for model in json.loads((ROOT / "models.json").read_text()):
+        for row in model["versions"]:
+            name = row["version"], row["address"]
+            facts[name] = {"download": row["download"], "memory": row["memory"]}
+        chats[model["name"], model["versions"][0]["address"]] = "base" not in model
+    return facts, chats
+
+
 if __name__ == "__main__":
     found = sorted(models(), key=lambda model: (model[2], model[0]), reverse=True)
-    with ThreadPoolExecutor(8) as pool:
-        instruct = list(pool.map(is_instruct, found))
+    facts, chats = known()
+    with ThreadPoolExecutor(4) as pool:
+        first = lambda model: (model[0], next(iter(model[3].values())))
+        ask = lambda model: chats[first(model)] if first(model) in chats else is_instruct(model)
+        instruct = list(pool.map(ask, found))
     base = [model[0] for model, chat in zip(found, instruct) if not chat]
     print("base models:", *base)
     pairs = [pair for *_, versions in found for pair in versions.items()]
-    with ThreadPoolExecutor(8) as pool:
-        facts = dict(zip(pairs, pool.map(lambda pair: describe(*pair), pairs)))
+    new = [pair for pair in pairs if pair not in facts]
+    with ThreadPoolExecutor(4) as pool:
+        facts |= zip(new, pool.map(lambda pair: describe(*pair), new))
     lines = []
     for name, publisher, added, versions in found:
         head = {"name": name, "publisher": publisher, "added": added}

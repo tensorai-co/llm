@@ -57,6 +57,6 @@ models:
     type: llama
     parameters: 2.32B
     context: 32768
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505/tree/7df4bc35ccd610e451809d7106e1c3cf82bfd44c

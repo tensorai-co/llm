@@ -284,6 +284,18 @@ impl Copy {
         options.open_files(folder, None)
     }
 
+    /// Fails if the scores are not the ones of this model.
+    fn check(&self, model: &str) {
+        let expected = Expected::read(model);
+        let decoder = self.open().unwrap();
+        let all = expected.tokens.len();
+        let pages: Vec<_> = (0..all.div_ceil(PAGE)).collect();
+        let cache = decoder.cache(pages.len() * PAGE, 1).unwrap();
+        let step = [sequence(&pages, 0, all)];
+        let scores = run(&decoder, &cache, &expected.tokens, &step);
+        expected.check(&scores, 0..all, LIMIT);
+    }
+
     fn error(&self) -> String {
         match self.open() {
             Ok(_) => panic!("this should not open"),
@@ -343,18 +355,22 @@ fn reads_the_settings_of_phi_in_both_forms() {
     let factors = json!({
         "type": "longrope", "long_factor": rope["long_factor"], "short_factor": rope["short_factor"],
     });
-    let expected = Expected::read("phi3");
-    let decoder = old.set("rope_scaling", factors).open().unwrap();
-    let all = expected.tokens.len();
-    let pages: Vec<_> = (0..all.div_ceil(PAGE)).collect();
-    let cache = decoder.cache(pages.len() * PAGE, 1).unwrap();
-    let scores = run(
-        &decoder,
-        &cache,
-        &expected.tokens,
-        &[sequence(&pages, 0, all)],
-    );
-    expected.check(&scores, 0..all, LIMIT);
+    old.set("rope_scaling", factors).check("phi3");
+}
+
+/// LG's own files have other names for some settings.
+#[test]
+fn reads_the_settings_of_exaone_in_both_forms() {
+    let mut copy = Copy::new("exaone");
+    for (old, new) in [
+        ("activation_function", "hidden_act"),
+        ("layer_norm_epsilon", "rms_norm_eps"),
+        ("num_layers", "num_hidden_layers"),
+    ] {
+        let value = copy.config[new].take();
+        copy = copy.set(old, value).remove(new);
+    }
+    copy.check("exaone");
 }
 
 #[test]

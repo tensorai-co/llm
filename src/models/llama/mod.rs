@@ -28,6 +28,8 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct/tree/b556811768376b46c69caab60c4d1b69df9faaa1",
         "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1",
         "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/tree/31b70e2e869a7173562077fd711b654946d38674",
+        "https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B/tree/3da5046fb0195d14f2497de198136987d35fd644",
+        "https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505/tree/7df4bc35ccd610e451809d7106e1c3cf82bfd44c",
     ],
     build,
     gguf: Some(Names {
@@ -38,7 +40,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     format: think,
 };
 
-fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     Decoder::build(&config.sizes, weights, |_, name| {
         // Old files have it, but it follows from the settings.

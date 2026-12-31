@@ -5,7 +5,7 @@ runs and is checked.
 
 ## Start here
 
-Where work stopped on 2026-12-30, in the order to go on.
+Where work stopped on 2026-12-31, in the order to go on.
 
 1. **Try 13 large originals** in `bf16` on a GPU with 80 GB: LFM2.5 24B, Qwen3.5 27B and 35B,
    Qwen3.6 27B and 35B, Qwen3.8 27B, Qwen3 30B and 32B, Qwen3-Coder 30B, Granite 4.1 and 4.2 30B,
@@ -34,8 +34,9 @@ Where work stopped on 2026-12-30, in the order to go on.
    for which Transformers has no code to compare with.
 7. **`tiktoken.model`.** Moonlight-16B-A3B is of the type `deepseek_v3`, but has only this
    file for its tokenizer. That is work for `tokenizer`.
-8. **More small models:** Youtu, Mellum 2.1, AFMoE and Command (`cohere2`). Spark, K2 Horizon,
-   MiniCPM4, Nanbeige4.2, InternLM3 and MiMo need another way to compare them, because Transformers has
+8. **More small models:** with experts, Trinity, Mellum 2.1, MiniCPM5 15B, Ling and Kanana 1.5
+   15.7B. With new kinds of layers, Jamba 2, Zaya, BitNet and Falcon-E. Spark, K2 Horizon,
+   MiniCPM4, Nanbeige4.2 and MiMo need another way to compare them, because Transformers has
    no code of its own for them.
 9. **Larger models of types that work:** EXAONE 4.0 32B, GLM-4 32B and Apertus 70B. They should run,
    but nobody has tried it.

@@ -9,6 +9,7 @@ models:
     parameters: 33.3B
     context: 131072
     support: planned
+    unknown_settings: [anyres, ignore_index, max_num_grids, audio_projector_type, vision_projector_type, num_queries_vis_abstractor, possible_resolutions, proj_pos_emb, proj_prenorm, unpad, use_1x1_grid, video_first_last_frames_slows, video_max_num_frames, video_num_queries_fast, video_num_queries_slow, vision_input_chunk_size]
     versions:
       bf16: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-32B/tree/3c2b6338613c4e5ede30788d868363125a262934
 
@@ -17,7 +18,7 @@ models:
     type: hyperclovax
     parameters: 14.7B
     context: 131072
-    support: planned
+    support: compared
     versions:
       f32: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-14B/tree/9b74e35d4c7e4ffec489f4171273caca8948a2b9
 
@@ -35,7 +36,6 @@ models:
     type: llama
     parameters: 566M
     context: 8192
-    support: planned
-    unknown_settings: [end_token_id]
+    support: compared
     versions:
       bf16: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B/tree/3da5046fb0195d14f2497de198136987d35fd644

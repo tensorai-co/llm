@@ -243,6 +243,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Apertus | `apertus` |
 | DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 | `deepseek_v3` |
 | ERNIE 4.5, without experts | `ernie4_5` |
+| EXAONE Deep | `exaone` |
 | EXAONE 4.0, also in FP8 | `exaone4` |
 | Falcon H1 | `falcon_h1` |
 | FlexOlmo | `flex_olmo` |
@@ -255,6 +256,8 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Granite Swash | `granite_swa` |
 | The same with experts | `granitemoe_swa` |
 | Hunyuan, without experts, also in FP8 | `hunyuan_v1_dense` |
+| HyperCLOVA X Think | `hyperclovax` |
+| InternLM3 | `internlm3` |
 | LFM2 and LFM2.5 | `lfm2` |
 | The same with experts, also in FP8 | `lfm2_moe` |
 | LFM3 | `lfm3` |
@@ -274,6 +277,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Qwen3 with experts, also in FP8 | `qwen3_moe` |
 | QwQ, and Qwen2.5 before it | `qwen2` |
 | SmolLM3 | `smollm3` |
+| Youtu-LLM | `youtu` |
 
 [The list](docs/publishers/README.md) has the names of all models and versions.
 [MODELS.md](docs/MODELS.md) shows how close the results are to those of Transformers.

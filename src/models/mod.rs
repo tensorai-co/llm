@@ -16,6 +16,7 @@ mod apertus;
 mod arcee;
 mod deepseek_v3;
 mod ernie4_5;
+mod exaone;
 mod exaone4;
 mod falcon_h1;
 mod flex_olmo;
@@ -28,6 +29,8 @@ mod granite_swa;
 mod granitemoe_swa;
 mod granitemoehybrid;
 mod hunyuan_v1_dense;
+mod hyperclovax;
+mod internlm3;
 mod lfm2;
 mod lfm2_moe;
 mod lfm3;
@@ -47,6 +50,7 @@ mod qwen3_5_moe;
 mod qwen3_moe;
 mod qwen3_next;
 mod smollm3;
+mod youtu;
 
 type Build = fn(Settings, &Weights) -> Result<Decoder>;
 
@@ -72,6 +76,7 @@ pub const MODELS: &[ModelKind] = &[
     arcee::MODEL,
     deepseek_v3::MODEL,
     ernie4_5::MODEL,
+    exaone::MODEL,
     exaone4::MODEL,
     falcon_h1::MODEL,
     flex_olmo::MODEL,
@@ -84,6 +89,8 @@ pub const MODELS: &[ModelKind] = &[
     granitemoe_swa::MODEL,
     granitemoehybrid::MODEL,
     hunyuan_v1_dense::MODEL,
+    hyperclovax::MODEL,
+    internlm3::MODEL,
     lfm2::MODEL,
     lfm2_moe::MODEL,
     lfm3::MODEL,
@@ -103,6 +110,7 @@ pub const MODELS: &[ModelKind] = &[
     qwen3_moe::MODEL,
     qwen3_next::MODEL,
     smollm3::MODEL,
+    youtu::MODEL,
 ];
 
 /// Finds the code for a model.

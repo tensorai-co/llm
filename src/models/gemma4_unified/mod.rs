@@ -5,8 +5,10 @@ use super::{ModelKind, gemma4};
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "gemma4_unified",
-    compared: &[],
+    compared: &[
+        "https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b231474fa7212dbb48a762566c2b255d",
+    ],
     build: gemma4::build,
-    gguf: None,
+    gguf: Some(gemma4::GGUF),
     format: gemma4::MODEL.format,
 };

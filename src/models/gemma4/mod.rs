@@ -34,6 +34,12 @@ const PARTS: &[(&str, &str)] = &[
     ("layer_output_scale.weight", "layer_scalar"),
 ];
 
+pub(super) const GGUF: Names = Names {
+    arch: &["gemma4"],
+    parts: PARTS,
+    is_turned: false,
+};
+
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "gemma4",
     compared: &[
@@ -41,11 +47,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37",
     ],
     build,
-    gguf: Some(Names {
-        arch: &["gemma4"],
-        parts: PARTS,
-        is_turned: false,
-    }),
+    gguf: Some(GGUF),
     format: |tokenizer| between(tokenizer, ["<|channel>", "<channel|>"], true),
 };
 

@@ -17,7 +17,7 @@ models:
     type: internlm3
     parameters: 8.8B
     context: 32768
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/internlm/internlm3-8b-instruct/tree/28c99415adaf61767bd1c619f4f99f308fdfd223
       q8_0: https://huggingface.co/internlm/internlm3-8b-instruct-gguf/blob/da5c6e82dacd20a4914fd304658e17d119b02ed5/internlm3-8b-instruct-q8_0.gguf

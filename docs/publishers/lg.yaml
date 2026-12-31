@@ -69,7 +69,7 @@ models:
     type: exaone
     parameters: 7.82B
     context: 32768
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B/tree/8a120673fc7309b55be2175a2e61f9a0839e4f61
       q8_0: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B-GGUF/blob/b317545742931021fc291324c30cefb649e3dcad/EXAONE-Deep-7.8B-Q8_0.gguf
@@ -80,7 +80,7 @@ models:
     type: exaone
     parameters: 32B
     context: 32768
-    support: planned
+    support: untested
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B/tree/4e9a4c20b6c3f9093777bfe6a98b2be508abb919
       q8_0: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B-GGUF/blob/4ba3a5454685aa7fda2b77c62c810879c084d78c/EXAONE-Deep-32B-Q8_0.gguf
@@ -91,7 +91,7 @@ models:
     type: exaone
     parameters: 2.41B
     context: 32768
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e
       q8_0: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B-GGUF/blob/2deb04415c53af469e95704b76df5f9298f99083/EXAONE-Deep-2.4B-Q8_0.gguf

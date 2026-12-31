@@ -26,6 +26,7 @@ from transformers import (
     DeepseekV3Config,
     Ernie4_5Config,
     Exaone4Config,
+    ExaoneConfig,
     FalconH1Config,
     FlexOlmoConfig,
     FineGrainedFP8Config,
@@ -38,6 +39,8 @@ from transformers import (
     GraniteMoeSWAConfig,
     GraniteSWAConfig,
     HunYuanDenseV1Config,
+    HyperCLOVAXConfig,
+    InternLM3Config,
     Lfm2Config,
     Lfm2MoeConfig,
     Lfm3Config,
@@ -58,9 +61,19 @@ from transformers import (
     Qwen3MoeConfig,
     Qwen3NextConfig,
     SmolLM3Config,
+    YoutuConfig,
 )
 from transformers.integrations.mxfp4 import convert_moe_packed_tensors
 from transformers.models.falcon_h1.modeling_falcon_h1 import compute_mup_vector
+
+# Transformers refuses a hidden size that is not a multiple of the number of heads, even if
+# `head_dim` is there, as in Kanana 1.5 2.1B. Its layers can have any size.
+LlamaConfig.__class_validators__ = [
+    check
+    for check in LlamaConfig.__class_validators__
+    if check.__name__ != "validate_architecture"
+]
+
 
 def without(sizes, name):
     return {key: value for key, value in sizes.items() if key != name}
@@ -409,6 +422,20 @@ TINY = {
         lambda weights: fp8(weights, "_proj"),
     ),
     "ernie4_5": (Ernie4_5Config(**SIZES), None),
+    "exaone": (
+        ExaoneConfig(
+            **SIZES,
+            rope_parameters={
+                "rope_type": "llama3",
+                "rope_theta": 10000.0,
+                "factor": 8.0,
+                "low_freq_factor": 1.0,
+                "high_freq_factor": 4.0,
+                "original_max_position_embeddings": 64,
+            },
+        ),
+        lambda weights: (weights, weights, None),
+    ),
     "exaone4": (Exaone4Config(**SIZES | WINDOW, pad_token_id=None), None),
     "falcon_h1": (
         FalconH1Config(
@@ -527,6 +554,23 @@ TINY = {
             },
         ),
         tencent_names,
+    ),
+    "hyperclovax": (
+        HyperCLOVAXConfig(
+            **SIZES | GRANITE | dict(logits_scaling=0.2, tie_word_embeddings=False)
+        ),
+        None,
+    ),
+    "internlm3": (
+        InternLM3Config(
+            **SIZES,
+            rope_parameters={
+                "rope_type": "dynamic",
+                "rope_theta": 10000.0,
+                "factor": 6.0,
+            },
+        ),
+        None,
     ),
     "lfm2": (
         Lfm2Config(
@@ -687,6 +731,17 @@ TINY = {
         SmolLM3Config(
             **without(SIZES, "head_dim") | dict(num_hidden_layers=4),
             pad_token_id=None,
+        ),
+        None,
+    ),
+    "youtu": (
+        YoutuConfig(
+            **without(SIZES, "head_dim") | dict(num_key_value_heads=4),
+            kv_lora_rank=24,
+            q_lora_rank=16,
+            qk_nope_head_dim=16,
+            qk_rope_head_dim=8,
+            v_head_dim=12,
         ),
         None,
     ),

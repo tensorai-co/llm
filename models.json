@@ -57,6 +57,11 @@
     {"version": "q8_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/blob/49c14831707011e64d70b2ebd8462ba08d608434/LFM2.5-8B-A1B-Q8_0.gguf", "download": 9010195680, "memory": 9460705464},
     {"version": "q4_k_m", "address": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/blob/49c14831707011e64d70b2ebd8462ba08d608434/LFM2.5-8B-A1B-Q4_K_M.gguf", "download": 5155564768, "memory": 7217790675}
   ]},
+  {"name": "gemma4:12b", "publisher": "Google", "added": "2026-05-23", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b231474fa7212dbb48a762566c2b255d", "download": 23919549408, "memory": 23919549408},
+    {"version": "q8_0", "address": "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/blob/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q8_0.gguf", "download": 12669647680, "memory": 13303130064},
+    {"version": "q4_0", "address": "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/blob/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf", "download": 6975879296, "memory": 9766231014}
+  ]},
   {"name": "minicpm5:1b", "publisher": "OpenBMB", "added": "2026-05-21", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/openbmb/MiniCPM5-1B/tree/ac83f813ba7da263c51a9f3ec37c2072597e54af", "download": 2161290912, "memory": 2161290912},
     {"version": "q8_0", "address": "https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/blob/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q8_0.gguf", "download": 1153529216, "memory": 1211205677},
@@ -165,6 +170,9 @@
     {"version": "bf16", "address": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c", "download": 2340697936, "memory": 2340697936},
     {"version": "q8_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q8_0.gguf", "download": 1246253888, "memory": 1308566582},
     {"version": "q4_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf", "download": 695755488, "memory": 974057683}
+  ]},
+  {"name": "youtu-llm:2b", "publisher": "Tencent", "added": "2025-12-31", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/tencent/Youtu-LLM-2B/tree/d69af0fc88814aafe7528eda55b63283c7790931", "download": 3923165672, "memory": 3923165672}
   ]},
   {"name": "nemotron3-nano:30b", "publisher": "NVIDIA", "added": "2025-12-04", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/tree/bf77c3174f68ad409e1c2aa60daeb46e32d1c606", "download": 63156694272, "memory": 63156682496},
@@ -289,6 +297,9 @@
   {"name": "tri:7b", "publisher": "Trillion Labs", "added": "2025-07-22", "versions": [
     {"version": "f32", "address": "https://huggingface.co/trillionlabs/Tri-7B/tree/94e2cc881102428ab9be3df2366a09ac928c2c82", "download": 30107812712, "memory": 15053923176}
   ]},
+  {"name": "hyperclovax-seed-think:14b", "publisher": "Naver", "added": "2025-07-21", "versions": [
+    {"version": "f32", "address": "https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-14B/tree/9b74e35d4c7e4ffec489f4171273caca8948a2b9", "download": 58992499680, "memory": 29496273888}
+  ]},
   {"name": "exaone4.0:1.2b", "publisher": "LG", "added": "2025-07-11", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B/tree/3abf2810673c7c0778df64a73c2d52eab32d91c4", "download": 2558821288, "memory": 2558821288},
     {"version": "fp8", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B-FP8/tree/7a81ddc21b34a54777679de80f2e159c588be076", "download": 1489429824, "memory": 1489429824},
@@ -324,6 +335,9 @@
   ]},
   {"name": "kanana1.5:8b", "publisher": "Kakao", "added": "2025-05-21", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505/tree/c963a5f4f6496c749f94064a20b33028b0db9f19", "download": 16060605528, "memory": 16060605528}
+  ]},
+  {"name": "kanana1.5:2.1b", "publisher": "Kakao", "added": "2025-05-21", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505/tree/7df4bc35ccd610e451809d7106e1c3cf82bfd44c", "download": 4633683424, "memory": 4633683424}
   ]},
   {"name": "falcon-h1:7b", "publisher": "TII", "added": "2025-05-01", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct/tree/41e72f27effbab80cd45b6e884688452253a3686", "download": 15171394304, "memory": 15171394304},
@@ -395,6 +409,9 @@
     {"version": "fp8", "address": "https://huggingface.co/Qwen/Qwen3-0.6B-FP8/tree/e5be08033360965ceca7b0ffd72d521a51331ce0", "download": 1062975744, "memory": 1062975744},
     {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/blob/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf", "download": 396705472, "memory": 555387661}
   ]},
+  {"name": "hyperclovax-seed-text:0.5b", "publisher": "Naver", "added": "2025-04-22", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B/tree/3da5046fb0195d14f2497de198136987d35fd644", "download": 1132587360, "memory": 1132587360}
+  ]},
   {"name": "phi4-reasoning:15b", "publisher": "Microsoft", "added": "2025-04-09", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/microsoft/Phi-4-reasoning/tree/1de18ec97600877ce63dbf60c73b998da99f0195", "download": 29319042992, "memory": 29319042992},
     {"version": "q8_0", "address": "https://huggingface.co/unsloth/Phi-4-reasoning-GGUF/blob/4c494568ce4da7215fc0318e624210000c0b9604/phi-4-reasoning-Q8_0.gguf", "download": 15580503328, "memory": 16359528494},
@@ -428,6 +445,16 @@
     {"version": "f16", "address": "https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct/tree/b556811768376b46c69caab60c4d1b69df9faaa1", "download": 16073139008, "memory": 16073139008},
     {"version": "q4_k_m", "address": "https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct-GGUF/blob/9fe287d2f512503046bb008aed350f2b4bbb903d/YandexGPT-5-Lite-8B-instruct-Q4_K_M.gguf", "download": 4920741184, "memory": 6889037658}
   ]},
+  {"name": "exaone-deep:7.8b", "publisher": "LG", "added": "2025-03-12", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B/tree/8a120673fc7309b55be2175a2e61f9a0839e4f61", "download": 15636931376, "memory": 15636931376},
+    {"version": "q8_0", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B-GGUF/blob/b317545742931021fc291324c30cefb649e3dcad/EXAONE-Deep-7.8B-Q8_0.gguf", "download": 8312084224, "memory": 8727688435},
+    {"version": "q4_k_m", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B-GGUF/blob/b317545742931021fc291324c30cefb649e3dcad/EXAONE-Deep-7.8B-Q4_K_M.gguf", "download": 4770649856, "memory": 6678909798}
+  ]},
+  {"name": "exaone-deep:2.4b", "publisher": "LG", "added": "2025-03-12", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e", "download": 4810685896, "memory": 4810685896},
+    {"version": "q8_0", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B-GGUF/blob/2deb04415c53af469e95704b76df5f9298f99083/EXAONE-Deep-2.4B-Q8_0.gguf", "download": 2838846080, "memory": 2980788384},
+    {"version": "q4_k_m", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B-GGUF/blob/2deb04415c53af469e95704b76df5f9298f99083/EXAONE-Deep-2.4B-Q4_K_M.gguf", "download": 1644918400, "memory": 2302885760}
+  ]},
   {"name": "phi4-mini:3.8b", "publisher": "Microsoft", "added": "2025-02-19", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/microsoft/Phi-4-mini-instruct/tree/cfbefacb99257ffa30c83adab238a50856ac3083", "download": 7672066216, "memory": 7672066216},
     {"version": "q8_0", "address": "https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/blob/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct.Q8_0.gguf", "download": 4084611040, "memory": 4288841592},
@@ -448,6 +475,11 @@
     {"version": "bf16", "address": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/tree/6a6f4aa4197940add57724a7707d069478df56b1", "download": 16060556354, "memory": 16060556354},
     {"version": "q8_0", "address": "https://huggingface.co/unsloth/DeepSeek-R1-Distill-Llama-8B-GGUF/blob/615f8936e16dfde29dcc00be71145d4d5ce8ed53/DeepSeek-R1-Distill-Llama-8B-Q8_0.gguf", "download": 8540773088, "memory": 8967811742},
     {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/DeepSeek-R1-Distill-Llama-8B-GGUF/blob/615f8936e16dfde29dcc00be71145d4d5ce8ed53/DeepSeek-R1-Distill-Llama-8B-Q4_K_M.gguf", "download": 4920737216, "memory": 6889032102}
+  ]},
+  {"name": "internlm3:8b", "publisher": "Shanghai AI Lab", "added": "2025-01-13", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/internlm/internlm3-8b-instruct/tree/28c99415adaf61767bd1c619f4f99f308fdfd223", "download": 17608533440, "memory": 17608533440},
+    {"version": "q8_0", "address": "https://huggingface.co/internlm/internlm3-8b-instruct-gguf/blob/da5c6e82dacd20a4914fd304658e17d119b02ed5/internlm3-8b-instruct-q8_0.gguf", "download": 9358826688, "memory": 9826768022},
+    {"version": "q4_k_m", "address": "https://huggingface.co/internlm/internlm3-8b-instruct-gguf/blob/da5c6e82dacd20a4914fd304658e17d119b02ed5/internlm3-8b-instruct-q4_k_m.gguf", "download": 5358623936, "memory": 7502073510}
   ]},
   {"name": "smollm2:1.7b", "publisher": "Hugging Face", "added": "2024-10-31", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/tree/31b70e2e869a7173562077fd711b654946d38674", "download": 3422777952, "memory": 3422777952},
