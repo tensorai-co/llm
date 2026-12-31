@@ -137,7 +137,7 @@ impl StateSpace {
             mixing: weights.convolution(&[(name("conv1d"), channels)], window)?,
             mixing_bias: config.window_bias.then(bias).transpose()?,
             step_bias: exact("dt_bias")?,
-            forget_scale: weights.forget_scale(&name("A_log"), heads)?,
+            forget_scale: weights.forget_scale(&name("A_log"), &[heads])?,
             direct: weights.tensor(&name("D"), &[heads])?.reshape([heads, 1])?,
             norm: config.norm_groups.map(norm).transpose()?,
             factors: config.factors.map(factors).transpose()?,

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{cell::RefCell, path::Path};
 
 use nn::{
     DType, Device, Embedding, LayerNorm, Linear, Pages, RmsNorm, Tensor, add, add_rms_norm, affine,
@@ -36,6 +36,8 @@ pub(crate) struct Step<'a> {
     pub caches: &'a [Vec<LayerCache>],
     /// See [`Extra`]
     pub extra: Option<&'a Tensor>,
+    /// What a layer leaves for later ones, in models where they need it
+    pub left: RefCell<Option<Tensor>>,
 }
 
 /// What goes from one part of a model to the next: a tensor, and what the last part adds to
@@ -509,6 +511,7 @@ impl Decoder {
             pages,
             caches: &cache.layers,
             extra: extra.as_ref(),
+            left: RefCell::default(),
         };
         let mut x = Sum::from(x);
         for (index, layer) in self.layers.iter().enumerate() {

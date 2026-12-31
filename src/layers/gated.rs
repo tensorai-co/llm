@@ -1,5 +1,6 @@
-use nn::{Linear, Tensor, gelu_tanh, mul, swiglu};
+use nn::{Linear, RmsNorm, Tensor, gelu_tanh, mul, swiglu};
 
+use super::squares;
 use crate::{Result, decoder::FeedForward, weights::Weights};
 
 /// What happens to the layer that decides.
@@ -7,6 +8,8 @@ use crate::{Result, decoder::FeedForward, weights::Weights};
 pub(crate) enum Activation {
     Silu,
     GeluTanh,
+    /// See [`squares`]
+    Squares,
 }
 
 impl Activation {
@@ -18,6 +21,7 @@ impl Activation {
         match self {
             Self::Silu => swiglu(&gate, &up),
             Self::GeluTanh => mul(&gelu_tanh(&gate)?, &up),
+            Self::Squares => mul(&squares(&gate)?, &up),
         }
     }
 }
@@ -27,6 +31,8 @@ pub(crate) struct Gated {
     gate_up: Linear,
     down: Linear,
     activation: Activation,
+    /// For what goes into the last layer
+    norm: Option<RmsNorm>,
 }
 
 impl Gated {
@@ -36,11 +42,17 @@ impl Gated {
             gate_up: weights.joined(&[part("gate_proj"), part("up_proj")], hidden, false)?,
             down: weights.linear(&format!("{name}.down_proj"), hidden, inner, false)?,
             activation: Activation::Silu,
+            norm: None,
         })
     }
 
     pub fn activation(mut self, activation: Activation) -> Self {
         self.activation = activation;
+        self
+    }
+
+    pub fn norm(mut self, norm: RmsNorm) -> Self {
+        self.norm = Some(norm);
         self
     }
 
@@ -57,6 +69,7 @@ impl Gated {
             gate_up: weights.linear(gate_up, 2 * inner, hidden, false)?,
             down: weights.linear(down, hidden, inner, false)?,
             activation: Activation::Silu,
+            norm: None,
         })
     }
 }
@@ -64,6 +77,10 @@ impl Gated {
 impl FeedForward for Gated {
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
         let both = self.gate_up.forward(x)?;
-        self.down.forward(&self.activation.forward(&both)?)
+        let mut x = self.activation.forward(&both)?;
+        if let Some(norm) = &self.norm {
+            x = norm.forward(&x)?;
+        }
+        self.down.forward(&x)
     }
 }

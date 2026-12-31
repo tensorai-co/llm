@@ -4,7 +4,7 @@ use serde_json::Value;
 use crate::{
     Error, Result,
     config::{Settings, Sizes, unknown_layer},
-    layers::{AttentionConfig, ExpertsConfig, Gates, Rope, RouterConfig, Shares},
+    layers::{AttentionConfig, ExpertsConfig, Gates, Rope, RouterConfig, Shares, Total},
 };
 
 /// How a layer looks at other positions.
@@ -48,8 +48,11 @@ impl Config {
             settings.only("norm_topk_prob", true)?;
             let first = settings.required("num_dense_layers")?;
             let router = RouterConfig {
-                total: settings.required("routed_scaling_factor")?,
-                eps: 1e-6,
+                total: Some(Total {
+                    sum: settings.required("routed_scaling_factor")?,
+                    eps: 1e-6,
+                }),
+                prefers_early: false,
                 groups: None,
             };
             let experts = ExpertsConfig {

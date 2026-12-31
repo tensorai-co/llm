@@ -1,4 +1,6 @@
-use nn::{AttentionOptions, DType, Device, Linear, Pages, RmsNorm, Tensor, add, attention, cat};
+use nn::{
+    AttentionOptions, DType, Device, Linear, Pages, RmsNorm, Tensor, add, attention, cat, glu,
+};
 
 use super::Rope;
 use crate::{
@@ -23,6 +25,8 @@ pub(crate) struct LatentAttentionConfig {
     pub turning: usize,
     /// The size of each value
     pub value: usize,
+    /// Whether each head decides how much of its result to keep
+    pub has_gates: bool,
     /// For what is compressed
     pub norm: Norm,
     pub rope: Rope,
@@ -35,8 +39,8 @@ pub(crate) struct LatentAttentionConfig {
 /// work with much larger heads, and `nn` is slow with those.
 pub(crate) struct LatentAttention {
     config: LatentAttentionConfig,
-    /// The queries, the compressed values, and the turning part of the keys, next to
-    /// each other
+    /// The gates, the queries, the compressed values, and the turning part of the keys, next
+    /// to each other
     input: Linear,
     /// For compressed queries
     queries: Option<(RmsNorm, Linear)>,
@@ -57,6 +61,7 @@ impl LatentAttention {
             still,
             turning,
             value,
+            has_gates,
             norm,
             ..
         } = config;
@@ -81,8 +86,10 @@ impl LatentAttention {
         } else {
             weights.linear(&name("kv_b_proj"), both, compressed, false)?
         };
+        let gates = has_gates.then(|| (name("g_proj"), heads));
+        let input: Vec<_> = gates.into_iter().chain([first, second]).collect();
         Ok(Self {
-            input: weights.joined(&[first, second], hidden, false)?,
+            input: weights.joined(&input, hidden, false)?,
             queries,
             norm: weights.rms_norm(&name("kv_a_layernorm"), compressed, norm)?,
             keys_values,
@@ -102,6 +109,7 @@ impl Mixer for LatentAttention {
             still,
             turning,
             value,
+            has_gates,
             ref rope,
             ..
         } = self.config;
@@ -111,7 +119,8 @@ impl Mixer for LatentAttention {
         let start = end - compressed - turning;
         let by_head = |x: &Tensor, size| x.reshape([1, length, heads, size])?.transpose(1, 2);
 
-        let mut q = all.slice(1, 0..start)?;
+        let gates = if has_gates { heads } else { 0 };
+        let mut q = all.slice(1, gates..start)?;
         if let Some((norm, output)) = &self.queries {
             q = output.forward(&norm.forward(&q)?)?;
         }
@@ -136,7 +145,11 @@ impl Mixer for LatentAttention {
         values.index_copy(2, pages.slots(), &v)?;
         let mut options = AttentionOptions::new().causal(true).pages(pages.clone());
         options.scale = Some(rope.score_scale() / (whole as f32).sqrt());
-        let y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
+        let mut y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
+        if has_gates {
+            let gates = all.slice(1, 0..heads)?.reshape([1, length, heads, 1])?;
+            y = glu(&y, &gates)?;
+        }
         self.output.forward(&y.reshape([length, heads * value])?)
     }
 

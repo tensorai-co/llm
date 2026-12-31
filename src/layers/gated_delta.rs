@@ -179,7 +179,7 @@ impl GatedDelta {
             rates,
             mixing: weights.convolution(&mixing, window)?,
             forget_bias: exact("dt_bias")?,
-            forget_scale: weights.forget_scale(&name("A_log"), heads)?,
+            forget_scale: weights.forget_scale(&name("A_log"), &[heads])?,
             norm,
             output: weights.linear(&name("out_proj"), hidden, values, false)?,
             device: weights.device().clone(),

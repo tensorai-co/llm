@@ -15,8 +15,12 @@ use crate::{
 mod afmoe;
 mod apertus;
 mod arcee;
+mod bailing_hybrid;
 mod bailing_moe;
+mod bienenelfe1;
+mod bitnet;
 mod deepseek_v3;
+mod dory;
 mod ernie4_5;
 mod exaone;
 mod exaone4;
@@ -33,6 +37,7 @@ mod granitemoehybrid;
 mod hunyuan_v1_dense;
 mod hyperclovax;
 mod internlm3;
+mod jamba;
 mod lfm2;
 mod lfm2_moe;
 mod lfm3;
@@ -57,6 +62,7 @@ mod qwen3_moe;
 mod qwen3_next;
 mod smollm3;
 mod youtu;
+mod zaya;
 
 type Build = fn(Settings, &Weights) -> Result<Decoder>;
 
@@ -81,9 +87,13 @@ pub const MODELS: &[ModelKind] = &[
     afmoe::MODEL,
     apertus::MODEL,
     arcee::MODEL,
+    bailing_hybrid::MODEL,
     bailing_moe::MODEL,
+    bienenelfe1::MODEL,
+    bitnet::MODEL,
     deepseek_v3::MODEL,
     ernie4_5::MODEL,
+    dory::MODEL,
     exaone4::MODEL,
     exaone::MODEL,
     falcon_h1::MODEL,
@@ -99,6 +109,7 @@ pub const MODELS: &[ModelKind] = &[
     hunyuan_v1_dense::MODEL,
     hyperclovax::MODEL,
     internlm3::MODEL,
+    jamba::MODEL,
     lfm2::MODEL,
     lfm2_moe::MODEL,
     lfm3::MODEL,
@@ -123,6 +134,7 @@ pub const MODELS: &[ModelKind] = &[
     qwen3_next::MODEL,
     smollm3::MODEL,
     youtu::MODEL,
+    zaya::MODEL,
 ];
 
 /// Finds the code for a model.
@@ -153,9 +165,9 @@ pub(crate) fn open(
     let mut settings = Settings::open(folder)?.text()?;
     let model = find(&mut settings)?;
     // This is about the weights in the folder.
-    let fp8 = settings.fp8()?;
+    let compact = settings.compact()?;
     let weights = match (file, &model.gguf) {
-        (None, _) => Weights::open(folder, dtype, fp8, device)?,
+        (None, _) => Weights::open(folder, dtype, compact, device)?,
         (Some(file), Some(names)) => Weights::open_gguf(file, names, dtype, device)?,
         (Some(_), None) => {
             let kind = model.model_type;

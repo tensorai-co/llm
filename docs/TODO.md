@@ -29,13 +29,11 @@ Where work stopped on 2026-12-31, in the order to go on.
    compressed keys and values is there (`layers::LatentAttention`). New is a small index
    that picks the keys to look at, and Qwen4 has one, too.
 6. **Mistral Small 4** (`mistral4`) and the larger Mistral models. NVIDIA's NVFP4 weights,
-   with 4 bits, and its `nemotron_flash`, `dory` and `dory2`. Ai2's `olmicro`,
+   with 4 bits, and its `nemotron_flash` and `dory2`. Ai2's `olmicro`,
    for which Transformers has no code to compare with.
-7. **Small models with new kinds of layers:** Jamba 2, BitNet, Falcon-E, Ling 3.0 Tiny, ZAYA1,
-   Nemotron Labs Dory and Bienenelfe.
-8. **Small models without code in Transformers,** which need another way to compare them: Spark,
+7. **Small models without code in Transformers,** which need another way to compare them: Spark,
    K2 Horizon, MiniCPM4, Nanbeige4.2, PLaMo and MiMo.
-9. **Larger models of types that work:** EXAONE 4.0 32B, GLM-4 32B, Apertus 70B, Trinity Mini 26B,
+8. **Larger models of types that work:** EXAONE 4.0 32B, GLM-4 32B, Apertus 70B, Trinity Mini 26B,
    Trinity Large and the larger Ling 1.5 and 2.0 models. They should run, but nobody has tried it.
 
 **Tips for the GPU machine:** check the settings of a model with its `config.json` before

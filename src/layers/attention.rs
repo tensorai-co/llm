@@ -1,6 +1,6 @@
 use nn::{
-    AttentionOptions, DType, Device, Linear, NewHeads, Pages, RmsNorm, Tensor, attention, glu,
-    store_heads,
+    AttentionOptions, DType, Device, Linear, NewHeads, Pages, RmsNorm, Tensor, affine, attention,
+    glu, mul, store_heads,
 };
 
 use super::Rope;
@@ -49,6 +49,11 @@ pub(crate) struct AttentionConfig {
     pub scale: Option<f32>,
     /// Whether attention can also go nowhere, with a learned score for each head
     pub sinks: bool,
+    /// For what goes into the last layer
+    pub output_norm: Option<Norm>,
+    /// If each value of a query has a learned factor for after it has turned: the file has
+    /// the root of it, which still has to be multiplied with this number.
+    pub query_factors: Option<f32>,
 }
 
 impl AttentionConfig {
@@ -68,6 +73,8 @@ impl AttentionConfig {
             window: None,
             scale: None,
             sinks: false,
+            output_norm: None,
+            query_factors: None,
         }
     }
 }
@@ -80,9 +87,12 @@ pub(crate) struct Attention {
     /// The gates for each head, if they are not in `input`
     gate: Option<Linear>,
     output: Linear,
+    output_norm: Option<RmsNorm>,
     /// For queries and keys
     norms: Option<(RmsNorm, RmsNorm)>,
     sinks: Option<Tensor>,
+    /// `[heads, 1, head_dim]`
+    query_factors: Option<Tensor>,
     device: Device,
     dtype: DType,
 }
@@ -127,7 +137,14 @@ impl Attention {
         };
         weights.turn_heads(&name("q_proj"), config.heads, head_dim);
         weights.turn_heads(&name("k_proj"), config.key_heads, head_dim);
+        let output_norm = |norm| weights.rms_norm(&name("output_norm"), results, norm);
         let sinks = || weights.tensor(&name("sinks"), &[config.heads]);
+        let query_factors = |factor| -> Result<_> {
+            let roots = weights.tensor_as(&name("q_factors"), &[results], DType::F32)?;
+            let factors = affine(&mul(&roots, &roots)?, factor * factor, 0.0)?;
+            let factors = factors.reshape([config.heads, 1, head_dim])?;
+            Ok(factors.cast(weights.dtype())?)
+        };
         // Some files already have queries, keys and values as one matrix.
         let one = name("qkv_proj");
         let input = if weights.has(&format!("{one}.weight")) {
@@ -139,8 +156,10 @@ impl Attention {
             input,
             gate,
             output: weights.linear(&name("o_proj"), hidden, results, config.output_bias)?,
+            output_norm: config.output_norm.map(output_norm).transpose()?,
             norms: config.norm.map(norms).transpose()?,
             sinks: config.sinks.then(sinks).transpose()?,
+            query_factors: config.query_factors.map(query_factors).transpose()?,
             device: weights.device().clone(),
             dtype: weights.dtype(),
             config,
@@ -228,6 +247,9 @@ impl Mixer for Attention {
             keys.index_copy(2, pages.slots(), &k)?;
             values.index_copy(2, pages.slots(), &v)?;
         }
+        if let Some(factors) = &self.query_factors {
+            q = mul(&q, factors)?;
+        }
         let mut scale = self.config.scale;
         // Scaling the products takes no extra time.
         if let Some(rope) = rope.filter(|rope| rope.scale() != 1.0) {
@@ -242,7 +264,11 @@ impl Mixer for Attention {
         if let Some(gate) = gate {
             y = glu(&y, &gate)?;
         }
-        self.output.forward(&y.reshape([length, heads * head_dim])?)
+        let mut y = y.reshape([length, heads * head_dim])?;
+        if let Some(norm) = &self.output_norm {
+            y = norm.forward(&y)?;
+        }
+        self.output.forward(&y)
     }
 
     fn cache(&self, room: Room) -> nn::Result<LayerCache> {

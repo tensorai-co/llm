@@ -3,7 +3,7 @@ use nn::Device;
 use crate::{
     Result,
     config::{Norm, Settings, Sizes},
-    layers::{ExpertsConfig, LatentAttentionConfig, Rope, RouterConfig, Shares},
+    layers::{ExpertsConfig, LatentAttentionConfig, Rope, RouterConfig, Shares, Total},
 };
 
 /// The settings of DeepSeek V3.
@@ -44,6 +44,7 @@ impl Config {
             still: settings.size("qk_nope_head_dim")?,
             turning,
             value: settings.size("v_head_dim")?,
+            has_gates: false,
             // Not the one from the settings
             norm: Norm {
                 eps: 1e-6,
@@ -55,8 +56,11 @@ impl Config {
         let inner = settings.size("moe_intermediate_size")?;
         let shared: usize = settings.required("n_shared_experts")?;
         let router = RouterConfig {
-            total: settings.required("routed_scaling_factor")?,
-            eps: 1e-20,
+            total: Some(Total {
+                sum: settings.required("routed_scaling_factor")?,
+                eps: 1e-20,
+            }),
+            prefers_early: false,
             groups: (groups[0] != groups[1]).then_some(groups),
         };
         let experts = ExpertsConfig {

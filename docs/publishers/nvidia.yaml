@@ -19,7 +19,7 @@ models:
     parameters: 3.98B
     context: 262144
     layers: [full_attention, mlp, sliding_attention]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/tree/ee517dd388a9b348890ae1e00dacc5eb4d0c750d
 

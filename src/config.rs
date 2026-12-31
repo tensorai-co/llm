@@ -76,7 +76,6 @@ impl Settings {
         let text = std::fs::read(&path).map_err(|source| Error::Io { path, source })?;
         let mut values: Map<String, Value> =
             serde_json::from_slice(&text).map_err(|error| Error::Config(error.to_string()))?;
-        values.retain(|name, _| !IGNORED.contains(&name.as_str()));
         if !values.contains_key(QUANTIZATION)
             && let Some(group) = quantization(folder)?
         {
@@ -137,7 +136,6 @@ impl Settings {
         let Some(mut text) = self.group("text_config")? else {
             return Ok(self);
         };
-        text.0.retain(|name, _| !IGNORED.contains(&name.as_str()));
         for name in ["tie_word_embeddings", QUANTIZATION] {
             if let Some(value) = self.0.remove(name) {
                 text.0.insert(name.into(), value);
@@ -205,26 +203,36 @@ impl Settings {
         }
     }
 
-    /// Which values share a scale, if the weights are in FP8.
-    pub fn fp8(&mut self) -> Result<Option<Fp8>> {
+    /// How the weights are stored, if they have 8 bits or less.
+    pub fn compact(&mut self) -> Result<Option<Compact>> {
         let method = self
             .0
             .get(QUANTIZATION)
             .and_then(|group| group.get("quant_method"));
         let method = method.and_then(Value::as_str).map(str::to_owned);
         let name = match method.as_deref() {
-            Some(name @ ("fp8" | "compressed-tensors" | "modelopt")) => name,
+            Some(name @ ("fp8" | "compressed-tensors" | "modelopt" | "bitnet")) => name,
             _ => return Ok(None),
         };
         let mut group: Self = self.required(QUANTIZATION).map(Self)?;
         // The type of each weight in the file says whether it was converted.
         // Inputs stay in the type the model runs in, which is more exact.
         group.ignore(&["quant_method", "modules_to_not_convert", "ignore"]);
-        let fp8 = if name == "modelopt" {
+        let compact = if name == "bitnet" {
+            self.ignore(&["is_bitnet_config"]);
+            group.only("quantization_mode", "offline")?;
+            // The other layer divides by the scale in the file.
+            let multiplies = group.is("linear_class", "autobitlinear");
+            if multiplies {
+                group.ignore(&["linear_class"]);
+            }
+            group.only("linear_class", "bitlinear")?;
+            Compact::Signs { multiplies }
+        } else if name == "modelopt" {
             group.only("quant_algo", "FP8")?;
             // Which of its two files has the settings changes how much is there.
             group.modelopt()?;
-            Fp8::Matrix
+            Compact::Matrix
         } else if name == "fp8" {
             group.only("fmt", "e4m3")?;
             // Each scale is a power of two, but the files have it as a plain number.
@@ -234,14 +242,14 @@ impl Settings {
             group.only("dequantize", false)?;
             group.ignore(&["activation_scheme"]);
             match group.optional("weight_block_size")? {
-                Some(block) => Fp8::Block(block),
-                None => Fp8::Matrix,
+                Some(block) => Compact::Block(block),
+                None => Compact::Matrix,
             }
         } else {
             group.compressed_tensors()?
         };
         group.finish()?;
-        Ok(Some(fp8))
+        Ok(Some(compact))
     }
 
     /// Fails if these weights are not in FP8.
@@ -261,7 +269,7 @@ impl Settings {
     }
 
     /// Fails if these weights are not in FP8, or not all in the same way.
-    fn compressed_tensors(&mut self) -> Result<Fp8> {
+    fn compressed_tensors(&mut self) -> Result<Compact> {
         // The other name is for files where all of this is only written down later.
         let format: Option<String> = self.optional("format")?;
         if !matches!(
@@ -287,21 +295,21 @@ impl Settings {
             weights.only("type", "float")?;
             weights.only("num_bits", 8)?;
             let block = weights.optional("block_structure")?;
-            let fp8 = match block {
+            let compact = match block {
                 Some(block) => {
                     weights.only("strategy", "block")?;
-                    Fp8::Block(block)
+                    Compact::Block(block)
                 }
                 None if weights.is("strategy", "tensor") => {
                     weights.ignore(&["strategy"]);
-                    Fp8::Matrix
+                    Compact::Matrix
                 }
                 None => {
                     weights.only("strategy", "channel")?;
-                    Fp8::Row
+                    Compact::Row
                 }
             };
-            if *found.get_or_insert(fp8) != fp8 {
+            if *found.get_or_insert(compact) != compact {
                 let message = "`config_groups` has several kinds of FP8, which is not supported";
                 return Err(Error::Config(message.into()));
             }
@@ -320,6 +328,7 @@ impl Settings {
     /// Fails if there is a setting that nothing has asked for.
     pub fn finish(mut self) -> Result<()> {
         self.0.retain(|_, value| !value.is_null());
+        self.ignore(IGNORED);
         if self.0.is_empty() {
             return Ok(());
         }
@@ -335,15 +344,19 @@ pub(crate) fn unknown_layer(kind: &str) -> Error {
     Error::Config(format!("the layer type `{kind}` is not supported"))
 }
 
-/// Which values of an FP8 weight share a scale.
+/// How weights with 8 bits or less are stored. The first three are FP8, and say which values
+/// share a scale.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Fp8 {
+pub(crate) enum Compact {
     /// Blocks of this many rows and columns, as DeepSeek introduced it
     Block([usize; 2]),
     /// Each row, as the library `compressed-tensors` stores it
     Row,
     /// The whole matrix, as Mistral and NVIDIA have it
     Matrix,
+    /// Only -1, 0 and 1, with four of them in each byte and a scale for the whole matrix, as
+    /// in BitNet. Everything that goes into such a layer is rounded to 8 bits.
+    Signs { multiplies: bool },
 }
 
 /// How the normalization layers of a model work.
@@ -354,6 +367,8 @@ pub(crate) struct Norm {
     pub from_one: bool,
     /// Whether they also subtract the mean, and add a bias
     pub centered: bool,
+    /// Whether they have no weights, and give each row the length 1
+    pub unit: bool,
 }
 
 /// The settings that all models have.
@@ -409,6 +424,7 @@ impl Sizes {
                 eps: settings.required("rms_norm_eps")?,
                 from_one: false,
                 centered: false,
+                unit: false,
             },
             tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
             even_head: false,

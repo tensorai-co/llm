@@ -10,7 +10,7 @@ models:
     context: 262144
     experts: 384
     layers: [full_attention, sliding_attention]
-    support: planned
+    support: compared
     versions:
       fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini/tree/4c0e8a1dcd3dbdf94ae16ec5eebb3cd19d9fc1d5
       q4_k_m: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF/blob/0786ea75f40cceaf684456b03259fe507ee6b9cd/Bienenelfe-Mini-Q4_K_M.gguf

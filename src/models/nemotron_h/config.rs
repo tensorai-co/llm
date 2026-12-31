@@ -3,7 +3,7 @@ use serde_json::Value;
 use crate::{
     Error, Result,
     config::{Settings, Sizes, unknown_layer},
-    layers::{AttentionConfig, RouterConfig, StateSpaceConfig},
+    layers::{AttentionConfig, RouterConfig, StateSpaceConfig, Total},
 };
 
 /// Experts without gates.
@@ -148,8 +148,11 @@ fn kinds(settings: &mut Settings, names: &[String], layers: usize) -> Result<Vec
             shared: settings.size("moe_shared_expert_intermediate_size")?,
             narrow: settings.optional("moe_latent_size")?,
             router: RouterConfig {
-                total: settings.required("routed_scaling_factor")?,
-                eps: 1e-20,
+                total: Some(Total {
+                    sum: settings.required("routed_scaling_factor")?,
+                    eps: 1e-20,
+                }),
+                prefers_early: false,
                 groups: None,
             },
         }))

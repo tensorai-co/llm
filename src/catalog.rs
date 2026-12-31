@@ -122,11 +122,6 @@ impl Version {
         let (commit, file) = rest.split_once('/')?;
         Some((format!("{page}/tree/{commit}"), file))
     }
-
-    /// Who has made this version, if it was not the publisher.
-    pub fn maker(&self) -> Option<&str> {
-        self.address.contains("/unsloth/").then_some("unsloth")
-    }
 }
 
 /// A model in one of its versions.

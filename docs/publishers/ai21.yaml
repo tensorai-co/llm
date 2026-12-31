@@ -10,6 +10,7 @@ models:
     context: 262144
     experts: 16
     support: planned
+    unknown_settings: [num_experts]
     versions:
       bf16: https://huggingface.co/ai21labs/AI21-Jamba2-Mini/tree/24cbbd23e3df170f254aa601d907cdf416ffd344
       fp8: https://huggingface.co/ai21labs/AI21-Jamba2-Mini-FP8/tree/df29783883ef31ab1b23aa541919e643834b7a4a
@@ -19,7 +20,7 @@ models:
     type: jamba
     parameters: 3.03B
     context: 262144
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/ai21labs/AI21-Jamba2-3B/tree/525c6c8e1d9f5bddedfbdc1dbb0ade2df84230c9
 
@@ -28,7 +29,7 @@ models:
     type: jamba
     parameters: 3.2B
     context: 262144
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B/tree/7524370414253301341370beba35e3d549cbf5f3
       q4_k_m: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B-GGUF/blob/462e08a43c3c32f6b8b85f79ff0796e484d7b65a/jamba-reasoning-3b-Q4_K_M.gguf

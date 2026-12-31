@@ -84,8 +84,7 @@ models:
     added: 2025-04-16
     type: llama
     context: 32768
-    support: planned
-    unknown_settings: [quantization_config, is_bitnet_config]
+    support: compared
     versions:
       bitnet: https://huggingface.co/tiiuae/Falcon-E-3B-Instruct/tree/deeb1e557f4eee27f0ebb2389604b8a67c56a74b
 
@@ -93,7 +92,6 @@ models:
     added: 2025-04-16
     type: llama
     context: 32768
-    support: planned
-    unknown_settings: [quantization_config, is_bitnet_config]
+    support: compared
     versions:
       bitnet: https://huggingface.co/tiiuae/Falcon-E-1B-Instruct/tree/d20167318084c330b205e221eceed19354197bdc

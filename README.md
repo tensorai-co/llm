@@ -241,6 +241,8 @@ keep a state of fixed size for each sequence, which cannot be shared.
 |---|---|
 | AFM 4.5B from Arcee | `arcee` |
 | Apertus | `apertus` |
+| Bienenelfe, also in FP8 | `bienenelfe1` |
+| BitNet, with weights of -1, 0 and 1 | `bitnet` |
 | DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 and Moonlight | `deepseek_v3` |
 | ERNIE 4.5, without experts | `ernie4_5` |
 | EXAONE Deep | `exaone` |
@@ -258,17 +260,20 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Hunyuan, without experts, also in FP8 | `hunyuan_v1_dense` |
 | HyperCLOVA X Think | `hyperclovax` |
 | InternLM3 | `internlm3` |
+| Jamba 2 and Jamba Reasoning, without experts | `jamba` |
 | Kanana 1.5 with experts | `mixtral` |
 | LFM2 and LFM2.5 | `lfm2` |
 | The same with experts, also in FP8 | `lfm2_moe` |
 | LFM3 | `lfm3` |
 | Ling, with experts | `bailing_moe` |
-| Llama 3, and others with the same layout | `llama` |
+| Ling 3 with linear attention and experts, also in FP8 | `bailing_hybrid` |
+| Llama 3, and others with the same layout, among them Falcon-E | `llama` |
 | Mellum 2.1 | `mellum` |
 | MiniCPM5 with experts | `minicpm5_moe` |
 | Ministral 3 and Devstral 2, also in FP8 | `ministral3` |
 | Mistral Small 3 and Magistral Small | `mistral` |
 | Nemotron 3 and Nemotron Nano 2, also in FP8 | `nemotron_h` |
+| Nemotron Labs Dory | `dory` |
 | OLMo 2 | `olmo2` |
 | Olmo 3 | `olmo3` |
 | Olmo Hybrid | `olmo_hybrid` |
@@ -284,6 +289,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | SmolLM3 | `smollm3` |
 | Trinity Nano | `afmoe` |
 | Youtu-LLM | `youtu` |
+| ZAYA1 | `zaya` |
 
 [The list](docs/publishers/README.md) has the names of all models and versions.
 [MODELS.md](docs/MODELS.md) shows how close the results are to those of Transformers.

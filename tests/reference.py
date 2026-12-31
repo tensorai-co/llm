@@ -3,11 +3,13 @@
     python tests/reference.py tiny [MODEL..]          # tests/data
     python tests/reference.py real FOLDER TEXT OUT    # a published model
     python tests/reference.py layers FOLDER TEXT OUT  # one that is larger than the memory
+    python tests/reference.py exact FOLDER TEXT OUT [layers]  # in 64 bits
 
 Needs torch, transformers and safetensors. Ling needs a newer version of transformers than
 5.27.
 """
 
+import importlib
 import json
 import re
 import sys
@@ -23,6 +25,8 @@ from transformers import (
     AfmoeConfig,
     ApertusConfig,
     ArceeConfig,
+    BailingHybridConfig,
+    BitNetConfig,
     AutoConfig,
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -44,6 +48,7 @@ from transformers import (
     HunYuanDenseV1Config,
     HyperCLOVAXConfig,
     InternLM3Config,
+    JambaConfig,
     Lfm2Config,
     Lfm2MoeConfig,
     Lfm3Config,
@@ -77,6 +82,18 @@ try:
     from transformers import BailingMoeConfig
 except ImportError:  # up to version 5.27
     BailingMoeConfig = None
+try:
+    from transformers import DoryConfig
+except ImportError:
+    DoryConfig = None
+try:
+    from transformers import ZayaConfig
+except ImportError:
+    ZayaConfig = None
+try:
+    from transformers import Bienenelfe1Config
+except ImportError:
+    Bienenelfe1Config = None
 
 # Transformers refuses a hidden size that is not a multiple of the number of heads, even if
 # `head_dim` is there, as in Kanana 1.5 2.1B. Its layers can have any size.
@@ -163,8 +180,9 @@ LING_1 = dict(
 AI2 = without(SIZES, "head_dim") | dict(pad_token_id=None)
 
 
-def fp8(weights, parts=r"self_attn\.._proj|experts?\.|in_proj_qkvz|out_proj"):
-    """Converts the attention and the experts, as Qwen does. DeepSeek uses it for more."""
+def fp8(weights, parts=r"self_attn\.._proj|experts?\.|in_proj_qkvz|out_proj", powers=False):
+    """Converts the attention and the experts, as Qwen does. DeepSeek uses it for more. With
+    `powers`, all scales are powers of two, which take one byte."""
     block, new = 16, {}
     for name, weight in weights.items():
         new[name] = weight
@@ -172,12 +190,14 @@ def fp8(weights, parts=r"self_attn\.._proj|experts?\.|in_proj_qkvz|out_proj"):
             rows, columns = weight.shape
             shape = (-(-rows // block), -(-columns // block))
             scales = torch.rand(shape) * 0.004 + 0.002
+            if powers:
+                scales = scales.log2().round().exp2()
             wide = scales.repeat_interleave(block, 0).repeat_interleave(block, 1)
             # 448 is the largest value. Anything above would become NaN.
             codes = (weight / wide[:rows, :columns]).clamp(-448, 448)
             codes = codes.to(torch.float8_e4m3fn)
             new[name] = codes
-            new[name + "_scale_inv"] = scales
+            new[name + "_scale_inv"] = scales.to(torch.float8_e8m0fnu) if powers else scales
             weights[name] = codes.float() * wide[:rows, :columns]
     settings = {
         "quant_method": "fp8",
@@ -249,6 +269,76 @@ def fp8_rows(weights):
             new[name.removesuffix(".weight") + ".weight_scale"] = scales
     settings = compressed({"strategy": "channel"})
     return weights, new, settings
+
+
+def ling_3(weights):
+    """The names that Ant Group uses. Transformers has one name for both kinds of layers."""
+    linear = {name.split("o_norm.")[0] for name in weights if "o_norm." in name}
+
+    def rename(name):
+        start, dense, end = name.partition("dense.")
+        return f"{start}o_proj.{end}" if dense and start in linear else name
+
+    return {rename(name): weight for name, weight in weights.items()}
+
+
+def ling_3_fp8(weights):
+    """Ant Group leaves out `b_proj`, and most of the attention in each last layer of a group."""
+    parts = r"\.[02]\.attention\.g_proj|attention\.([qkvf]_proj|dense)|mlp\..*_proj"
+    weights, new, settings = fp8(weights, parts, powers=True)
+    return weights, ling_3(new), settings | {"scale_fmt": "ue8m0"}
+
+
+def signs(weights, multiplies=False):
+    """Only -1, 0 and 1, with four of them in each byte, as BitNet and Falcon-E have them."""
+    new = {}
+    for name, weight in weights.items():
+        new[name] = weight
+        if "_proj" in name:
+            codes = torch.randint(-1, 2, weight.shape)
+            four = (codes + 1).to(torch.uint8).chunk(4)
+            new[name] = four[0] | four[1] << 2 | four[2] << 4 | four[3] << 6
+            scale = torch.rand(1) * 0.2 + 0.2
+            new[name.replace("weight", "weight_scale")] = scale if multiplies else 1 / scale
+            weights[name] = codes * scale
+    settings = {"quant_method": "bitnet"}
+    if multiplies:
+        settings |= {"linear_class": "autobitlinear", "quantization_mode": "offline"}
+    else:
+        settings["modules_to_not_convert"] = ["lm_head"]
+    return weights, new, settings
+
+
+def dory_names(weights):
+    """Gives the weights the names from NVIDIA, where both parts of a layer count."""
+    new = {}
+    for name, weight in weights.items():
+        name = name.replace("model.embed_tokens", "backbone.embeddings")
+        if found := re.fullmatch(r"(?:model|backbone)\.layers\.(\d+)\.(.+)", name):
+            layer, part = 2 * int(found[1]), found[2]
+            if part.startswith("self_attn."):
+                part = "mixer." + part.removeprefix("self_attn.").replace("gate_proj", "g_proj")
+            elif part.startswith("mlp."):
+                layer, part = layer + 1, "mixer." + part.removeprefix("mlp.")
+            elif part == "lambda_1":
+                part = "attn_alpha"
+            else:
+                layer, part = layer + 1, "mlp_alpha"
+            name = f"backbone.layers.{layer}.{part}"
+        new[name] = weight
+    return weights, new, None
+
+
+def round_inputs(model):
+    """What Transformers does in each layer that has weights from `signs`."""
+
+    def rounded(_, inputs):
+        scale = 127 / inputs[0].abs().amax(-1, keepdim=True).clamp(min=1e-5)
+        return ((inputs[0] * scale).round() / scale, *inputs[1:])
+
+    for name, layer in model.named_modules():
+        if name.endswith("_proj"):
+            layer.register_forward_pre_hook(rounded)
 
 
 def fp8_whole(weights, parts="_proj"):
@@ -401,6 +491,27 @@ def tencent_names(weights):
 
 
 # The settings, and how the files differ from what Transformers would write
+LING_3 = BailingHybridConfig(
+    **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
+    head_dim=32,
+    kv_lora_rank=24,
+    q_lora_rank=16,
+    qk_nope_head_dim=16,
+    qk_rope_head_dim=8,
+    v_head_dim=12,
+    num_experts=12,
+    n_group=4,
+    topk_group=2,
+    num_shared_experts=2,
+    moe_intermediate_size=32,
+    first_k_dense_replace=1,
+    routed_scaling_factor=1.5,
+    layer_group_size=2,
+    num_nextn_predict_layers=0,
+    rope_theta=10000.0,
+    pad_token_id=None,
+)
+
 TINY = {
     "afmoe": (
         AfmoeConfig(
@@ -613,6 +724,16 @@ TINY = {
         ),
         None,
     ),
+    "jamba": (
+        JambaConfig(
+            **SIZES | dict(num_hidden_layers=3, num_experts=1, num_experts_per_tok=1),
+            attn_layer_period=3,
+            attn_layer_offset=1,
+            mamba_d_state=8,
+            mamba_dt_rank=12,
+        ),
+        None,
+    ),
     "lfm2": (
         Lfm2Config(
             **without(SIZES, "head_dim"),
@@ -650,6 +771,15 @@ TINY = {
         ),
         liquid_rope,
     ),
+    "bailing_hybrid": (LING_3, lambda weights: (weights, ling_3(weights), None)),
+    "bailing_hybrid-fp8": (LING_3, ling_3_fp8),
+    "bitnet": (
+        BitNetConfig(
+            **without(SIZES, "head_dim"), tie_word_embeddings=True, bos_token_id=1, eos_token_id=2
+        ),
+        lambda weights: signs(weights, multiplies=True),
+    ),
+    "llama-signs": (LlamaConfig(**without(SIZES, "head_dim")), signs),
     "llama": (
         LlamaConfig(
             **without(SIZES, "head_dim"),
@@ -841,6 +971,45 @@ TINY = {
 }
 
 
+if Bienenelfe1Config:
+    TINY["bienenelfe1"] = (
+        Bienenelfe1Config(
+            **without(SIZES, "intermediate_size") | EXPERTS | dict(num_experts=12),
+            moe_intermediate_size=32,
+            shared_expert_intermediate_size=48,
+            norm_topk_prob=False,
+            sliding_window=9,
+            layer_types=["sliding_attention", "full_attention", "sliding_attention"],
+            rope_parameters={"rope_type": "default", "rope_theta": 2000.0},
+            pad_token_id=None,
+        ),
+        lambda weights: fp8(weights, "_proj"),
+    )
+if DoryConfig:
+    TINY["dory"] = (
+        DoryConfig(
+            **SIZES | dict(num_hidden_layers=5),
+            n_input_layers=1,
+            n_recurrent_layers=3,
+            n_output_layers=1,
+            sliding_window=9,
+            layer_types=["full_attention" if n == 2 else "sliding_attention" for n in range(5)],
+        ),
+        dory_names,
+    )
+if ZayaConfig:
+    TINY["zaya"] = (
+        ZayaConfig(
+            **without(SIZES, "intermediate_size") | dict(num_hidden_layers=3),
+            num_experts=6,
+            moe_intermediate_size=32,
+            router_hidden_size=16,
+            pad_token_id=None,
+            bos_token_id=1,
+            eos_token_id=2,
+        ),
+        None,
+    )
 if BailingMoeConfig:
     LING = SIZES | EXPERTS | dict(
         n_routed_experts=12,
@@ -883,6 +1052,42 @@ def ling_settings(config):
         config["partial_rotary_factor"] = rope["partial_rotary_factor"]
         return config
     return {name: value for name, value in config.items() if name not in [*LING_1, "head_dim"]}
+
+
+def ling_3_settings(config):
+    """The settings that only Ant Group's file has, and those with other names there."""
+    names = {
+        "model_max_length": "max_position_embeddings",
+        "moe_renormalize": "norm_topk_prob",
+        "num_expert_group": "n_group",
+        "num_experts_per_token": "num_experts_per_tok",
+        "attention_bias": "use_qkv_bias",
+        "linear_head_dim": "head_dim",
+    }
+    extra = "linear_conv_kernel_dim", "linear_num_heads", "layer_types", "mlp_layer_types"
+    left_out = "rope_parameters", "pretraining_tp", "head_dim", *extra
+    limits = "expert_swiglu_limit_list", "share_expert_swiglu_limit_list"
+    config = {names.get(n, n): v for n, v in config.items() if n not in left_out}
+    return config | dict.fromkeys(limits) | dict(
+        gated_attention_proj_granularity_type="head_wise",
+        group_norm_size=1,
+        linear_silu=True,
+        moe_router_enable_expert_bias=True,
+        moe_shared_expert_intermediate_size=config["moe_intermediate_size"],
+        no_kda_lora=True,
+        num_kv_heads_for_linear_attn=0,
+        partial_rotary_factor=config["qk_rope_head_dim"] / config["head_dim"],
+        rope_interleave=True,
+        rope_scaling=None,
+        rotary_dim=config["qk_rope_head_dim"],
+        score_function="sigmoid",
+        scoring_func="sigmoid",
+        topk_method="noaux_tc",
+        use_bias=False,
+        use_kda_lora=False,
+        use_mla_nope=False,
+        use_qk_norm=True,
+    )
 
 
 def ling_1(model):
@@ -928,8 +1133,13 @@ def tiny(*names):
                     weight.normal_(std=0.3)
                 else:
                     weight.uniform_(0.5, 1.5)
+            if config.model_type == "dory":
+                # These are small, and each model has them close to the same number.
+                for name, weight in model.named_parameters():
+                    if name.endswith(("sqk", "s_gate", "lambda_1", "lambda_2", "logit_scale")):
+                        weight.mul_(config.initializer_range)
             for name, weight in model.named_buffers():
-                if name.endswith(("layer_scalar", "score_correction_bias", "expert_bias")):
+                if name.endswith(("layer_scalar", "score_correction_bias", "expert_bias", "balancing_biases")):
                     weight.uniform_(0.5, 1.5)
         model.save_pretrained(folder)
         (folder / "generation_config.json").unlink()
@@ -940,6 +1150,8 @@ def tiny(*names):
                 model.config.save_pretrained(plain)
                 save_file(weights, Path(plain) / "model.safetensors", {"format": "pt"})
                 model = AutoModelForCausalLM.from_pretrained(plain, **options).eval()
+            if settings and settings.get("quant_method") == "bitnet":
+                round_inputs(model)
             save_file(new, file, {"format": "pt"})
             config = json.loads((folder / "config.json").read_text())
             # Newer versions of Transformers write this in another way than Google.
@@ -965,6 +1177,10 @@ def tiny(*names):
             elif settings:
                 config["quantization_config"] = settings
             (folder / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+        if model.config.model_type == "bailing_hybrid":
+            file = folder / "config.json"
+            config = ling_3_settings(json.loads(file.read_text()))
+            file.write_text(json.dumps(config, indent=2) + "\n")
         if model.config.model_type == "bailing_moe":
             file = folder / "config.json"
             config = ling_settings(json.loads(file.read_text()))
@@ -1010,19 +1226,42 @@ def read_tokens(folder, text):
     return tokenizer(text).input_ids
 
 
-def real(folder, text, out):
+def exact(folder, text, out, how="real"):
+    """The scores in 64 bits, in place of `float32`. Where two experts have nearly the same
+    score, this tells which one is right."""
+    kind = open_config(folder).model_type
+    code = importlib.import_module(f"transformers.models.{kind}.modeling_{kind}")
+    code.torch = Wide()
+    torch.Tensor.float = torch.Tensor.double
+    ways = {"real": real, "layers": layers}
+    ways[how](folder, text, out, kinds={"float32": "float64"})
+
+
+class Wide:
+    """`torch`, but `F32` is `F64`. The code in Transformers often asks for `F32`."""
+
+    def __getattr__(self, name):
+        return getattr(torch, "float64" if name in ("float32", "float") else name)
+
+
+USUAL = {"float32": "float32", "bfloat16": "bfloat16"}
+
+
+def real(folder, text, out, kinds=USUAL):
     tokens = read_tokens(folder, text)
     tokens = torch.tensor(tokens)
     found = {"tokens": tokens.int()}
     # Small codes become plain values, so that nothing else is rounded.
-    settings = getattr(AutoConfig.from_pretrained(folder), "quantization_config", None)
-    kinds = {"fp8": FineGrainedFP8Config, "mxfp4": Mxfp4Config}
-    plain = kinds[settings["quant_method"]](dequantize=True) if settings else None
-    for name in "float32", "bfloat16":
+    settings = getattr(open_config(folder), "quantization_config", None)
+    plain = {"fp8": FineGrainedFP8Config, "mxfp4": Mxfp4Config}
+    kind = plain.get(settings["quant_method"]) if settings else None
+    plain = kind(dequantize=True) if kind else None
+    for name, kind in kinds.items():
+        kind = getattr(torch, kind)
         model = AutoModelForCausalLM.from_pretrained(
             folder,
             config=open_config(folder),
-            dtype=getattr(torch, name),
+            dtype=kind,
             attn_implementation="eager",
             experts_implementation="eager",
             quantization_config=plain,
@@ -1030,9 +1269,16 @@ def real(folder, text, out):
         )
         if model.config.model_type == "bailing_moe" and not model.config.use_qk_norm:
             ling_1(model)
-        found[name] = scores(model.eval(), tokens)
+        if model.config.model_type == "bitnet":
+            # Transformers opens a part of it in the type of the files.
+            for part in model.parameters():
+                part.data = part.data.to(kind)
+        found[name] = scores(model.eval(), tokens).to(torch.float32)
         del model
     save_file(found, out)
+
+
+DECIMAL = "routed_scaling_factor", "kda_lower_bound"
 
 
 def open_config(folder):
@@ -1041,9 +1287,9 @@ def open_config(folder):
         settings["head_dim"] = settings["hidden_size"] // settings["num_attention_heads"]
         settings |= LING_1
         config = AutoConfig.for_model(**settings)
-    elif settings.get("routed_scaling_factor") == 1:
-        # Transformers does not accept this as a whole number.
-        settings["routed_scaling_factor"] = 1.0
+    elif any(type(settings.get(name)) is int for name in DECIMAL):
+        # Transformers does not accept these as whole numbers.
+        settings |= {name: float(settings[name]) for name in DECIMAL if name in settings}
         config = AutoConfig.for_model(**settings)
     else:
         config = AutoConfig.from_pretrained(folder)
@@ -1075,6 +1321,10 @@ def common(name):
         name = name.replace(f".attention.{old}.", f".self_attn.{new}.")
     name = name.replace("model.word_embeddings.", "model.embed_tokens.")
     name = name.replace(".mlp.gate.expert_bias", ".mlp.gate.e_score_correction_bias")
+    # Aleph Alpha
+    name = name.replace(".post_attn_norm.", ".post_self_attn_layernorm.")
+    name = name.replace(".post_ffn_norm.", ".post_mlp_layernorm.")
+    name = name.replace(".moe.router.expert_bias", ".mlp.gate.e_score_correction_bias")
     # Mixtral
     name = re.sub(r"\.block_sparse_moe\.(gate\.|experts\.\d)", r".mlp.\1", name)
     return name.replace(".router.layer.", ".router.")
@@ -1091,7 +1341,7 @@ class Stack:
         return self.read(int(expert)).float()
 
 
-def layers(folder, text, out, device="cuda"):
+def layers(folder, text, out, device="cuda", kinds=USUAL):
     """The same as `real` for models that are too large for the memory. Each layer is
     only there while it runs. For plain weights and FP8."""
     tokens = read_tokens(folder, text)
@@ -1115,8 +1365,11 @@ def layers(folder, text, out, device="cuda"):
         scales = read(scales[0]).float()
         if scales.dim() == 0 or scales.shape[-1] == 1:
             return weight.float() * scales  # one for each row or each matrix
-        assert all(-(-size // 128) == n for size, n in zip(weight.shape, scales.shape))
-        wide = scales.repeat_interleave(128, 0).repeat_interleave(128, 1)
+        settings = getattr(config, "quantization_config", None) or {}
+        rows, columns = settings.get("weight_block_size") or (128, 128)
+        sizes = -(-weight.shape[0] // rows), -(-weight.shape[1] // columns)
+        assert sizes == tuple(scales.shape), name
+        wide = scales.repeat_interleave(rows, 0).repeat_interleave(columns, 1)
         return weight.float() * wide[: weight.shape[0], : weight.shape[1]]
 
     def expert(name, i):
@@ -1131,7 +1384,7 @@ def layers(folder, text, out, device="cuda"):
     def fill(module, prefix, dtype):
         for name, part in module.named_modules():
             first = f"{prefix}{name}.0.down_proj.weight_scale_inv"
-            if first in where and dtype == torch.float32:
+            if first in where and dtype != torch.bfloat16:
                 for weight in "gate_up_proj", "down_proj":
                     del part._parameters[weight]
                     stack = Stack(partial(expert, f"{prefix}{name}.{weight}"))
@@ -1170,8 +1423,8 @@ def layers(folder, text, out, device="cuda"):
                 part.gate_up_proj = part.down_proj = None
         layer.to("meta")
 
-    for kind in "float32", "bfloat16":
-        dtype = getattr(torch, kind)
+    for kind, dtype in kinds.items():
+        dtype = getattr(torch, dtype)
         options = dict(
             dtype=dtype,
             attn_implementation="eager",
@@ -1196,11 +1449,11 @@ def layers(folder, text, out, device="cuda"):
             layer.register_forward_pre_hook(before)
             layer.register_forward_hook(empty)
         with torch.inference_mode():
-            found[kind] = model(tokens[None].to(device), use_cache=False).logits[0].float().cpu()
+            found[kind] = model(tokens[None].to(device), use_cache=False).logits[0].to(torch.float32).cpu()
         del model
     save_file(found, out)
 
 
 if __name__ == "__main__":
-    kinds = {"tiny": tiny, "real": real, "layers": layers}
-    kinds[sys.argv[1]](*sys.argv[2:])
+    ways = {"tiny": tiny, "real": real, "layers": layers, "exact": exact}
+    ways[sys.argv[1]](*sys.argv[2:])

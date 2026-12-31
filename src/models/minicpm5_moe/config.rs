@@ -3,7 +3,7 @@ use nn::Device;
 use crate::{
     Error, Result,
     config::{Settings, Sizes, unknown_layer},
-    layers::{AttentionConfig, ExpertsConfig, Gates, Rope, RouterConfig, Shares},
+    layers::{AttentionConfig, ExpertsConfig, Gates, Rope, RouterConfig, Shares, Total},
 };
 
 pub(super) struct Config {
@@ -52,8 +52,11 @@ impl Config {
         let inner = settings.size("moe_intermediate_size")?;
         let shared = settings.optional("n_shared_experts")?.unwrap_or(1);
         let router = RouterConfig {
-            total: settings.required("routed_scaling_factor")?,
-            eps: 1e-20,
+            total: Some(Total {
+                sum: settings.required("routed_scaling_factor")?,
+                eps: 1e-20,
+            }),
+            prefers_early: false,
             groups: (groups[0] != groups[1]).then_some(groups),
         };
         let config = Self {

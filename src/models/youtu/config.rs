@@ -35,6 +35,7 @@ impl Config {
                 still: settings.size("qk_nope_head_dim")?,
                 turning,
                 value: settings.size("v_head_dim")?,
+                has_gates: false,
                 // Not the one from the settings
                 norm: Norm {
                     eps: 1e-6,

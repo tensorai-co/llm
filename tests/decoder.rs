@@ -379,6 +379,16 @@ fn reads_the_first_version_of_ling() {
 }
 
 #[test]
+fn reads_weights_of_only_three_values_in_other_models() {
+    Copy::new("llama-signs").check("llama-signs");
+}
+
+#[test]
+fn reads_fp8_files_where_a_part_of_a_layer_is_plain() {
+    Copy::new("bailing_hybrid-fp8").check("bailing_hybrid-fp8");
+}
+
+#[test]
 fn checks_the_text_part_of_a_larger_model() {
     let copy = |name: &str, value: Value| {
         let mut copy = Copy::new("qwen3_5");

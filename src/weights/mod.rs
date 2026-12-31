@@ -1,17 +1,22 @@
 mod blocks;
 mod gguf;
 
-use std::{cell::RefCell, collections::BTreeSet, ops::Range, path::Path};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+    path::Path,
+};
 
 use nn::{
     DType, Device, Embedding, Format, LayerNorm, Linear, Quantized, RmsNorm, Tensor, Weight,
-    affine, exp, rms_norm,
+    affine, exp, mul, rms_norm,
 };
 use safetensors::{Checkpoint, Dtype};
 
 use crate::{
     Error, Result,
-    config::{Fp8, Norm},
+    config::{Compact, Norm},
     decoder::AnyNorm,
 };
 
@@ -27,15 +32,22 @@ pub(crate) struct Weights<'a> {
     files: Files,
     device: &'a Device,
     dtype: DType,
-    /// Which values share a scale in FP8 weights
-    fp8: Option<Fp8>,
+    /// How weights with 8 bits or less are stored
+    compact: Option<Compact>,
     unused: RefCell<BTreeSet<String>>,
     /// How names start here, and how they start in the files
     renamed: RefCell<Vec<(&'static str, &'static str)>>,
+    /// See [`multiply_rows`](Self::multiply_rows)
+    factors: RefCell<BTreeMap<String, Vec<f32>>>,
 }
 
 impl<'a> Weights<'a> {
-    pub fn open(folder: &Path, dtype: DType, fp8: Option<Fp8>, device: &'a Device) -> Result<Self> {
+    pub fn open(
+        folder: &Path,
+        dtype: DType,
+        compact: Option<Compact>,
+        device: &'a Device,
+    ) -> Result<Self> {
         let files = Checkpoint::open(folder)?;
         // NVIDIA has these for a cache in 8 bits. Here, it has the type the model runs in.
         let is_for_cache = |name: &str| name.ends_with(".k_scale") || name.ends_with(".v_scale");
@@ -46,9 +58,10 @@ impl<'a> Weights<'a> {
             files: Files::Safetensors(files),
             device,
             dtype,
-            fp8,
+            compact,
             unused: RefCell::new(unused),
             renamed: RefCell::default(),
+            factors: RefCell::default(),
         })
     }
 
@@ -60,8 +73,9 @@ impl<'a> Weights<'a> {
             files: Files::Gguf(file),
             device,
             dtype,
-            fp8: None,
+            compact: None,
             renamed: RefCell::default(),
+            factors: RefCell::default(),
         })
     }
 
@@ -252,7 +266,7 @@ impl<'a> Weights<'a> {
             let values = Tensor::from_bytes(&bytes, stored, shape, self.device)?;
             return Ok(values.cast(self.dtype)?.into());
         }
-        if (self.fp8, dtype) != (Some(Fp8::Row), Dtype::F8_E4M3) {
+        if (self.compact, dtype) != (Some(Compact::Row), Dtype::F8_E4M3) {
             return Err(unsupported(place, dtype));
         }
         let codes = Tensor::from_bytes(&bytes, DType::F8E4M3, shape, self.device)?;
@@ -296,7 +310,11 @@ impl<'a> Weights<'a> {
     /// their outputs. As one layer, which gives all outputs next to each other, they
     /// are faster.
     pub fn joined(&self, parts: &[(String, usize)], r#in: usize, bias: bool) -> Result<Linear> {
-        let weight = self.matrix(parts, &[], r#in, None)?;
+        let weight = match self.signs(parts, r#in)? {
+            Some(weight) if !bias => return Ok(Linear::new(weight, None).with_rounded_inputs()),
+            Some(_) => return Err(Error::Config("a bias is not supported here".into())),
+            None => self.matrix(parts, &[], r#in, None)?,
+        };
         if !bias {
             return Ok(Linear::new(weight, None));
         }
@@ -307,6 +325,56 @@ impl<'a> Weights<'a> {
         let out = parts.iter().map(|(_, out)| out).sum::<usize>();
         let bias = self.values(&shapes, &[out], self.dtype)?;
         Ok(Linear::new(weight, Some(bias)))
+    }
+
+    /// Weights of -1, 0 and 1, if these are stored in that way. They take 4 bits, with a scale
+    /// for each row.
+    fn signs(&self, parts: &[(String, usize)], r#in: usize) -> Result<Option<Quantized>> {
+        let Some(Compact::Signs { multiplies }) = self.compact else {
+            return Ok(None);
+        };
+        let shapes = parts
+            .iter()
+            .map(|(name, out)| (format!("{name}.weight"), vec![out / 4, r#in]));
+        let shapes: Vec<_> = shapes.collect();
+        let is_small = |(name, _): &(String, _)| match &self.files {
+            Files::Safetensors(files) => {
+                files.get(&self.place(name)).map(|info| info.dtype) == Some(Dtype::U8)
+            }
+            Files::Gguf(_) => false,
+        };
+        if !shapes.iter().all(is_small) {
+            return Ok(None);
+        }
+        if parts.iter().any(|(_, out)| out % 4 != 0) || !r#in.is_multiple_of(2) {
+            let message = "layers with weights of -1, 0 and 1 have an unusual size";
+            return Err(Error::Config(message.into()));
+        }
+        let (bytes, _) = self.read(&shapes)?;
+        let rows = parts.iter().map(|(_, out)| out).sum::<usize>();
+        let (mut codes, mut scales) = (Vec::with_capacity(rows * r#in / 2), Vec::new());
+        let mut rest = &bytes[..];
+        for (name, out) in parts {
+            let part;
+            (part, rest) = rest.split_at(out / 4 * r#in);
+            // The first two bits of all bytes are the first quarter of the rows.
+            for shift in [0, 2, 4, 6] {
+                let code = |byte: u8| ((byte >> shift) & 3).wrapping_sub(1) & 15;
+                codes.extend(
+                    part.as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|two| code(two[0]) | code(two[1]) << 4),
+                );
+            }
+            let scale = self.number(&format!("{name}.weight_scale"))?;
+            let scale = if multiplies { scale } else { scale.recip() };
+            scales.extend(std::iter::repeat_n(scale, *out));
+        }
+        let codes = Tensor::from_bytes(&codes, DType::U8, [rows, r#in / 2], self.device)?;
+        let scales = Tensor::from_slice(&scales, [rows, 1], self.device)?;
+        let weight = Quantized::new(Format::I4, codes, scales, [1, r#in])?;
+        Ok(Some(weight.prepare()?))
     }
 
     /// The matrices of all parts. With `first`, they become a stack of this many,
@@ -345,15 +413,22 @@ impl<'a> Weights<'a> {
             bytes = reorder(&bytes, rows.iter().sum(), order.iter().cloned());
         }
         if let Some(stored) = float(dtype) {
-            let values = Tensor::from_bytes(&bytes, stored, shape, self.device)?;
-            return Ok(values.cast(self.dtype)?.into());
+            let values = Tensor::from_bytes(&bytes, stored, shape.clone(), self.device)?;
+            let Some(factors) = self.row_factors(parts) else {
+                return Ok(values.cast(self.dtype)?.into());
+            };
+            let rows = Tensor::from_slice(&factors, [factors.len(), 1], self.device)?;
+            let values = values.reshape([factors.len(), r#in])?.cast(DType::F32)?;
+            let values = mul(&values, &rows)?.cast(self.dtype)?;
+            return Ok(values.reshape(shape)?.into());
         }
-        let (Some(fp8), Dtype::F8_E4M3) = (self.fp8, dtype) else {
+        let (Some(compact), Dtype::F8_E4M3) = (self.compact, dtype) else {
             return Err(unsupported(&shapes[0].0, dtype));
         };
-        let block = match fp8 {
-            Fp8::Block(block) => block,
-            Fp8::Row | Fp8::Matrix => [1, r#in],
+        let block = match compact {
+            Compact::Block(block) => block,
+            Compact::Row | Compact::Matrix => [1, r#in],
+            Compact::Signs { .. } => return Err(unsupported(&shapes[0].0, dtype)),
         };
         if block.contains(&0) {
             return Err(Error::Config("`weight_block_size` cannot be 0".into()));
@@ -377,16 +452,22 @@ impl<'a> Weights<'a> {
             if !self.has(&name) {
                 name += "_inv";
             }
-            let shape = match fp8 {
-                Fp8::Block(_) | Fp8::Row => vec![*rows, columns],
-                Fp8::Matrix => self.number_shape(&name),
+            let shape = match compact {
+                Compact::Block(_) | Compact::Row => vec![*rows, columns],
+                Compact::Matrix | Compact::Signs { .. } => self.number_shape(&name),
             };
             (name, shape)
         });
         let shapes: Vec<_> = shapes.collect();
-        let (mut bytes, dtype) = self.read(&shapes)?;
+        let (mut bytes, mut dtype) = self.read(&shapes)?;
+        if dtype == Dtype::F8_E8M0 {
+            // Only an exponent: 127 stands for 1, and each step doubles it.
+            let scale = |&byte: &u8| (f32::from(byte) - 127.0).exp2().to_le_bytes();
+            bytes = bytes.iter().flat_map(scale).collect();
+            dtype = Dtype::F32;
+        }
         let stored = float(dtype).ok_or_else(|| unsupported(&shapes[0].0, dtype))?;
-        if fp8 == Fp8::Matrix {
+        if compact == Compact::Matrix {
             // One scale for each row is easier to put together.
             let scales = bytes.chunks_exact(stored.size()).zip(&rows);
             bytes = scales
@@ -411,6 +492,25 @@ impl<'a> Weights<'a> {
             .into())
     }
 
+    /// For layers where each result is multiplied with a learned factor: `{name}.weight` gets
+    /// them when it is read.
+    pub fn multiply_rows(&self, name: &str, factors: Vec<f32>) {
+        self.factors.borrow_mut().insert(name.into(), factors);
+    }
+
+    /// The factors of all rows, if there are any
+    fn row_factors(&self, parts: &[(String, usize)]) -> Option<Vec<f32>> {
+        let factors = self.factors.borrow();
+        if !parts.iter().any(|(name, _)| factors.contains_key(name)) {
+            return None;
+        }
+        let of_part = |(name, out): &(String, usize)| {
+            let factors = factors.get(name).cloned();
+            factors.unwrap_or_else(|| vec![1.0; *out])
+        };
+        Some(parts.iter().flat_map(of_part).collect())
+    }
+
     /// For `nn::causal_conv1d`, which needs `[window, channels]`. The files have the
     /// positions of each channel next to each other. Each part has a number of channels.
     pub fn convolution(&self, parts: &[(String, usize)], window: usize) -> Result<Tensor> {
@@ -428,6 +528,12 @@ impl<'a> Weights<'a> {
 
     /// `size` values in `{name}.weight`.
     pub fn rms_norm(&self, name: &str, size: usize, norm: Norm) -> Result<RmsNorm> {
+        if norm.unit {
+            // The length is the root of the sum, and not of the mean.
+            let weight = vec![(size as f32).sqrt().recip(); size];
+            let weight = Tensor::from_slice(&weight, [size], self.device)?;
+            return Ok(RmsNorm::new(weight, norm.eps / size as f32));
+        }
         let name = format!("{name}.weight");
         // GGUF files have the sum.
         let weight = if norm.from_one && !self.is_gguf() {
@@ -458,11 +564,11 @@ impl<'a> Weights<'a> {
         Ok(Linear::new(weight.cast(self.dtype)?, None))
     }
 
-    /// How fast each head of a layer with states forgets, below 0. Most files have the
-    /// logarithm.
-    pub fn forget_scale(&self, name: &str, heads: usize) -> Result<Tensor> {
+    /// How fast each head of a layer with states forgets, or each value of its state, below
+    /// 0. Most files have the logarithm.
+    pub fn forget_scale(&self, name: &str, shape: &[usize]) -> Result<Tensor> {
         // Small changes add up from step to step.
-        let scale = self.tensor_as(name, &[heads], DType::F32)?;
+        let scale = self.tensor_as(name, shape, DType::F32)?;
         if self.is_gguf() {
             return Ok(scale);
         }

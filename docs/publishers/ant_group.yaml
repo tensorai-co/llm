@@ -10,6 +10,7 @@ models:
     context: 1048576
     experts: 512
     support: planned
+    unknown_settings: [norm_query_embeds]
     versions:
       fp8: https://huggingface.co/inclusionAI/Ling-3.3-flash/tree/074dfaeb977591ddd9a86e813f3426e76ac070cc
 
@@ -20,6 +21,7 @@ models:
     context: 262144
     experts: 512
     support: planned
+    unknown_settings: [norm_query_embeds]
     versions:
       fp8: https://huggingface.co/inclusionAI/Ling-3.2-flash/tree/33f3d5c19da71059753421f9381e88b49366343d
 
@@ -30,6 +32,7 @@ models:
     context: 262144
     experts: 512
     support: planned
+    unknown_settings: [norm_query_embeds, rope_scaling]
     versions:
       fp8: https://huggingface.co/inclusionAI/Ling-3.2-air/tree/34edbe8dc354353e72129718c469d2caa268f3f2
 
@@ -40,6 +43,7 @@ models:
     context: 262144
     experts: 512
     support: planned
+    unknown_settings: [num_nextn_predict_layers]
     versions:
       fp8: https://huggingface.co/inclusionAI/Ling-3.1-flash/tree/c252f7838ab7192c982ec503f3a32b32bad0bd1f
 
@@ -49,7 +53,7 @@ models:
     parameters: 7.89B
     context: 131072
     experts: 128
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
       fp8: https://huggingface.co/inclusionAI/Ling-3.0-tiny-fp8/tree/2eaebc694fb57008b7a865d144dd3d5c8f943ed9
@@ -62,6 +66,7 @@ models:
     context: 262144
     experts: 512
     support: planned
+    unknown_settings: [num_nextn_predict_layers]
     versions:
       bf16: https://huggingface.co/inclusionAI/Ling-3.0-flash/tree/fcc60a52b34c69c6271d0ac8a8cb0815020b6a43
       fp8: https://huggingface.co/inclusionAI/Ling-3.0-flash-fp8/tree/88d48c5a46e1b2f609144e83d95b8ac47528b12e
@@ -74,6 +79,7 @@ models:
     context: 262144
     experts: 256
     support: planned
+    unknown_settings: [short_conv_kernel_size]
     versions:
       fp8: https://huggingface.co/inclusionAI/Ling-2.6-1T/tree/653026b0ba07b69ff81e03ef2e44eddd8b493cf5
 
@@ -84,6 +90,7 @@ models:
     context: 131072
     experts: 256
     support: planned
+    unknown_settings: [short_conv_kernel_size]
     versions:
       bf16: https://huggingface.co/inclusionAI/Ling-2.6-flash/tree/89f8441a870241ea8c36959b629393045d565e0e
       fp8: https://huggingface.co/inclusionAI/Ling-2.6-flash-fp8/tree/8bc416b60fe28be33303d57bb77dd826445a1eb1
@@ -95,6 +102,7 @@ models:
     context: 131072
     experts: 256
     support: planned
+    unknown_settings: [short_conv_kernel_size]
     versions:
       bf16: https://huggingface.co/inclusionAI/Ling-2.5-1T/tree/9c9d569b9183743eadee7f5ff13c15526fd0c751
 

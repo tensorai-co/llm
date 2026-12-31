@@ -11,6 +11,7 @@ models:
     experts: 24
     layers: [hybrid, hybrid_sliding]
     support: planned
+    unknown_settings: [layer_types]
     versions:
       bf16: https://huggingface.co/Zyphra/ZAYA1-74B-preview/tree/bc8eb46689f826a195f25878093b6737568a6bc0
 
@@ -21,6 +22,6 @@ models:
     context: 131072
     experts: 16
     layers: [hybrid]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/Zyphra/ZAYA1-8B/tree/67d34da515b30409ee8daa67c3605c4402d03f6f

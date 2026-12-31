@@ -5,13 +5,21 @@ use crate::{Error, Result, weights::Weights};
 /// What differs between models in [`Router`].
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RouterConfig {
-    /// What the shares of the chosen experts add up to
-    pub total: f32,
-    /// Keeps the shares finite if all scores are 0
-    pub eps: f32,
+    /// What the shares of the chosen experts add up to. Without it, they stay as they are.
+    pub total: Option<Total>,
+    /// Whether the preference is for the scores before the `sigmoid`, and not after it
+    pub prefers_early: bool,
     /// If the experts are in groups: how many there are, and how many each position can
     /// use
     pub groups: Option<[usize; 2]>,
+}
+
+/// What some shares add up to
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Total {
+    pub sum: f32,
+    /// Keeps the shares finite if all scores are 0
+    pub eps: f32,
 }
 
 /// Chooses experts with a score for each one that does not depend on the others, as
@@ -63,17 +71,21 @@ impl Router {
     /// The experts for each row of `x`, and their shares, for
     /// [`share_out`](super::share_out).
     pub fn forward(&self, x: &Tensor) -> nn::Result<(Tensor, Tensor)> {
-        let scores = sigmoid(&self.scores.forward(&x.cast(DType::F32)?)?)?;
-        let ranked = add(&scores, &self.preference)?;
+        let plain = self.scores.forward(&x.cast(DType::F32)?)?;
+        let scores = sigmoid(&plain)?;
+        let early = self.config.prefers_early;
+        let ranked = add(if early { &plain } else { &scores }, &self.preference)?;
         let experts = match &self.groups {
             Some(groups) => self.within_groups(&ranked, groups)?,
             None => top_k(&ranked, self.per_token)?.1,
         };
         let shares = gather(&scores, &experts)?;
+        let Some(total) = self.config.total else {
+            return Ok((experts, shares));
+        };
         let all = sum(&shares, 1)?.reshape([x.shape()[0], 1])?;
-        let RouterConfig { total, eps, .. } = self.config;
-        let shares = div(&shares, &affine(&all, 1.0, eps)?)?;
-        Ok((experts, affine(&shares, total, 0.0)?))
+        let shares = div(&shares, &affine(&all, 1.0, total.eps)?)?;
+        Ok((experts, affine(&shares, total.sum, 0.0)?))
     }
 
     /// The best experts of the best groups.

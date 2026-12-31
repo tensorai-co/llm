@@ -3,7 +3,7 @@ use nn::Device;
 use crate::{
     Result,
     config::{Settings, Sizes},
-    layers::{AttentionConfig, ExpertsConfig, Rope, RouterConfig, Shares},
+    layers::{AttentionConfig, ExpertsConfig, Rope, RouterConfig, Shares, Total},
 };
 
 /// The settings of Ling 1 and 2. Only the newer ones have a `score_function`.
@@ -46,8 +46,11 @@ impl Config {
             settings.only("moe_router_enable_expert_bias", true)?;
             let groups = [settings.size("n_group")?, settings.size("topk_group")?];
             Shares::Router(RouterConfig {
-                total: settings.required("routed_scaling_factor")?,
-                eps: 1e-20,
+                total: Some(Total {
+                    sum: settings.required("routed_scaling_factor")?,
+                    eps: 1e-20,
+                }),
+                prefers_early: false,
                 groups: (groups[0] != groups[1]).then_some(groups),
             })
         } else {
