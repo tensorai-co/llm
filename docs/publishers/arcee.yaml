@@ -10,7 +10,7 @@ models:
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
-    support: planned
+    support: untested
     versions:
       bf16: https://huggingface.co/arcee-ai/Trinity-Large-Thinking/tree/6d0ca02131d134c9a94d8964ed57b6d088e9e655
       q8_0: https://huggingface.co/arcee-ai/Trinity-Large-Thinking-GGUF/blob/352ed5f50f0148466e596950c29aecb51bed4cb3/Trinity-Large-Thinking-Q8_0/Trinity-Large-Thinking-Q8_0-00001-of-00011.gguf
@@ -23,7 +23,7 @@ models:
     context: 131072
     experts: 128
     layers: [full_attention, sliding_attention]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/arcee-ai/Trinity-Nano-Preview/tree/e2ef4a3bebfb265283736454a24c8fb07cd30e75
       q8_0: https://huggingface.co/arcee-ai/Trinity-Nano-Preview-GGUF/blob/2aa08593b79242d224da0215fb36924dcc0f87ea/Trinity-Nano-Preview-Q8_0.gguf
@@ -36,7 +36,7 @@ models:
     context: 131072
     experts: 128
     layers: [full_attention, sliding_attention]
-    support: planned
+    support: untested
     versions:
       bf16: https://huggingface.co/arcee-ai/Trinity-Mini/tree/e7fa016763d03089ab547c9ee19044980073669b
       q8_0: https://huggingface.co/arcee-ai/Trinity-Mini-GGUF/blob/a11737ef4b6f89d958d3f6ab670a9aa26e4b8ad7/Trinity-Mini-Q8_0.gguf

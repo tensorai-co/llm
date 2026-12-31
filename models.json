@@ -1,4 +1,9 @@
 [
+  {"name": "minicpm5:15b", "publisher": "OpenBMB", "added": "2026-11-18", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268", "download": 30006764160, "memory": 30006755520},
+    {"version": "q8_0", "address": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/blob/b88a7997e986940c7c55bb6f584ff73d2322ae66/MiniCPM5-15B-A2.5B-Q8_0.gguf", "download": 15971711008, "memory": 16770296558},
+    {"version": "q4_k_m", "address": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/blob/b88a7997e986940c7c55bb6f584ff73d2322ae66/MiniCPM5-15B-A2.5B-Q4_K_M.gguf", "download": 9115883936, "memory": 12762237510}
+  ]},
   {"name": "lfm3:1.7b", "publisher": "Liquid AI", "added": "2026-10-23", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5", "download": 3457635448, "memory": 3457635448},
     {"version": "fp8", "address": "https://huggingface.co/LiquidAI/LFM3-1.7B-FP8/tree/874fec9c845b0cdcc06adf38ad3ec2bb910b9e13", "download": 2209995936, "memory": 2209995936},
@@ -8,6 +13,11 @@
     {"version": "bf16", "address": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/tree/4d5edc994e9146ba9c02985c126b1c5c10be758e", "download": 47944143456, "memory": 47944138592},
     {"version": "fp8", "address": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-FP8/tree/f54bf39547fd5b7955abb9fe8d1b151e31fbbddb", "download": 24747107856, "memory": 24747102992},
     {"version": "q4_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/blob/d790f111166905bfb36a81e12a403701ac23a1ca/LFM2.5-24B-A2B-QAD-Q4_0.gguf", "download": 13578190880, "memory": 19009467232}
+  ]},
+  {"name": "mellum2.1-thinking:12b", "publisher": "JetBrains", "added": "2026-09-20", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/tree/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4", "download": 24300538808, "memory": 24300538808},
+    {"version": "q8_0", "address": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF/blob/42f68c5f53975b7b88bd6dca61161ae88dc3c149/Mellum2.1-12B-A2.5B-Thinking-Q8_0.gguf", "download": 12925417760, "memory": 13571688648},
+    {"version": "q4_k_m", "address": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF/blob/42f68c5f53975b7b88bd6dca61161ae88dc3c149/Mellum2.1-12B-A2.5B-Thinking-Q4_K_M.gguf", "download": 8071295264, "memory": 11299813370}
   ]},
   {"name": "minicpm5:2b", "publisher": "OpenBMB", "added": "2026-09-06", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/openbmb/MiniCPM5-2B/tree/d51d4c66ed6602a87bb6db31e61f0517e04cac22", "download": 5033557096, "memory": 5033557096},
@@ -179,6 +189,11 @@
     {"version": "fp8", "address": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8/tree/9bee19446c0dfd01f356e10979d225b2a6621944", "download": 32682163504, "memory": 32666318736},
     {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/Nemotron-3-Nano-30B-A3B-GGUF/blob/9ad8b366c308f931b2a96b9306f0b41aef9cd405/Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf", "download": 24574373664, "memory": 34404123130}
   ]},
+  {"name": "trinity-nano-preview:6.1b", "publisher": "Arcee", "added": "2025-12-01", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/arcee-ai/Trinity-Nano-Preview/tree/e2ef4a3bebfb265283736454a24c8fb07cd30e75", "download": 12242694352, "memory": 12242680528},
+    {"version": "q8_0", "address": "https://huggingface.co/arcee-ai/Trinity-Nano-Preview-GGUF/blob/2aa08593b79242d224da0215fb36924dcc0f87ea/Trinity-Nano-Preview-Q8_0.gguf", "download": 6531428640, "memory": 6858000072},
+    {"version": "q4_k_m", "address": "https://huggingface.co/arcee-ai/Trinity-Nano-Preview-GGUF/blob/2aa08593b79242d224da0215fb36924dcc0f87ea/Trinity-Nano-Preview-Q4_K_M.gguf", "download": 3786957088, "memory": 5301739923}
+  ]},
   {"name": "devstral-small2:24b", "publisher": "Mistral", "added": "2025-11-28", "versions": [
     {"version": "fp8", "address": "https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/tree/d9ff3a2e073c5593f4d4fef4513eb067e862839f", "download": 25793059408, "memory": 25793059408},
     {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF/blob/6e458b8add42681bfd023de5eab93637694aaf82/Devstral-Small-2-24B-Instruct-2512-Q4_K_M.gguf", "download": 14334446752, "memory": 20068225453}
@@ -256,6 +271,11 @@
     {"version": "q8_0", "address": "https://huggingface.co/ibm-granite/granite-4.0-h-micro-GGUF/blob/4a3531463f3d8d2294ee6f629e2f691f15f8f5c3/granite-4.0-h-micro-Q8_0.gguf", "download": 3397676704, "memory": 3567560539},
     {"version": "q4_k_m", "address": "https://huggingface.co/ibm-granite/granite-4.0-h-micro-GGUF/blob/4a3531463f3d8d2294ee6f629e2f691f15f8f5c3/granite-4.0-h-micro-Q4_K_M.gguf", "download": 1942564512, "memory": 2719590317}
   ]},
+  {"name": "ling-mini2.0:16b", "publisher": "Ant Group", "added": "2025-09-08", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/inclusionAI/Ling-mini-2.0/tree/a810f6416bc4e1e29c9d7f271dd2fa7e56e71eab", "download": 32513136008, "memory": 32513126280},
+    {"version": "q8_0", "address": "https://huggingface.co/inclusionAI/Ling-mini-2.0-GGUF/blob/eaf4868610e601298e6f00381b2f7e6946a0e432/Ling-mini-2.0-Q8_0.gguf", "download": 17307656736, "memory": 18173039573},
+    {"version": "q4_k_m", "address": "https://huggingface.co/inclusionAI/Ling-mini-2.0-GGUF/blob/eaf4868610e601298e6f00381b2f7e6946a0e432/Ling-mini-2.0-Q4_K_M.gguf", "download": 9911575072, "memory": 13876205101}
+  ]},
   {"name": "apertus:8b", "publisher": "Swiss AI", "added": "2025-08-13", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/swiss-ai/Apertus-8B-Instruct-2509/tree/b946d40447b2b597999b9c86d44bee0b452c919f", "download": 16106726816, "memory": 16106726816},
     {"version": "q8_0", "address": "https://huggingface.co/unsloth/Apertus-8B-Instruct-2509-GGUF/blob/61c32783830424ac7a6d0fd80d4166e29dbaee06/Apertus-8B-Instruct-2509-Q8_0.gguf", "download": 8565372160, "memory": 8993640768},
@@ -293,6 +313,9 @@
     {"version": "bf16", "address": "https://huggingface.co/arcee-ai/AFM-4.5B/tree/e84d19711eca5817c1608cb344d931bf05c966dd", "download": 9238413344, "memory": 9238413344},
     {"version": "q8_0", "address": "https://huggingface.co/arcee-ai/AFM-4.5B-GGUF/blob/741fded55739927f94be7934a174c2bcfc751969/AFM-4.5B-Q8_0.gguf", "download": 4916265216, "memory": 5162078477},
     {"version": "q4_k_m", "address": "https://huggingface.co/arcee-ai/AFM-4.5B-GGUF/blob/741fded55739927f94be7934a174c2bcfc751969/AFM-4.5B-Q4_K_M.gguf", "download": 2916301824, "memory": 4082822554}
+  ]},
+  {"name": "kanana1.5:15.7b", "publisher": "Kakao", "added": "2025-07-23", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/kakaocorp/kanana-1.5-15.7b-a3b-instruct/tree/df9d415c38e198149a65957cb4dec6cf2a7ba162", "download": 31393391400, "memory": 31393391400}
   ]},
   {"name": "tri:7b", "publisher": "Trillion Labs", "added": "2025-07-22", "versions": [
     {"version": "f32", "address": "https://huggingface.co/trillionlabs/Tri-7B/tree/94e2cc881102428ab9be3df2366a09ac928c2c82", "download": 30107812712, "memory": 15053923176}
@@ -333,11 +356,20 @@
     {"version": "q8_0", "address": "https://huggingface.co/unsloth/ERNIE-4.5-0.3B-PT-GGUF/blob/32b9743ef4cb56af53d71a6ab4b822d191ccb4fc/ERNIE-4.5-0.3B-PT-Q8_0.gguf", "download": 385789408, "memory": 405078878},
     {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/ERNIE-4.5-0.3B-PT-GGUF/blob/32b9743ef4cb56af53d71a6ab4b822d191ccb4fc/ERNIE-4.5-0.3B-PT-Q4_K_M.gguf", "download": 240645600, "memory": 336903840}
   ]},
+  {"name": "phi-tiny-moe:3.8b", "publisher": "Microsoft", "added": "2025-06-23", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/microsoft/Phi-tiny-MoE-instruct/tree/2fe50e88d0e2a5a132563815686ea0dcc8e252b5", "download": 7510687752, "memory": 7510687752}
+  ]},
+  {"name": "phi-mini-moe:7.7b", "publisher": "Microsoft", "added": "2025-06-23", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/microsoft/Phi-mini-MoE-instruct/tree/f620b32c0d3e8f7e76f57ccdaa88e0df8bc8bfcd", "download": 15295512816, "memory": 15295512816}
+  ]},
   {"name": "kanana1.5:8b", "publisher": "Kakao", "added": "2025-05-21", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505/tree/c963a5f4f6496c749f94064a20b33028b0db9f19", "download": 16060605528, "memory": 16060605528}
   ]},
   {"name": "kanana1.5:2.1b", "publisher": "Kakao", "added": "2025-05-21", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505/tree/7df4bc35ccd610e451809d7106e1c3cf82bfd44c", "download": 4633683424, "memory": 4633683424}
+  ]},
+  {"name": "ling-lite1.5:17b", "publisher": "Ant Group", "added": "2025-05-11", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/inclusionAI/Ling-lite-1.5/tree/ef1ac33ce4c3dca4bc01873b2030e6a264c5ef99", "download": 33604645856, "memory": 33604645856}
   ]},
   {"name": "falcon-h1:7b", "publisher": "TII", "added": "2025-05-01", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct/tree/41e72f27effbab80cd45b6e884688452253a3686", "download": 15171394304, "memory": 15171394304},
@@ -454,6 +486,12 @@
     {"version": "bf16", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e", "download": 4810685896, "memory": 4810685896},
     {"version": "q8_0", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B-GGUF/blob/2deb04415c53af469e95704b76df5f9298f99083/EXAONE-Deep-2.4B-Q8_0.gguf", "download": 2838846080, "memory": 2980788384},
     {"version": "q4_k_m", "address": "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B-GGUF/blob/2deb04415c53af469e95704b76df5f9298f99083/EXAONE-Deep-2.4B-Q4_K_M.gguf", "download": 1644918400, "memory": 2302885760}
+  ]},
+  {"name": "ling-lite:17b", "publisher": "Ant Group", "added": "2025-02-28", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/inclusionAI/Ling-lite/tree/d80333a0f637caa11a37629af46e0c0cf387de45", "download": 33604635512, "memory": 33604635512}
+  ]},
+  {"name": "moonlight:16b", "publisher": "Moonshot", "added": "2025-02-22", "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct/tree/4e735b07a89f73647dfab71ab91b840f362ede5b", "download": 31920879456, "memory": 31920879456}
   ]},
   {"name": "phi4-mini:3.8b", "publisher": "Microsoft", "added": "2025-02-19", "versions": [
     {"version": "bf16", "address": "https://huggingface.co/microsoft/Phi-4-mini-instruct/tree/cfbefacb99257ffa30c83adab238a50856ac3083", "download": 7672066216, "memory": 7672066216},

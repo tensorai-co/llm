@@ -8,7 +8,7 @@ show how often the most likely next token is the same as in Transformers with
 `F32`, and how far the scores are apart on average. The last column is Transformers
 itself in `BF16`, next to its own `F32`.
 
-On an NVIDIA A40, with 795 to 1221 tokens, and 5,171 for Phi-4-mini:
+On an NVIDIA A40, with 795 to 1239 tokens, and 5,171 for Phi-4-mini:
 
 | Model | `F32` | `BF16` | `BF16` in Transformers |
 |---|---|---|---|
@@ -35,6 +35,7 @@ On an NVIDIA A40, with 795 to 1221 tokens, and 5,171 for Phi-4-mini:
 | GigaChat3.1-10B-A1.8B | 99.9%, 0.02001 | 97.2%, 0.194 | 97.5%, 0.195 |
 | GigaChat3.1-10B-A1.8B, FP8 | 100%, 0.02841 | 97.9%, 0.181 | 97.2%, 0.198 |
 | Youtu-LLM-2B | 100%, 0.00003 | 97.7%, 0.194 | 97.1%, 0.191 |
+| Trinity-Nano-Preview | 100%, 0.00007 | 96.5%, 0.178 | 96.2%, 0.218 |
 | Apertus-8B-Instruct-2509 | 100%, 0.00002 | 97.7%, 0.066 | 97.3%, 0.188 |
 | Hunyuan-0.5B-Instruct | 100%, 0.00001 | 96.0%, 0.047 | 94.9%, 0.075 |
 | Hunyuan-1.8B-Instruct | 100%, 0.00001 | 97.4%, 0.054 | 96.6%, 0.081 |
@@ -44,6 +45,8 @@ On an NVIDIA A40, with 795 to 1221 tokens, and 5,171 for Phi-4-mini:
 | EXAONE-4.0-1.2B | 100%, 0.00002 | 97.2%, 0.120 | 95.9%, 0.197 |
 | SmolLM3-3B | 100%, 0.00001 | 98.3%, 0.068 | 98.6%, 0.079 |
 | ERNIE-4.5-0.3B-PT | 100%, 0.00001 | 97.9%, 0.053 | 97.7%, 0.060 |
+| Phi-tiny-MoE-instruct | 99.9%, 0.00004 | 94.5%, 0.655 | 94.6%, 0.745 |
+| Phi-mini-MoE-instruct | 100%, 0.00005 | 94.3%, 1.051 | 94.5%, 1.055 |
 | kanana-1.5-2.1b-instruct-2505 | 100%, 0.00002 | 98.0%, 0.119 | 98.5%, 0.119 |
 | HyperCLOVAX-SEED-Text-Instruct-0.5B | 100%, 0.00001 | 97.2%, 0.092 | 97.4%, 0.100 |
 | GLM-4-9B-0414 | 100%, 0.00001 | 98.8%, 0.038 | 97.7%, 0.097 |
@@ -131,19 +134,28 @@ On an NVIDIA L40S, with about 355 tokens:
 | Qwen3-0.6B | 100%, 0.00001 | 96.2%, 0.047 | 95.5 to 97.2%, 0.062 |
 
 **Only the first layers** of these models were compared in `F32` so far, on the A40. The whole
-models need a larger GPU. In `BF16`, all layers of three of them fit:
+models need a larger GPU. In `BF16`, all layers of ten of them fit:
 
 | Model | `BF16` | `BF16` in Transformers |
 |---|---|---|
+| MiniCPM5-15B-A2.5B | 97.7%, 0.116 | 97.3%, 0.144 |
+| Mellum2.1-12B-A2.5B-Thinking | 97.7%, 1.018 | 98.2%, 1.183 |
 | gemma-4-12B-it | 85.1%, 1.974 | 88.5%, 1.305 |
+| Ling-mini-2.0 | 97.6%, 0.179 | 97.1%, 0.227 |
+| kanana-1.5-15.7b-a3b-instruct | 96.4%, 0.290 | 96.4%, 0.282 |
 | HyperCLOVAX-SEED-Think-14B | 97.3%, 0.067 | 96.6%, 0.082 |
+| Ling-lite-1.5 | 97.2%, 0.210 | 97.0%, 0.185 |
 | Phi-4-reasoning | 99.0%, 0.026 | 99.1%, 0.030 |
+| Ling-lite | 97.8%, 0.192 | 98.0%, 0.180 |
+| Moonlight-16B-A3B-Instruct | 98.6%, 0.093 | 98.3%, 0.103 |
 
 The first layers of each model:
 
 | Model | `model_type` | Layers | `F32` | `BF16` | `BF16` in Transformers |
 |---|---|---|---|---|---|
 | [NVIDIA-Nemotron-3.5-Lightning-30B-A3B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9) | `nemotron_h` | 12 | 100%, 0.00001 | 95.0%, 0.086 | 95.1%, 0.081 |
+| [MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268) | `minicpm5_moe` | 14 | 100%, 0.00001 | 95.4%, 0.117 | 94.4%, 0.125 |
+| [Mellum2.1-12B-A2.5B-Thinking](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/tree/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4) | `mellum` | 21 | 100%, 0.00002 | 90.0%, 0.334 | 90.1%, 0.320 |
 | [gemma-4-12B-it](https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b231474fa7212dbb48a762566c2b255d) | `gemma4_unified` | 18 | 100%, 0.00005 | 96.8%, 0.230 | 27.7%, 0.287 |
 | [gemma-4-31B-it](https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475) | `gemma4` | 12 | 100%, 0.00002 | 98.2%, 0.140 | 16.9%, 0.152 |
 | [gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52) | `gemma4` | 6 | 100%, 0.00006 | 97.3%, 0.693 | 5.7%, 0.769 |
@@ -153,18 +165,24 @@ The first layers of each model:
 | [Magistral-Small-2509](https://huggingface.co/mistralai/Magistral-Small-2509/tree/a31cc96ab10cf19bc42c628fedf1e359e0853c49) | `mistral` | 10 | 100%, 0.00000 | 96.7%, 0.011 | 96.0%, 0.013 |
 | [Qwen3-Next-80B-A3B-Instruct, FP8](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct-FP8/tree/c5f5f263bdd5cc134092897864e8905d8fe7b928) | `qwen3_next` | 8 | 100%, 0.00000 | 95.2%, 0.039 | 96.4%, 0.034 |
 | [DeepSeek-V3.1, FP8](https://huggingface.co/deepseek-ai/DeepSeek-V3.1/tree/c0781d039fb7a1ba2abc4add0bdc293e92d2b8db) | `deepseek_v3` | 4 | 100%, 0.00000 | 98.5%, 0.016 | 98.3%, 0.019 |
+| [Ling-mini-2.0](https://huggingface.co/inclusionAI/Ling-mini-2.0/tree/a810f6416bc4e1e29c9d7f271dd2fa7e56e71eab) | `bailing_moe` | 11 | 100%, 0.00001 | 94.3%, 0.217 | 91.9%, 0.258 |
+| [kanana-1.5-15.7b-a3b-instruct](https://huggingface.co/kakaocorp/kanana-1.5-15.7b-a3b-instruct/tree/df9d415c38e198149a65957cb4dec6cf2a7ba162) | `mixtral` | 16 | 100%, 0.00001 | 87.7%, 0.153 | 88.0%, 0.148 |
 | [HyperCLOVAX-SEED-Think-14B](https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-14B/tree/9b74e35d4c7e4ffec489f4171273caca8948a2b9) | `hyperclovax` | 20 | 100%, 0.00001 | 96.8%, 0.018 | 96.4%, 0.022 |
 | [Mistral-Small-3.2-24B-Instruct-2506](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/tree/95a6d26c4bfb886c58daf9d3f7332c857cb27b43) | `mistral` | 10 | 100%, 0.00000 | 97.4%, 0.012 | 97.1%, 0.014 |
 | [FlexOlmo-7x7B-1T](https://huggingface.co/allenai/FlexOlmo-7x7B-1T/tree/0dabfa2e5fd7d8c4bec7e3d3b1a05608255fb096) | `flex_olmo` | 3 | 100%, 0.00000 | 98.4%, 0.016 | 97.7%, 0.019 |
 | [Falcon-H1-34B-Instruct](https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct/tree/6e6890e26cba1f58b1e6ee70d654ddf054f9fce8) | `falcon_h1` | 12 | 100%, 0.00000 | 96.0%, 0.022 | 95.9%, 0.023 |
+| [Ling-lite-1.5](https://huggingface.co/inclusionAI/Ling-lite-1.5/tree/ef1ac33ce4c3dca4bc01873b2030e6a264c5ef99) | `bailing_moe` | 15 | 100%, 0.00001 | 90.7%, 0.184 | 91.5%, 0.158 |
 | [Phi-4-reasoning](https://huggingface.co/microsoft/Phi-4-reasoning/tree/1de18ec97600877ce63dbf60c73b998da99f0195) | `phi3` | 20 | 100%, 0.00002 | 97.7%, 0.033 | 97.5%, 0.038 |
 | [Mistral-Small-3.1-24B-Instruct-2503](https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/tree/6422280d08bb8453a133c022ef110d6fdef41559) | `mistral` | 10 | 100%, 0.00000 | 96.7%, 0.012 | 96.5%, 0.014 |
 | [QwQ-32B](https://huggingface.co/Qwen/QwQ-32B/tree/976055f8c83f394f35dbd3ab09a285a984907bd0) | `qwen2` | 8 | 100%, 0.00001 | 98.5%, 0.017 | 97.4%, 0.029 |
 | [Mistral-Small-24B-Instruct-2501](https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/tree/8f4e4ef338fcc155464a42e15580e27a3bc91dd9) | `mistral` | 10 | 100%, 0.00000 | 96.5%, 0.010 | 97.0%, 0.013 |
+| [Ling-lite](https://huggingface.co/inclusionAI/Ling-lite/tree/d80333a0f637caa11a37629af46e0c0cf387de45) | `bailing_moe` | 15 | 100%, 0.00001 | 89.4%, 0.192 | 89.5%, 0.175 |
+| [Moonlight-16B-A3B-Instruct](https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct/tree/4e735b07a89f73647dfab71ab91b840f362ede5b) | `deepseek_v3` | 15 | 100%, 0.00001 | 95.3%, 0.092 | 94.3%, 0.110 |
 
-Two of them were also cut later, and the other layers compared as a small model of their own.
-Layers 20 to 38 of HyperCLOVAX-SEED-Think-14B, its last ones, match in `F32` as well (100%,
-0.00003), and so do layers 33 to 48 of gemma-4-12B-it, also its last ones (100%, 0.00002).
+Four of them were also cut later, and the other layers compared as a small model of their own.
+In `F32`, the last layers of each one match as well: 20 to 38 of HyperCLOVAX-SEED-Think-14B (100%,
+0.00003), 33 to 48 of gemma-4-12B-it (100%, 0.00002), 16 to 32 of kanana-1.5-15.7b-a3b-instruct
+(100%, 0.00987) and 14 to 28 of the larger MiniCPM5 (100%, 0.00302).
 
 `BF16` rounds more than `F32`, so it cannot match exactly, here or in
 Transformers. The two are about equally close. The range for Qwen3-0.6B comes from
@@ -224,8 +242,10 @@ These exact versions were tested:
 
 | Model | `model_type` | Version |
 |---|---|---|
+| [openbmb/MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B) | `minicpm5_moe` | [`060a326`](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268) |
 | [LiquidAI/LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) | `lfm3` | [`f72dfe9`](https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5) |
 | [LiquidAI/LFM2.5-24B-A2B-FP8](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-FP8) | `lfm2_moe` | [`f54bf39`](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-FP8/tree/f54bf39547fd5b7955abb9fe8d1b151e31fbbddb) |
+| [JetBrains/Mellum2.1-12B-A2.5B-Thinking](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking) | `mellum` | [`92ddae9`](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/tree/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4) |
 | [openbmb/MiniCPM5-2B](https://huggingface.co/openbmb/MiniCPM5-2B) | `llama` | [`d51d4c6`](https://huggingface.co/openbmb/MiniCPM5-2B/tree/d51d4c66ed6602a87bb6db31e61f0517e04cac22) |
 | [ibm-granite/granite-4.2-8b](https://huggingface.co/ibm-granite/granite-4.2-8b) | `granite` | [`a704214`](https://huggingface.co/ibm-granite/granite-4.2-8b/tree/a7042144125ce5ae64f89610e8289647fc000b9a) |
 | [ibm-granite/granite-4.2-3b](https://huggingface.co/ibm-granite/granite-4.2-3b) | `granite` | [`4e9c275`](https://huggingface.co/ibm-granite/granite-4.2-3b/tree/4e9c275e232f10211ec88644d106a1f6a1b60e06) |
@@ -258,6 +278,7 @@ These exact versions were tested:
 | [LiquidAI/LFM2.5-1.2B-Instruct](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct) | `lfm2` | [`b9d816a`](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c) |
 | [tencent/Youtu-LLM-2B](https://huggingface.co/tencent/Youtu-LLM-2B) | `youtu` | [`d69af0f`](https://huggingface.co/tencent/Youtu-LLM-2B/tree/d69af0fc88814aafe7528eda55b63283c7790931) |
 | [nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8) | `nemotron_h` | [`9bee194`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8/tree/9bee19446c0dfd01f356e10979d225b2a6621944) |
+| [arcee-ai/Trinity-Nano-Preview](https://huggingface.co/arcee-ai/Trinity-Nano-Preview) | `afmoe` | [`e2ef4a3`](https://huggingface.co/arcee-ai/Trinity-Nano-Preview/tree/e2ef4a3bebfb265283736454a24c8fb07cd30e75) |
 | [mistralai/Devstral-Small-2-24B-Instruct-2512](https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512) | `ministral3` | [`d9ff3a2`](https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/tree/d9ff3a2e073c5593f4d4fef4513eb067e862839f) |
 | [Nanbeige/Nanbeige4-3B-Thinking-2511](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511) | `llama` | [`396a1fb`](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511/tree/396a1fb7a5e1a87941b321b4da85bc510b424d00) |
 | [allenai/Olmo-3-7B-Instruct](https://huggingface.co/allenai/Olmo-3-7B-Instruct) | `olmo3` | [`6e5971d`](https://huggingface.co/allenai/Olmo-3-7B-Instruct/tree/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc) |
@@ -274,6 +295,7 @@ These exact versions were tested:
 | [ibm-granite/granite-4.0-h-tiny](https://huggingface.co/ibm-granite/granite-4.0-h-tiny) | `granitemoehybrid` | [`791e0d3`](https://huggingface.co/ibm-granite/granite-4.0-h-tiny/tree/791e0d3d28c86e106c9b6e0b4cecdee0375b6124) |
 | [ibm-granite/granite-4.0-h-small-FP8](https://huggingface.co/ibm-granite/granite-4.0-h-small-FP8) | `granitemoehybrid` | [`9e3273d`](https://huggingface.co/ibm-granite/granite-4.0-h-small-FP8/tree/9e3273d970f0dfb1425b755c12378d937762a3c2) |
 | [ibm-granite/granite-4.0-h-micro](https://huggingface.co/ibm-granite/granite-4.0-h-micro) | `granitemoehybrid` | [`d5f01a3`](https://huggingface.co/ibm-granite/granite-4.0-h-micro/tree/d5f01a3ea75f088947be3aae039f4ad52837dfde) |
+| [inclusionAI/Ling-mini-2.0](https://huggingface.co/inclusionAI/Ling-mini-2.0) | `bailing_moe` | [`a810f64`](https://huggingface.co/inclusionAI/Ling-mini-2.0/tree/a810f6416bc4e1e29c9d7f271dd2fa7e56e71eab) |
 | [swiss-ai/Apertus-8B-Instruct-2509](https://huggingface.co/swiss-ai/Apertus-8B-Instruct-2509) | `apertus` | [`b946d40`](https://huggingface.co/swiss-ai/Apertus-8B-Instruct-2509/tree/b946d40447b2b597999b9c86d44bee0b452c919f) |
 | [nvidia/NVIDIA-Nemotron-Nano-9B-v2](https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2) | `nemotron_h` | [`6533e8d`](https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2/tree/6533e8de2c68e4536bf7c411d7a3ce5734111476) |
 | [Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8) | `qwen3_moe` | [`dcaee4d`](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8/tree/dcaee4d4dfc5ee71ad501f01f530e5652438fde0) |
@@ -282,6 +304,7 @@ These exact versions were tested:
 | [tencent/Hunyuan-4B-Instruct](https://huggingface.co/tencent/Hunyuan-4B-Instruct) | `hunyuan_v1_dense` | [`167d112`](https://huggingface.co/tencent/Hunyuan-4B-Instruct/tree/167d1128f3f49ab2b644afe494428526309f12cb) |
 | [tencent/Hunyuan-7B-Instruct](https://huggingface.co/tencent/Hunyuan-7B-Instruct) | `hunyuan_v1_dense` | [`6fd6ecb`](https://huggingface.co/tencent/Hunyuan-7B-Instruct/tree/6fd6ecb05e76589bc43b79f49e3619445c6b4593) |
 | [arcee-ai/AFM-4.5B](https://huggingface.co/arcee-ai/AFM-4.5B) | `arcee` | [`e84d197`](https://huggingface.co/arcee-ai/AFM-4.5B/tree/e84d19711eca5817c1608cb344d931bf05c966dd) |
+| [kakaocorp/kanana-1.5-15.7b-a3b-instruct](https://huggingface.co/kakaocorp/kanana-1.5-15.7b-a3b-instruct) | `mixtral` | [`df9d415`](https://huggingface.co/kakaocorp/kanana-1.5-15.7b-a3b-instruct/tree/df9d415c38e198149a65957cb4dec6cf2a7ba162) |
 | [trillionlabs/Tri-7B](https://huggingface.co/trillionlabs/Tri-7B) | `llama` | [`94e2cc8`](https://huggingface.co/trillionlabs/Tri-7B/tree/94e2cc881102428ab9be3df2366a09ac928c2c82) |
 | [naver-hyperclovax/HyperCLOVAX-SEED-Think-14B](https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-14B) | `hyperclovax` | [`9b74e35`](https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-14B/tree/9b74e35d4c7e4ffec489f4171273caca8948a2b9) |
 | [LGAI-EXAONE/EXAONE-4.0-1.2B](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B) | `exaone4` | [`3abf281`](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B/tree/3abf2810673c7c0778df64a73c2d52eab32d91c4) |
@@ -291,8 +314,11 @@ These exact versions were tested:
 | [LiquidAI/LFM2-1.2B](https://huggingface.co/LiquidAI/LFM2-1.2B) | `lfm2` | [`40f3da0`](https://huggingface.co/LiquidAI/LFM2-1.2B/tree/40f3da0d0164913923aee9462c23077868b816a3) |
 | [HuggingFaceTB/SmolLM3-3B](https://huggingface.co/HuggingFaceTB/SmolLM3-3B) | `smollm3` | [`fcdab60`](https://huggingface.co/HuggingFaceTB/SmolLM3-3B/tree/fcdab600285a1a9288ed2b08a38e2499bb9cca79) |
 | [baidu/ERNIE-4.5-0.3B-PT](https://huggingface.co/baidu/ERNIE-4.5-0.3B-PT) | `ernie4_5` | [`b565cf6`](https://huggingface.co/baidu/ERNIE-4.5-0.3B-PT/tree/b565cf6caebdb7a1eadf00100857b1ed5e044f12) |
+| [microsoft/Phi-tiny-MoE-instruct](https://huggingface.co/microsoft/Phi-tiny-MoE-instruct) | `phimoe` | [`2fe50e8`](https://huggingface.co/microsoft/Phi-tiny-MoE-instruct/tree/2fe50e88d0e2a5a132563815686ea0dcc8e252b5) |
+| [microsoft/Phi-mini-MoE-instruct](https://huggingface.co/microsoft/Phi-mini-MoE-instruct) | `phimoe` | [`f620b32`](https://huggingface.co/microsoft/Phi-mini-MoE-instruct/tree/f620b32c0d3e8f7e76f57ccdaa88e0df8bc8bfcd) |
 | [kakaocorp/kanana-1.5-8b-instruct-2505](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505) | `llama` | [`c963a5f`](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505/tree/c963a5f4f6496c749f94064a20b33028b0db9f19) |
 | [kakaocorp/kanana-1.5-2.1b-instruct-2505](https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505) | `llama` | [`7df4bc3`](https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505/tree/7df4bc35ccd610e451809d7106e1c3cf82bfd44c) |
+| [inclusionAI/Ling-lite-1.5](https://huggingface.co/inclusionAI/Ling-lite-1.5) | `bailing_moe` | [`ef1ac33`](https://huggingface.co/inclusionAI/Ling-lite-1.5/tree/ef1ac33ce4c3dca4bc01873b2030e6a264c5ef99) |
 | [tiiuae/Falcon-H1-7B-Instruct](https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct) | `falcon_h1` | [`41e72f2`](https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct/tree/41e72f27effbab80cd45b6e884688452253a3686) |
 | [tiiuae/Falcon-H1-3B-Instruct](https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct) | `falcon_h1` | [`01087ec`](https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct/tree/01087ec4c132d7f186908716b3530ea187f062a1) |
 | [tiiuae/Falcon-H1-1.5B-Instruct](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct) | `falcon_h1` | [`80ebc50`](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct/tree/80ebc50d7799a440b96c93bb6686a3924a09b0cb) |
@@ -313,6 +339,8 @@ These exact versions were tested:
 | [yandex/YandexGPT-5-Lite-8B-instruct](https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct) | `llama` | [`b556811`](https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct/tree/b556811768376b46c69caab60c4d1b69df9faaa1) |
 | [LGAI-EXAONE/EXAONE-Deep-2.4B](https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B) | `exaone` | [`69d80cd`](https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e) |
 | [LGAI-EXAONE/EXAONE-Deep-7.8B](https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B) | `exaone` | [`8a12067`](https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B/tree/8a120673fc7309b55be2175a2e61f9a0839e4f61) |
+| [inclusionAI/Ling-lite](https://huggingface.co/inclusionAI/Ling-lite) | `bailing_moe` | [`d80333a`](https://huggingface.co/inclusionAI/Ling-lite/tree/d80333a0f637caa11a37629af46e0c0cf387de45) |
+| [moonshotai/Moonlight-16B-A3B-Instruct](https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct) | `deepseek_v3` | [`4e735b0`](https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct/tree/4e735b07a89f73647dfab71ab91b840f362ede5b) |
 | [microsoft/Phi-4-mini-instruct](https://huggingface.co/microsoft/Phi-4-mini-instruct) | `phi3` | [`cfbefac`](https://huggingface.co/microsoft/Phi-4-mini-instruct/tree/cfbefacb99257ffa30c83adab238a50856ac3083) |
 | [ibm-granite/granite-3.2-8b-instruct](https://huggingface.co/ibm-granite/granite-3.2-8b-instruct) | `granite` | [`610d8c6`](https://huggingface.co/ibm-granite/granite-3.2-8b-instruct/tree/610d8c6ee9c84ce51f6dfd7bc5c0215d95d49695) |
 | [ibm-granite/granite-3.2-2b-instruct](https://huggingface.co/ibm-granite/granite-3.2-2b-instruct) | `granite` | [`641593c`](https://huggingface.co/ibm-granite/granite-3.2-2b-instruct/tree/641593c3b25bec0b1efe9f0f7d7a67f7243f86a3) |
@@ -356,8 +384,8 @@ the original, as the difference of the average loss (cross-entropy):
 | Version | Models | Middle | Most |
 |---|---|---|---|
 | `fp8` | 22 | -0.005 | 0.014 |
-| `q8_0` | 50 | 0.001 | 0.042 |
-| `q4_k_m` | 59 | 0.029 | 0.179 |
+| `q8_0` | 54 | 0.001 | 0.042 |
+| `q4_k_m` | 63 | 0.027 | 0.179 |
 
 Small models lose the most. The most in 4 bits is Granite 4.0 H 350M. `q4_0` is not in the table,
 because publishers trained these versions once more, so they are not copies of the original. For
@@ -384,8 +412,10 @@ On an NVIDIA A40:
 
 | Model | 1 sequence | 64 sequences | A prompt of 2048 tokens |
 |---|---|---|---|
+| MiniCPM5-15B-A2.5B | 91 | 627 | 8,305 |
 | LFM3-1.7B | 126 | 6,014 | 27,777 |
 | LFM2.5-24B-A2B, FP8 | 102 | 1,342 | 8,069 |
+| Mellum2.1-12B-A2.5B-Thinking | 112 | 622 | 10,083 |
 | MiniCPM5-2B | 79 | 3,814 | 16,133 |
 | granite-4.2-8b | 31 | 1,541 | 5,725 |
 | granite-4.2-3b | 66 | 3,001 | 13,613 |
@@ -407,22 +437,30 @@ On an NVIDIA A40:
 | GigaChat3.1-10B-A1.8B | 106 | 1,197 | 10,324 |
 | GigaChat3.1-10B-A1.8B, FP8 | 144 | 2,020 | 11,480 |
 | Youtu-LLM-2B | 113 | 4,581 | 19,972 |
+| Trinity-Nano-Preview | 126 | 1,725 | 19,959 |
+| Ling-mini-2.0 | 172 | 1,591 | 14,213 |
 | Apertus-8B-Instruct-2509 | 38 | 1,965 | 6,770 |
 | Hunyuan-0.5B-Instruct | 329 | 12,759 | 59,169 |
 | Hunyuan-1.8B-Instruct | 104 | 5,320 | 24,028 |
 | Hunyuan-4B-Instruct | 63 | 2,934 | 10,622 |
 | Hunyuan-7B-Instruct | 37 | 1,857 | 6,807 |
 | AFM-4.5B | 63 | 3,169 | 11,172 |
+| kanana-1.5-15.7b-a3b-instruct | 93 | 481 | 7,843 |
 | HyperCLOVAX-SEED-Think-14B | 21 | 1,016 | 3,572 |
 | EXAONE-4.0-1.2B | 179 | 8,042 | 31,570 |
 | SmolLM3-3B | 80 | 2,969 | 13,887 |
 | ERNIE-4.5-0.3B-PT | 497 | 21,146 | 94,681 |
+| Phi-tiny-MoE-instruct | 105 | 1,850 | 20,417 |
+| Phi-mini-MoE-instruct | 76 | 1,012 | 11,144 |
 | kanana-1.5-2.1b-instruct-2505 | 120 | 4,907 | 18,739 |
+| Ling-lite-1.5 | 99 | 621 | 8,523 |
 | HyperCLOVAX-SEED-Text-Instruct-0.5B | 356 | 13,222 | 52,841 |
 | Phi-4-reasoning | 21 | 1,097 | 3,767 |
 | GLM-4-9B-0414 | 32 | 1,618 | 5,696 |
 | EXAONE-Deep-2.4B | 108 | 4,698 | 19,121 |
 | EXAONE-Deep-7.8B | 39 | 1,929 | 6,644 |
+| Ling-lite | 99 | 620 | 8,502 |
+| Moonlight-16B-A3B-Instruct | 86 | 665 | 8,614 |
 | Phi-4-mini-instruct | 70 | 3,319 | 13,004 |
 | NVIDIA-Nemotron-3-Nano-4B | 63 | 1,678 | 8,165 |
 | gemma-4-E4B-it | 47 | 2,206 | 9,090 |

@@ -9,7 +9,7 @@ models:
     parameters: 15B
     context: 524288
     experts: 160
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268
       q8_0: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/blob/b88a7997e986940c7c55bb6f584ff73d2322ae66/MiniCPM5-15B-A2.5B-Q8_0.gguf

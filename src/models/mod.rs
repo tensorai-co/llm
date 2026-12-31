@@ -12,8 +12,10 @@ use crate::{
     weights::{Names, Weights},
 };
 
+mod afmoe;
 mod apertus;
 mod arcee;
+mod bailing_moe;
 mod deepseek_v3;
 mod ernie4_5;
 mod exaone;
@@ -35,14 +37,18 @@ mod lfm2;
 mod lfm2_moe;
 mod lfm3;
 mod llama;
+mod mellum;
+mod minicpm5_moe;
 mod ministral3;
 mod mistral;
+mod mixtral;
 mod nemotron_h;
 mod olmo2;
 mod olmo3;
 mod olmo_hybrid;
 mod olmoe;
 mod phi3;
+mod phimoe;
 mod qwen2;
 mod qwen3;
 mod qwen3_5;
@@ -72,12 +78,14 @@ pub struct ModelKind {
 
 /// All kinds of models that `llm` can open.
 pub const MODELS: &[ModelKind] = &[
+    afmoe::MODEL,
     apertus::MODEL,
     arcee::MODEL,
+    bailing_moe::MODEL,
     deepseek_v3::MODEL,
     ernie4_5::MODEL,
-    exaone::MODEL,
     exaone4::MODEL,
+    exaone::MODEL,
     falcon_h1::MODEL,
     flex_olmo::MODEL,
     gemma4::MODEL,
@@ -95,14 +103,18 @@ pub const MODELS: &[ModelKind] = &[
     lfm2_moe::MODEL,
     lfm3::MODEL,
     llama::MODEL,
+    mellum::MODEL,
+    minicpm5_moe::MODEL,
     ministral3::MODEL,
     mistral::MODEL,
+    mixtral::MODEL,
     nemotron_h::MODEL,
     olmo2::MODEL,
     olmo3::MODEL,
     olmo_hybrid::MODEL,
     olmoe::MODEL,
     phi3::MODEL,
+    phimoe::MODEL,
     qwen2::MODEL,
     qwen3::MODEL,
     qwen3_5::MODEL,

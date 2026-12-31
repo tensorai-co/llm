@@ -1,5 +1,5 @@
 use nn::Device;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::{
     Result,
@@ -96,36 +96,11 @@ fn kinds(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Vec<
     }
 
     let window = settings.size("sliding_window")?;
-    let [full, near] = ropes(settings, sizes, device)?;
+    let [full, near] = Rope::read_both(settings, sizes, device)?;
     let kinds = types.iter().map(|kind| match kind.as_str() {
         "sliding_attention" => Ok(attention(Some(near.clone()), Some(window))),
         "full_attention" => Ok(attention(Some(full.clone()), None)),
         other => Err(unknown_layer(other)),
     });
     kinds.collect()
-}
-
-/// For layers that see all positions, and for the others. Only the first ones turn slower
-/// for long texts.
-fn ropes(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<[Rope; 2]> {
-    const NAME: &str = "rope_parameters";
-    let mut groups = match settings.optional::<Map<String, Value>>(NAME)? {
-        Some(groups) => groups,
-        None => {
-            // The older form has one group, and the same base for all layers.
-            let base: Value = settings.required("rope_theta")?;
-            let scaling: Option<Map<String, Value>> = settings.optional("rope_scaling")?;
-            let mut full = scaling.unwrap_or_default();
-            full.insert("rope_theta".into(), base.clone());
-            let near = serde_json::json!({ "rope_theta": base });
-            let groups = [("full_attention", full.into()), ("sliding_attention", near)];
-            let groups = groups.map(|(name, group): (&str, Value)| (name.to_owned(), group));
-            groups.into_iter().collect()
-        }
-    };
-    let mut rope = |kind| {
-        settings.default(NAME, groups.remove(kind).unwrap_or_default());
-        Rope::read(settings, sizes, device)
-    };
-    Ok([rope("full_attention")?, rope("sliding_attention")?])
 }

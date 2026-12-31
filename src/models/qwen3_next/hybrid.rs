@@ -6,7 +6,7 @@ use crate::{
     decoder::{FeedForward, Mixer},
     layers::{
         Attention, AttentionConfig, Experts, ExpertsConfig, Gated, GatedDelta, GatedDeltaConfig,
-        Inputs, Rope,
+        Gates, Inputs, Rope,
     },
     weights::Weights,
 };
@@ -89,7 +89,7 @@ impl Config {
                 bias,
                 output_bias: bias,
                 norm: Some(sizes.norm),
-                gated: true,
+                gates: Some(Gates::Queries),
                 ..AttentionConfig::new(&sizes, rope)
             },
             linear: GatedDeltaConfig::read(&mut settings, &sizes, inputs)?,

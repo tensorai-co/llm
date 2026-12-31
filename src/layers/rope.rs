@@ -1,6 +1,7 @@
 use std::f64::consts::PI;
 
 use nn::{Device, Embedding, Tensor, affine, mul, rope, rope_interleaved};
+use serde_json::{Map, Value};
 
 use crate::{
     Error, Result,
@@ -86,6 +87,31 @@ impl Rope {
             rest,
             sharpness,
         })
+    }
+
+    /// For layers that see all positions, and for those with a window. Only the first ones
+    /// turn slower for long texts.
+    pub fn read_both(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<[Self; 2]> {
+        const NAME: &str = "rope_parameters";
+        let mut groups = match settings.optional::<Map<String, Value>>(NAME)? {
+            Some(groups) => groups,
+            None => {
+                // The older form has one group, and the same base for all layers.
+                let base: Value = settings.required("rope_theta")?;
+                let scaling: Option<Map<String, Value>> = settings.optional("rope_scaling")?;
+                let mut full = scaling.unwrap_or_default();
+                full.insert("rope_theta".into(), base.clone());
+                let near = serde_json::json!({ "rope_theta": base });
+                let groups = [("full_attention", full.into()), ("sliding_attention", near)];
+                let groups = groups.map(|(name, group): (&str, Value)| (name.to_owned(), group));
+                groups.into_iter().collect()
+            }
+        };
+        let mut rope = |kind| {
+            settings.default(NAME, groups.remove(kind).unwrap_or_default());
+            Self::read(settings, sizes, device)
+        };
+        Ok([rope("full_attention")?, rope("sliding_attention")?])
     }
 
     /// For models with different settings for some of the layers.

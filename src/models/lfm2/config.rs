@@ -4,7 +4,7 @@ use serde_json::Value;
 use crate::{
     Error, Result,
     config::{Settings, Sizes, unknown_layer},
-    layers::{AttentionConfig, ExpertsConfig, Rope, RouterConfig, Shares},
+    layers::{AttentionConfig, ExpertsConfig, Gates, Rope, RouterConfig, Shares},
 };
 
 /// How a layer looks at other positions.
@@ -94,7 +94,7 @@ fn kinds(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Vec<
     let gated_heads = settings.optional("use_attention_gate")?;
     let attention = |rope, window| AttentionConfig {
         norm: Some(sizes.norm),
-        gated_heads: gated_heads.unwrap_or(false),
+        gates: gated_heads.unwrap_or(false).then_some(Gates::Heads),
         window,
         ..AttentionConfig::new(sizes, rope)
     };

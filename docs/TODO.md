@@ -27,19 +27,16 @@ Where work stopped on 2026-12-31, in the order to go on.
 5. **`deepseek_v32` and `deepseek_v4`,** the newer models from DeepSeek. Each is far
    too large for one GPU, so only the first layers can be compared. The attention with
    compressed keys and values is there (`layers::LatentAttention`). New is a small index
-   that picks the keys to look at, and Qwen4 has one, too. After that, Microsoft's
-   models with experts (`phimoe`).
+   that picks the keys to look at, and Qwen4 has one, too.
 6. **Mistral Small 4** (`mistral4`) and the larger Mistral models. NVIDIA's NVFP4 weights,
    with 4 bits, and its `nemotron_flash`, `dory` and `dory2`. Ai2's `olmicro`,
    for which Transformers has no code to compare with.
-7. **`tiktoken.model`.** Moonlight-16B-A3B is of the type `deepseek_v3`, but has only this
-   file for its tokenizer. That is work for `tokenizer`.
-8. **More small models:** with experts, Trinity, Mellum 2.1, MiniCPM5 15B, Ling and Kanana 1.5
-   15.7B. With new kinds of layers, Jamba 2, Zaya, BitNet and Falcon-E. Spark, K2 Horizon,
-   MiniCPM4, Nanbeige4.2 and MiMo need another way to compare them, because Transformers has
-   no code of its own for them.
-9. **Larger models of types that work:** EXAONE 4.0 32B, GLM-4 32B and Apertus 70B. They should run,
-   but nobody has tried it.
+7. **Small models with new kinds of layers:** Jamba 2, BitNet, Falcon-E, Ling 3.0 Tiny, ZAYA1,
+   Nemotron Labs Dory and Bienenelfe.
+8. **Small models without code in Transformers,** which need another way to compare them: Spark,
+   K2 Horizon, MiniCPM4, Nanbeige4.2, PLaMo and MiMo.
+9. **Larger models of types that work:** EXAONE 4.0 32B, GLM-4 32B, Apertus 70B, Trinity Mini 26B,
+   Trinity Large and the larger Ling 1.5 and 2.0 models. They should run, but nobody has tried it.
 
 **Tips for the GPU machine:** check the settings of a model with its `config.json` before
 downloading it. Download the next model while the last one is compared, and keep the files

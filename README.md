@@ -241,7 +241,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 |---|---|
 | AFM 4.5B from Arcee | `arcee` |
 | Apertus | `apertus` |
-| DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 | `deepseek_v3` |
+| DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 and Moonlight | `deepseek_v3` |
 | ERNIE 4.5, without experts | `ernie4_5` |
 | EXAONE Deep | `exaone` |
 | EXAONE 4.0, also in FP8 | `exaone4` |
@@ -258,10 +258,14 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Hunyuan, without experts, also in FP8 | `hunyuan_v1_dense` |
 | HyperCLOVA X Think | `hyperclovax` |
 | InternLM3 | `internlm3` |
+| Kanana 1.5 with experts | `mixtral` |
 | LFM2 and LFM2.5 | `lfm2` |
 | The same with experts, also in FP8 | `lfm2_moe` |
 | LFM3 | `lfm3` |
+| Ling, with experts | `bailing_moe` |
 | Llama 3, and others with the same layout | `llama` |
+| Mellum 2.1 | `mellum` |
+| MiniCPM5 with experts | `minicpm5_moe` |
 | Ministral 3 and Devstral 2, also in FP8 | `ministral3` |
 | Mistral Small 3 and Magistral Small | `mistral` |
 | Nemotron 3 and Nemotron Nano 2, also in FP8 | `nemotron_h` |
@@ -270,6 +274,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Olmo Hybrid | `olmo_hybrid` |
 | OLMoE | `olmoe` |
 | Phi-4-mini and Phi-4-reasoning | `phi3` |
+| Phi-tiny-MoE and Phi-mini-MoE | `phimoe` |
 | Qwen3.5, Qwen3.6 and Qwen3.8, also in FP8 | `qwen3_5` |
 | The same with experts | `qwen3_5_moe` |
 | Qwen3-Next and Qwen3-Coder-Next, also in FP8 | `qwen3_next` |
@@ -277,6 +282,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Qwen3 with experts, also in FP8 | `qwen3_moe` |
 | QwQ, and Qwen2.5 before it | `qwen2` |
 | SmolLM3 | `smollm3` |
+| Trinity Nano | `afmoe` |
 | Youtu-LLM | `youtu` |
 
 [The list](docs/publishers/README.md) has the names of all models and versions.

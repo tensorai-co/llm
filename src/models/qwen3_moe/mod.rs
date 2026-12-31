@@ -8,8 +8,7 @@ use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
-    decoder::FeedForward,
-    layers::{Attention, Experts, Gated},
+    layers::{Attention, Experts},
     weights::{Names, Weights},
 };
 
@@ -34,12 +33,9 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
         let attention = format!("{name}.self_attn");
         let attention = Attention::open(weights, &attention, config.attention.clone())?;
         let mlp = format!("{name}.mlp");
-        let feed_forward: Box<dyn FeedForward> = if config.plain_layers.contains(&index) {
-            let hidden = config.sizes.hidden;
-            Box::new(Gated::open(weights, &mlp, hidden, config.inner)?)
-        } else {
-            Box::new(Experts::open(weights, &mlp, &config.experts)?)
-        };
+        let has_experts = !config.plain_layers.contains(&index);
+        let experts = &config.experts;
+        let feed_forward = Experts::open_some(weights, &mlp, has_experts, config.inner, experts)?;
         Ok((Box::new(attention), feed_forward))
     })
 }

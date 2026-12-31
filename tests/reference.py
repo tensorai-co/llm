@@ -4,7 +4,8 @@
     python tests/reference.py real FOLDER TEXT OUT    # a published model
     python tests/reference.py layers FOLDER TEXT OUT  # one that is larger than the memory
 
-Needs torch, transformers and safetensors.
+Needs torch, transformers and safetensors. Ling needs a newer version of transformers than
+5.27.
 """
 
 import json
@@ -13,11 +14,13 @@ import sys
 import tempfile
 from functools import partial
 from pathlib import Path
+from types import MethodType
 
 import torch
 from safetensors import safe_open
 from safetensors.torch import load_file, save_file
 from transformers import (
+    AfmoeConfig,
     ApertusConfig,
     ArceeConfig,
     AutoConfig,
@@ -46,7 +49,10 @@ from transformers import (
     Lfm3Config,
     LlamaConfig,
     Ministral3Config,
+    MellumConfig,
+    MiniCPM5MoeConfig,
     MistralConfig,
+    MixtralConfig,
     Mxfp4Config,
     NemotronHConfig,
     Olmo2Config,
@@ -54,6 +60,7 @@ from transformers import (
     OlmoeConfig,
     OlmoHybridConfig,
     Phi3Config,
+    PhimoeConfig,
     Qwen2Config,
     Qwen3_5MoeTextConfig,
     Qwen3_5TextConfig,
@@ -66,6 +73,11 @@ from transformers import (
 from transformers.integrations.mxfp4 import convert_moe_packed_tensors
 from transformers.models.falcon_h1.modeling_falcon_h1 import compute_mup_vector
 
+try:
+    from transformers import BailingMoeConfig
+except ImportError:  # up to version 5.27
+    BailingMoeConfig = None
+
 # Transformers refuses a hidden size that is not a multiple of the number of heads, even if
 # `head_dim` is there, as in Kanana 1.5 2.1B. Its layers can have any size.
 LlamaConfig.__class_validators__ = [
@@ -73,6 +85,13 @@ LlamaConfig.__class_validators__ = [
     for check in LlamaConfig.__class_validators__
     if check.__name__ != "validate_architecture"
 ]
+# Transformers has only Ling 2. `ling_1` does the rest.
+if BailingMoeConfig:
+    BailingMoeConfig.__class_validators__ = [
+        check
+        for check in BailingMoeConfig.__class_validators__
+        if check.__name__ != "validate_architecture"
+    ]
 
 
 def without(sizes, name):
@@ -128,6 +147,16 @@ WINDOW = dict(
     num_hidden_layers=3,
     layer_types=["full_attention", "sliding_attention", "full_attention"],
     sliding_window=8,
+)
+
+
+# What Ling 1 does without a setting for it
+LING_1 = dict(
+    n_group=1,
+    topk_group=1,
+    routed_scaling_factor=1.0,
+    partial_rotary_factor=1.0,
+    use_qk_norm=False,
 )
 
 
@@ -373,6 +402,18 @@ def tencent_names(weights):
 
 # The settings, and how the files differ from what Transformers would write
 TINY = {
+    "afmoe": (
+        AfmoeConfig(
+            **SIZES | EXPERTS | WINDOW,
+            num_dense_layers=1,
+            num_experts=6,
+            num_shared_experts=2,
+            moe_intermediate_size=32,
+            route_scale=1.5,
+            mup_enabled=True,
+        ),
+        None,
+    ),
     "apertus": (
         ApertusConfig(**SIZES, pad_token_id=None),
         None,
@@ -624,6 +665,38 @@ TINY = {
         ),
         None,
     ),
+    "mellum": (
+        MellumConfig(
+            **SIZES | EXPERTS | WINDOW,
+            num_experts=6,
+            moe_intermediate_size=32,
+            norm_topk_prob=True,
+            mlp_layer_types=["sparse", "dense", "sparse"],
+            rope_parameters={
+                "full_attention": {
+                    "rope_type": "yarn",
+                    "rope_theta": 10000.0,
+                    "factor": 4.0,
+                    "original_max_position_embeddings": 32,
+                    "beta_fast": 32.0,
+                    "beta_slow": 1.0,
+                },
+                "sliding_attention": {"rope_type": "default", "rope_theta": 100.0},
+            },
+        ),
+        None,
+    ),
+    "minicpm5_moe": (
+        MiniCPM5MoeConfig(
+            **SIZES | EXPERTS,
+            pad_token_id=None,
+            n_routed_experts=6,
+            n_shared_experts=2,
+            moe_intermediate_size=32,
+            routed_scaling_factor=1.5,
+        ),
+        None,
+    ),
     "ministral3": (
         Ministral3Config(
             **SIZES,
@@ -642,6 +715,14 @@ TINY = {
         nested_before,
     ),
     "mistral": (MistralConfig(**SIZES, sliding_window=None), nested_before),
+    "mixtral": (
+        MixtralConfig(
+            **SIZES | EXPERTS,
+            num_local_experts=6,
+            sliding_window=None,
+        ),
+        None,
+    ),
     "nemotron_h": (
         NemotronHConfig(
             **without(SIZES | EXPERTS, "num_hidden_layers"),
@@ -711,6 +792,18 @@ TINY = {
         ),
         None,
     ),
+    "phimoe": (
+        PhimoeConfig(
+            **without(SIZES, "head_dim"),
+            num_experts_per_tok=2,
+            num_local_experts=6,
+            attention_bias=True,
+            lm_head_bias=True,
+            sliding_window=8,
+            router_jitter_noise=0.3,
+        ),
+        None,
+    ),
     "qwen2": (Qwen2Config(**without(SIZES, "head_dim")), None),
     "qwen3": (Qwen3Config(**SIZES), None),
     "qwen3_5": (Qwen3_5TextConfig(**SIZES | LINEAR), nested),
@@ -746,6 +839,74 @@ TINY = {
         None,
     ),
 }
+
+
+if BailingMoeConfig:
+    LING = SIZES | EXPERTS | dict(
+        n_routed_experts=12,
+        n_shared_experts=2,
+        moe_intermediate_size=32,
+        pad_token_id=None,
+    )
+    TINY["bailing_moe"] = (
+        BailingMoeConfig(
+            **LING,
+            n_group=4,
+            topk_group=2,
+            first_k_dense_replace=1,
+            routed_scaling_factor=1.5,
+        ),
+        None,
+    )
+    TINY["bailing_moe_1"] = (
+        BailingMoeConfig(
+            **LING | LING_1 | dict(head_dim=8), first_k_dense_replace=0, norm_head=True
+        ),
+        None,
+    )
+
+
+def ling_settings(config):
+    """The names that Ant Group uses."""
+    rope = config.pop("rope_parameters")
+    config["rope_theta"] = rope["rope_theta"]
+    names = {
+        "attention_bias": "use_qkv_bias",
+        "n_routed_experts": "num_experts",
+        "n_shared_experts": "num_shared_experts",
+    }
+    for name, new in names.items():
+        if name in config:
+            config[new] = config.pop(name)
+    if config["use_qk_norm"]:
+        config["score_function"] = "sigmoid"
+        config["partial_rotary_factor"] = rope["partial_rotary_factor"]
+        return config
+    return {name: value for name, value in config.items() if name not in [*LING_1, "head_dim"]}
+
+
+def ling_1(model):
+    """Changes Ling 2 to Ling 1, which chooses experts with a `softmax`. This follows the code
+    that Ant Group published with the model."""
+
+    def choose(self, x):
+        scores = x.view(-1, x.shape[-1]).float() @ self.weight.float().T
+        shares, experts = scores.softmax(-1).topk(self.top_k, dim=-1)
+        return scores, shares / shares.sum(-1, keepdim=True), experts
+
+    for part in model.modules():
+        if type(part).__name__.endswith("TopkRouter"):
+            part.forward = MethodType(choose, part)
+    long_head(model)
+    return model
+
+
+def long_head(model):
+    """Ling-lite makes each column of the head one long."""
+    if getattr(model.config, "norm_head", False):
+        weight = model.lm_head.weight.data
+        long = weight.float().norm(dim=0, keepdim=True).clamp(min=1e-7)
+        model.lm_head.weight.data = (weight.float() / long).to(weight.dtype)
 
 
 def scores(model, tokens):
@@ -804,13 +965,41 @@ def tiny(*names):
             elif settings:
                 config["quantization_config"] = settings
             (folder / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+        if model.config.model_type == "bailing_moe":
+            file = folder / "config.json"
+            config = ling_settings(json.loads(file.read_text()))
+            file.write_text(json.dumps(config, indent=2) + "\n")
+            if not model.config.use_qk_norm:
+                ling_1(model)
+                file = folder / "model.safetensors"
+                weights = load_file(file)
+                weights = {key: weights[key] for key in weights if "expert_bias" not in key}
+                save_file(weights, file, {"format": "pt"})
         tokens = torch.randint(0, SIZES["vocab_size"], (40,))
         found = {"tokens": tokens.int(), "scores": scores(model, tokens)}
         save_file(found, folder / "expected.data")
 
 
+# How Kimi and Moonlight cut text into words. Their files say it only in Python code, which
+# does not run here.
+KIMI = (
+    r"[\p{Han}]+"
+    r"|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]*[\p{Ll}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?"
+    r"|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]+[\p{Ll}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?"
+    r"|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+"
+)
+
+
 def read_tokens(folder, text):
     text = Path(text).read_text()
+    file = Path(folder, "tiktoken.model")
+    if file.exists():
+        import tiktoken
+        from tiktoken.load import load_tiktoken_bpe
+
+        ranks = load_tiktoken_bpe(str(file))
+        encoding = tiktoken.Encoding("kimi", pat_str=KIMI, mergeable_ranks=ranks, special_tokens={})
+        return encoding.encode(text)
     file = Path(folder, "tokenizer.model")
     if file.exists() and not Path(folder, "tokenizer.json").exists():
         # Transformers cannot read all of these.
@@ -839,6 +1028,8 @@ def real(folder, text, out):
             quantization_config=plain,
             device_map="auto",  # what does not fit on the GPU stays on the CPU
         )
+        if model.config.model_type == "bailing_moe" and not model.config.use_qk_norm:
+            ling_1(model)
         found[name] = scores(model.eval(), tokens)
         del model
     save_file(found, out)
@@ -846,7 +1037,11 @@ def real(folder, text, out):
 
 def open_config(folder):
     settings = json.loads(Path(folder, "config.json").read_text())
-    if settings.get("routed_scaling_factor") == 1:
+    if settings["model_type"] == "bailing_moe" and "score_function" not in settings:
+        settings["head_dim"] = settings["hidden_size"] // settings["num_attention_heads"]
+        settings |= LING_1
+        config = AutoConfig.for_model(**settings)
+    elif settings.get("routed_scaling_factor") == 1:
         # Transformers does not accept this as a whole number.
         settings["routed_scaling_factor"] = 1.0
         config = AutoConfig.for_model(**settings)
@@ -869,6 +1064,19 @@ def common(name):
     for part, new in {"input": "gate_up", "output": "down"}.items():
         old = f"block_sparse_moe.{part}_linear.weight"
         name = name.replace(old, f"block_sparse_moe.experts.{new}_proj")
+    # Ling
+    ling = {
+        "dense": "o_proj",
+        "query_key_value": "query_key_value",
+        "query_layernorm": "q_norm",
+        "key_layernorm": "k_norm",
+    }
+    for old, new in ling.items():
+        name = name.replace(f".attention.{old}.", f".self_attn.{new}.")
+    name = name.replace("model.word_embeddings.", "model.embed_tokens.")
+    name = name.replace(".mlp.gate.expert_bias", ".mlp.gate.e_score_correction_bias")
+    # Mixtral
+    name = re.sub(r"\.block_sparse_moe\.(gate\.|experts\.\d)", r".mlp.\1", name)
     return name.replace(".router.layer.", ".router.")
 
 
@@ -939,8 +1147,17 @@ def layers(folder, text, out, device="cuda"):
         weights += [pair for pair in module.named_buffers() if prefix + pair[0] in where]
         for name, target in weights:
             name = prefix + name
+            if name not in where:  # MiniCPM5
+                name = name.replace(".q_gate_proj.", ".q_proj.")
+            joined = re.sub(r"\.[qkv]_proj\.", ".query_key_value.", name)
             if name in where:
                 pairs = [(target.data, read(name))]
+            elif joined in where:  # Ling has the three in one weight, one below the other
+                rows = len(target)
+                weight = read(joined)
+                first = {"q": 0, "k": len(weight) - 2 * rows, "v": len(weight) - rows}
+                first = first[name.split("_proj")[0][-1]]
+                pairs = [(target.data, weight[first : first + rows])]
             else:
                 pairs = ((to, expert(name, i)) for i, to in enumerate(target.data))
             for to, weight in pairs:
@@ -962,6 +1179,8 @@ def layers(folder, text, out, device="cuda"):
         )
         with torch.device("meta"):
             model = AutoModelForCausalLM.from_config(config, **options).eval()
+        if config.model_type == "bailing_moe" and not config.use_qk_norm:
+            ling_1(model)
         for place, rope in list(model.model.named_modules()):
             if type(rope).__name__.endswith("RotaryEmbedding"):
                 model.model.set_submodule(place, type(rope)(config=rope.config).to(device))
@@ -970,6 +1189,7 @@ def layers(folder, text, out, device="cuda"):
                 fill(part, f"model.{name}.", dtype)
         head = "lm_head." if "lm_head.weight" in where else "model.embed_tokens."
         fill(model.lm_head, head, dtype)
+        long_head(model)  # again, because the weights are only there now
         for i, layer in enumerate(model.model.layers):
             prefix = f"model.layers.{i}."
             before = lambda layer, _, prefix=prefix: fill(layer, prefix, dtype)

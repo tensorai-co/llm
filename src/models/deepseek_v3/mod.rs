@@ -8,8 +8,7 @@ use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
-    decoder::FeedForward,
-    layers::{Experts, Gated, LatentAttention},
+    layers::{Experts, LatentAttention},
     weights::{Names, Weights},
 };
 
@@ -33,6 +32,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-bf16/tree/189fff27a1dee68473960c3d5bca53e0e07a3191",
         "https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B/tree/99ef74e635fb6bf2509ff52760818ea10e8f72c8",
         "https://huggingface.co/ByteDance-Seed/academic-ds-9B/tree/2a205727f616995ad4aba57806f8e2d0d2f28743",
+        "https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct/tree/4e735b07a89f73647dfab71ab91b840f362ede5b",
     ],
     build,
     gguf: Some(Names {
@@ -50,18 +50,15 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
         let index = config.sizes.layers + index;
         weights.ignore_parts(&[&format!("model.layers.{index}.")]);
     }
-    let hidden = config.sizes.hidden;
     Decoder::build(&config.sizes, weights, |index, layer| {
         let name = format!("{layer}.self_attn");
         // The same can be found from the settings.
         weights.ignore(&format!("{name}.rotary_emb.inv_freq"));
         let attention = LatentAttention::open(weights, &name, config.attention.clone())?;
         let name = format!("{layer}.mlp");
-        let feed_forward: Box<dyn FeedForward> = if index < config.first {
-            Box::new(Gated::open(weights, &name, hidden, config.inner)?)
-        } else {
-            Box::new(Experts::open(weights, &name, &config.experts)?)
-        };
+        let has_experts = index >= config.first;
+        let experts = &config.experts;
+        let feed_forward = Experts::open_some(weights, &name, has_experts, config.inner, experts)?;
         Ok((Box::new(attention), feed_forward))
     })
 }

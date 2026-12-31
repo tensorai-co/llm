@@ -4,13 +4,15 @@ mod gguf;
 use std::{cell::RefCell, collections::BTreeSet, ops::Range, path::Path};
 
 use nn::{
-    DType, Device, Embedding, Format, Linear, Quantized, RmsNorm, Tensor, Weight, affine, exp,
+    DType, Device, Embedding, Format, LayerNorm, Linear, Quantized, RmsNorm, Tensor, Weight,
+    affine, exp, rms_norm,
 };
 use safetensors::{Checkpoint, Dtype};
 
 use crate::{
     Error, Result,
     config::{Fp8, Norm},
+    decoder::AnyNorm,
 };
 
 pub(crate) use self::gguf::Names;
@@ -435,6 +437,25 @@ impl<'a> Weights<'a> {
             self.tensor(&name, &[size])?
         };
         Ok(RmsNorm::new(weight, norm.eps))
+    }
+
+    /// The same for either kind of norm.
+    pub fn norm(&self, name: &str, size: usize, norm: Norm) -> Result<AnyNorm> {
+        if !norm.centered {
+            return Ok(AnyNorm::Rms(self.rms_norm(name, size, norm)?));
+        }
+        let part = |part| self.tensor(&format!("{name}.{part}"), &[size]);
+        let (weight, bias) = (part("weight")?, part("bias")?);
+        Ok(AnyNorm::Layer(LayerNorm::new(weight, Some(bias), norm.eps)))
+    }
+
+    /// The same as [`linear`](Self::linear), after each column was made one long.
+    pub fn even_columns(&self, name: &str, out: usize, r#in: usize) -> Result<Linear> {
+        let weight = self.tensor_as(&format!("{name}.weight"), &[out, r#in], DType::F32)?;
+        let columns = rms_norm(&weight.transpose(0, 1)?, None, 0.0)?;
+        let scale = (out as f32).sqrt().recip();
+        let weight = affine(&columns.transpose(0, 1)?, scale, 0.0)?;
+        Ok(Linear::new(weight.cast(self.dtype)?, None))
     }
 
     /// How fast each head of a layer with states forgets, below 0. Most files have the

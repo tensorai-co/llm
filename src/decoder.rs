@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use nn::{
-    DType, Device, Embedding, Linear, Pages, RmsNorm, Tensor, add, add_rms_norm, affine, tanh,
+    DType, Device, Embedding, LayerNorm, Linear, Pages, RmsNorm, Tensor, add, add_rms_norm, affine,
+    tanh,
 };
 
 use crate::{
@@ -67,6 +68,33 @@ impl Sum {
     }
 }
 
+/// One of the two kinds of norms that models have
+pub(crate) enum AnyNorm {
+    Rms(RmsNorm),
+    Layer(LayerNorm),
+}
+
+impl AnyNorm {
+    fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
+        match self {
+            Self::Rms(norm) => norm.forward(x),
+            Self::Layer(norm) => norm.forward(x),
+        }
+    }
+
+    /// See [`Sum::normalized`].
+    fn sum(&self, x: Sum) -> nn::Result<(Tensor, Tensor)> {
+        match self {
+            Self::Rms(norm) => x.normalized(norm),
+            Self::Layer(norm) => {
+                let x = x.tensor()?;
+                let y = norm.forward(&x)?;
+                Ok((x, y))
+            }
+        }
+    }
+}
+
 impl From<Tensor> for Sum {
     fn from(x: Tensor) -> Self {
         Self { x, added: None }
@@ -121,8 +149,8 @@ pub(crate) const AFTER: [NormNames; 2] = [
 
 /// The two norms of [`NormNames`]
 struct Norms {
-    before: Option<RmsNorm>,
-    after: Option<RmsNorm>,
+    before: Option<AnyNorm>,
+    after: Option<AnyNorm>,
 }
 
 /// The layer of most models. The result of each part is added.
@@ -145,7 +173,7 @@ impl Common {
         norms: &[NormNames; 2],
         (mixer, feed_forward): Parts,
     ) -> Result<Self> {
-        let norm = |part| weights.rms_norm(&format!("{name}.{part}"), sizes.hidden, sizes.norm);
+        let norm = |part| weights.norm(&format!("{name}.{part}"), sizes.hidden, sizes.norm);
         let open = |names: NormNames| -> Result<_> {
             Ok(Norms {
                 before: names.before.map(norm).transpose()?,
@@ -169,7 +197,7 @@ impl Common {
         part: impl Fn(&Tensor) -> nn::Result<Tensor>,
     ) -> nn::Result<Sum> {
         let (x, mut y) = match &norms.before {
-            Some(norm) => x.normalized(norm)?,
+            Some(norm) => norm.sum(x)?,
             None => {
                 let x = x.tensor()?;
                 (x.clone(), x)
@@ -346,7 +374,7 @@ pub struct Decoder {
     embedding: Embedding,
     extra: Option<Box<dyn Extra>>,
     layers: Vec<Box<dyn Layer>>,
-    norm: RmsNorm,
+    norm: AnyNorm,
     head: Linear,
     factors: Factors,
     device: Device,
@@ -397,15 +425,18 @@ impl Decoder {
             // Some files have a second copy.
             weights.ignore("lm_head.weight");
             same
+        } else if sizes.even_head {
+            weights.even_columns("lm_head", vocabulary, hidden)?
         } else {
-            weights.linear("lm_head", vocabulary, hidden, false)?
+            let has_bias = weights.has("lm_head.bias");
+            weights.linear("lm_head", vocabulary, hidden, has_bias)?
         };
         let layer = |index| layer(index, &format!("model.layers.{index}"));
         Ok(Self {
             embedding,
             extra: None,
             layers: (0..sizes.layers).map(layer).collect::<Result<_>>()?,
-            norm: weights.rms_norm("model.norm", sizes.hidden, sizes.norm)?,
+            norm: weights.norm("model.norm", sizes.hidden, sizes.norm)?,
             head,
             factors: sizes.factors,
             device: weights.device().clone(),
@@ -483,7 +514,7 @@ impl Decoder {
         for (index, layer) in self.layers.iter().enumerate() {
             x = layer.forward(x, index, &step)?;
         }
-        Ok(x.normalized(&self.norm)?.1)
+        Ok(self.norm.sum(x)?.1)
     }
 
     /// How likely each token is to come next, as `[rows, vocabulary]`. Higher is

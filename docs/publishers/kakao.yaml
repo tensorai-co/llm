@@ -39,7 +39,7 @@ models:
     parameters: 15.7B
     context: 32768
     experts: 64
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/kakaocorp/kanana-1.5-15.7b-a3b-instruct/tree/df9d415c38e198149a65957cb4dec6cf2a7ba162
 

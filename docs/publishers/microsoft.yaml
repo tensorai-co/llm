@@ -19,7 +19,7 @@ models:
     parameters: 3.76B
     context: 4096
     experts: 16
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/microsoft/Phi-tiny-MoE-instruct/tree/2fe50e88d0e2a5a132563815686ea0dcc8e252b5
 
@@ -29,7 +29,7 @@ models:
     parameters: 7.65B
     context: 4096
     experts: 16
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/microsoft/Phi-mini-MoE-instruct/tree/f620b32c0d3e8f7e76f57ccdaa88e0df8bc8bfcd
 

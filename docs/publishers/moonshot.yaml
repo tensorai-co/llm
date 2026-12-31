@@ -80,6 +80,6 @@ models:
     parameters: 16B
     context: 8192
     experts: 64
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct/tree/4e735b07a89f73647dfab71ab91b840f362ede5b

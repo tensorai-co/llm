@@ -11,6 +11,17 @@ use crate::{
     weights::Weights,
 };
 
+/// How each position decides how much of each result to keep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Gates {
+    /// The gates of each head come after its query, from the same layer.
+    Queries,
+    /// The same number of gates, from a layer of their own
+    Values,
+    /// One for each head, from a layer of their own
+    Heads,
+}
+
 /// What differs between models in [`Attention`].
 #[derive(Clone)]
 pub(crate) struct AttentionConfig {
@@ -30,10 +41,7 @@ pub(crate) struct AttentionConfig {
     pub norm_after_rope: bool,
     /// Whether that is over all heads together, and not over each one
     pub joint_norm: bool,
-    /// Whether each position also decides how much of each result to keep
-    pub gated: bool,
-    /// The same with one number for each head, from a layer of its own
-    pub gated_heads: bool,
+    pub gates: Option<Gates>,
     /// How many of the last positions each one sees; the default is all of them
     pub window: Option<usize>,
     /// Multiplies the product of queries and keys. The default depends on the size of
@@ -56,8 +64,7 @@ impl AttentionConfig {
             norm: None,
             norm_after_rope: false,
             joint_norm: false,
-            gated: false,
-            gated_heads: false,
+            gates: None,
             window: None,
             scale: None,
             sinks: false,
@@ -87,13 +94,16 @@ impl Attention {
         } = config;
         let results = config.heads * head_dim;
         let keys = config.key_heads * head_dim;
-        // The gate of each head comes after its query.
-        let queries = results * if config.gated { 2 } else { 1 };
+        let after_queries = config.gates == Some(Gates::Queries);
+        let queries = results * if after_queries { 2 } else { 1 };
         let name = |part: &str| format!("{name}.{part}");
         let mut inputs = vec![("q_proj", queries), ("k_proj", keys), ("v_proj", keys)];
-        if config.gated_heads {
-            inputs.push(("g_proj", config.heads));
-        }
+        let own_gates = match config.gates {
+            Some(Gates::Heads) => Some(config.heads),
+            Some(Gates::Values) => Some(results),
+            Some(Gates::Queries) | None => None,
+        };
+        inputs.extend(own_gates.map(|gates| ("g_proj", gates)));
         let inputs: Vec<_> = inputs
             .iter()
             .map(|&(part, out)| (name(part), out))
@@ -101,7 +111,7 @@ impl Attention {
         // The gates are small, so they may have more bits than the rest.
         let mut joined = &inputs[..];
         let mut gate = None;
-        if let (true, Some((last, others))) = (config.gated_heads, inputs.split_last())
+        if let (true, Some((last, others))) = (own_gates.is_some(), inputs.split_last())
             && !weights.can_join(&inputs)
         {
             joined = others;
@@ -144,27 +154,29 @@ impl Mixer for Attention {
             heads,
             key_heads,
             head_dim,
-            gated,
+            gates,
             ..
         } = self.config;
         let length = x.shape()[0];
-        let queries = heads * if gated { 2 } else { 1 };
+        let after_queries = gates == Some(Gates::Queries);
+        let queries = heads * if after_queries { 2 } else { 1 };
         let mut all = self.input.forward(x)?;
         let mut gate = None;
-        if self.config.gated_heads {
+        if let Some(kind @ (Gates::Heads | Gates::Values)) = gates {
             let size = (queries + 2 * key_heads) * head_dim;
+            let each = if kind == Gates::Heads { 1 } else { head_dim };
             let gates = match &self.gate {
                 Some(layer) => layer.forward(x)?,
-                None => all.slice(1, size..size + heads)?,
+                None => all.slice(1, size..size + heads * each)?,
             };
-            gate = Some(gates.reshape([1, length, heads, 1])?);
+            gate = Some(gates.reshape([1, length, heads, each])?);
             all = all.slice(1, 0..size)?;
         }
         let all = all.reshape([1, length, queries + 2 * key_heads, head_dim])?;
         let part = |start, count| all.slice(2, start..start + count);
 
         let mut q = part(0, queries)?;
-        if gated {
+        if after_queries {
             let both = q.reshape([1, length, heads, 2 * head_dim])?;
             q = both.slice(3, 0..head_dim)?;
             gate = Some(both.slice(3, head_dim..2 * head_dim)?);

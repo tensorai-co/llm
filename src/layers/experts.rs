@@ -1,8 +1,8 @@
 use nn::{DType, Linear, Tensor, add, add_gated, softmax, top_k};
 
-use super::{Activation, Gated, Router, RouterConfig, TwoLayers, mixture, share_out};
+use super::{Activation, Gated, Pair, Router, RouterConfig, TwoLayers, mixture, share_out};
 use crate::{
-    Result,
+    Error, Result,
     config::{Settings, Sizes},
     decoder::FeedForward,
     weights::Weights,
@@ -17,6 +17,8 @@ pub(crate) enum Shares {
     All,
     /// See [`Router`]
     Router(RouterConfig),
+    /// See [`Pair`]. This is its limit.
+    Pair(f32),
 }
 
 /// What differs between models in [`Experts`].
@@ -64,6 +66,7 @@ enum Choice {
     Chosen(Linear, usize),
     All(Linear, usize),
     Router(Box<Router>),
+    Pair(Linear, Pair),
 }
 
 /// Many small [`Gated`] layers, of which each position uses a few.
@@ -76,6 +79,22 @@ pub(crate) struct Experts {
 }
 
 impl Experts {
+    /// For models where only some of the layers have experts. The others are [`Gated`], with
+    /// `inner` values between their two layers.
+    pub fn open_some(
+        weights: &Weights,
+        name: &str,
+        has_experts: bool,
+        inner: usize,
+        config: &ExpertsConfig,
+    ) -> Result<Box<dyn FeedForward>> {
+        Ok(if has_experts {
+            Box::new(Self::open(weights, name, config)?)
+        } else {
+            Box::new(Gated::open(weights, name, config.hidden, inner)?)
+        })
+    }
+
     pub fn open(weights: &Weights, name: &str, config: &ExpertsConfig) -> Result<Self> {
         let ExpertsConfig {
             hidden,
@@ -114,6 +133,13 @@ impl Experts {
                 let sizes = [count, hidden];
                 let router = Router::open(weights, &gate, sizes, per_token, router)?;
                 Choice::Router(Box::new(router))
+            }
+            Shares::Pair(limit) => {
+                if per_token != 2 {
+                    let message = "`num_experts_per_tok` has to be 2 for this model";
+                    return Err(Error::Config(message.into()));
+                }
+                Choice::Pair(scores()?, Pair::new(count, limit, weights.device())?)
             }
         };
         Ok(Self {
@@ -193,6 +219,11 @@ impl FeedForward for Experts {
             }
             Choice::Router(router) => {
                 let (experts, shares) = router.forward(x)?;
+                share_out(x, &experts, &shares, run)?
+            }
+            Choice::Pair(scores, pair) => {
+                let scores = scores.forward(x)?.cast(DType::F32)?;
+                let (experts, shares) = pair.forward(&scores)?;
                 share_out(x, &experts, &shares, run)?
             }
         };

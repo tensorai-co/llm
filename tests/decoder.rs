@@ -374,6 +374,11 @@ fn reads_the_settings_of_exaone_in_both_forms() {
 }
 
 #[test]
+fn reads_the_first_version_of_ling() {
+    Copy::new("bailing_moe_1").check("bailing_moe_1");
+}
+
+#[test]
 fn checks_the_text_part_of_a_larger_model() {
     let copy = |name: &str, value: Value| {
         let mut copy = Copy::new("qwen3_5");

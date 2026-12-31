@@ -352,6 +352,8 @@ pub(crate) struct Norm {
     pub eps: f32,
     /// Whether the files say how far each weight is from 1
     pub from_one: bool,
+    /// Whether they also subtract the mean, and add a bias
+    pub centered: bool,
 }
 
 /// The settings that all models have.
@@ -368,6 +370,8 @@ pub(crate) struct Sizes {
     pub norm: Norm,
     /// Whether the embedding is also the head
     pub tied: bool,
+    /// Whether each column of the head is made one long
+    pub even_head: bool,
     pub factors: Factors,
 }
 
@@ -404,8 +408,10 @@ impl Sizes {
             norm: Norm {
                 eps: settings.required("rms_norm_eps")?,
                 from_one: false,
+                centered: false,
             },
             tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
+            even_head: false,
             factors: Factors {
                 embedding: 1.0,
                 residual: 1.0,
