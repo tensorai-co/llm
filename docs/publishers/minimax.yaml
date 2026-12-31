@@ -9,6 +9,8 @@ models:
     parameters: 220B
     context: 1048576
     experts: 128
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       mxfp8: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/tree/ce7f4df87d2e05262f5775f373dac4772f134041
@@ -19,6 +21,8 @@ models:
     parameters: 427B
     context: 1048576
     experts: 128
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/MiniMaxAI/MiniMax-M3/tree/8f11016727d9e05be3ca12d45ce8ad88ccb2bafe
@@ -30,6 +34,7 @@ models:
     parameters: 229B
     context: 204800
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2.7/tree/0a6536713b0b03f3be97494e5cf8d22f668a3164
@@ -40,6 +45,7 @@ models:
     parameters: 229B
     context: 196608
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2.5/tree/36f171c15db66576b4b40a4011eb77fe9ac770c2
@@ -51,6 +57,7 @@ models:
     parameters: 229B
     context: 196608
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2.1/tree/369ab97103ad5fa93f79081d1733529520d408fa
@@ -62,6 +69,7 @@ models:
     parameters: 229B
     context: 196608
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2/tree/2a6104622dd83ee7e424e7d218736021a56745bd
@@ -73,6 +81,7 @@ models:
     parameters: 456B
     context: 10240000
     experts: 32
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/MiniMaxAI/MiniMax-M1-80k/tree/8d1494b1a260e22040d5b9b2eb332eb44500b34d

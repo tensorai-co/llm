@@ -9,6 +9,7 @@ models:
     parameters: 710B
     context: 1048576
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-bf16/tree/886d5f3827f3858155af5663bac10fa58417e5a7
@@ -21,6 +22,7 @@ models:
     parameters: 38.3B
     context: 1048576
     experts: 192
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/ai-sage/GigaChat4-37B-A4B-bf16/tree/1d0e8225215d3f23b889c3140a1cd0b1ddb52003
@@ -33,6 +35,7 @@ models:
     parameters: 434B
     context: 262144
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/ai-sage/GigaChat3.5-432B-A28B-bf16/tree/f007703149825d1fe859cc0c51e29c7b6301a7e4
@@ -45,6 +48,7 @@ models:
     parameters: 715B
     context: 262144
     experts: 256
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-bf16/tree/39c64e29a521c9feb29001d9134f551d160e0820
@@ -57,6 +61,7 @@ models:
     parameters: 11.5B
     context: 262144
     experts: 64
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-bf16/tree/189fff27a1dee68473960c3d5bca53e0e07a3191

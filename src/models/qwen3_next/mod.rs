@@ -12,6 +12,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     compared: &[],
     build,
     gguf: None,
+    pictures: None,
     format: think,
 };
 

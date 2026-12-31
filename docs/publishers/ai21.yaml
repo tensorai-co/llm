@@ -9,6 +9,7 @@ models:
     parameters: 51.6B
     context: 262144
     experts: 16
+    capabilities: [tools]
     support: planned
     unknown_settings: [num_experts]
     versions:
@@ -20,6 +21,7 @@ models:
     type: jamba
     parameters: 3.03B
     context: 262144
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/ai21labs/AI21-Jamba2-3B/tree/525c6c8e1d9f5bddedfbdc1dbb0ade2df84230c9
@@ -29,6 +31,7 @@ models:
     type: jamba
     parameters: 3.2B
     context: 262144
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B/tree/7524370414253301341370beba35e3d549cbf5f3

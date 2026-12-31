@@ -9,6 +9,7 @@ models:
     parameters: 2780B
     context: 1048576
     experts: 896
+    input_modalities: [text, image]
     support: planned
     versions:
       mxfp4: https://huggingface.co/moonshotai/Kimi-K3.1-Pro/tree/c51ef0766d2cef8b78c972f97710245f9866c939
@@ -19,6 +20,7 @@ models:
     parameters: 2780B
     context: 1048576
     experts: 896
+    input_modalities: [text, image]
     support: planned
     versions:
       mxfp4: https://huggingface.co/moonshotai/Kimi-K3/tree/0352df43ab9ad7b90c37b473adbcdda2d4a7a66b
@@ -29,6 +31,8 @@ models:
     parameters: 1030B
     context: 262144
     experts: 384
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       int4: https://huggingface.co/moonshotai/Kimi-K2.7-Code/tree/74797c9c62378b951a1f6fcf5c4631024e9b8bef
@@ -39,6 +43,8 @@ models:
     parameters: 1030B
     context: 262144
     experts: 384
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       int4: https://huggingface.co/moonshotai/Kimi-K2.6/tree/7eb5002f6aadc958aed6a9177b7ed26bb94011bb
@@ -49,6 +55,8 @@ models:
     parameters: 1030B
     context: 262144
     experts: 384
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       int4: https://huggingface.co/moonshotai/Kimi-K2.5/tree/94b44e57fb4797fde1c1872bed70aef3c93a07f6
@@ -59,6 +67,7 @@ models:
     parameters: 49.1B
     context: 1048576
     experts: 256
+    capabilities: [tools]
     support: planned
     versions:
       bf16: https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/tree/e1df551a447157d4658b573f9a695d57658590e9
@@ -69,6 +78,7 @@ models:
     parameters: 1030B
     context: 131072
     experts: 384
+    capabilities: [tools]
     support: planned
     versions:
       fp8: https://huggingface.co/moonshotai/Kimi-K2-Instruct/tree/fd1984e2b7a3350dbf7305fe73a4ede25c14de50

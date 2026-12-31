@@ -68,6 +68,7 @@ models:
     parameters: 7.43B
     context: 32768
     layers: [full_attention, linear_attention]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/allenai/Olmo-Hybrid-Instruct-SFT-7B/tree/15ec262d91de5a2729e445a1c190c17573239a8a
@@ -78,6 +79,7 @@ models:
     parameters: 32.2B
     context: 65536
     layers: [full_attention, sliding_attention]
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/allenai/Olmo-3.1-32B-Instruct/tree/ac0587e4a7744a551c059d8cd17ba220bc940dae
@@ -90,6 +92,7 @@ models:
     parameters: 7.3B
     context: 65536
     layers: [full_attention, sliding_attention]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/allenai/Olmo-3-7B-Instruct/tree/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc

@@ -8,6 +8,7 @@ use nn::{
 use crate::{
     Error, Result, catalog,
     config::{Factors, Sizes},
+    image::{Cut, Patches},
     models,
     weights::Weights,
 };
@@ -77,7 +78,7 @@ pub(crate) enum AnyNorm {
 }
 
 impl AnyNorm {
-    fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
+    pub fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
         match self {
             Self::Rms(norm) => norm.forward(x),
             Self::Layer(norm) => norm.forward(x),
@@ -114,8 +115,20 @@ pub(crate) trait Layer: Send + Sync {
 
 /// Something that is made from the tokens once, for all layers.
 pub(crate) trait Extra: Send + Sync {
-    /// `x` is what the first layer gets.
+    /// `x` is what the first layer gets. For parts of pictures, the token is 0.
     fn forward(&self, tokens: &Tensor, x: &Tensor) -> nn::Result<Tensor>;
+}
+
+/// The part of a model that looks at pictures.
+pub(crate) trait Vision: Send + Sync {
+    /// One vector for each group of patches, as the first layer of the decoder gets them.
+    fn forward(&self, patches: &Patches) -> nn::Result<Tensor>;
+}
+
+/// Vectors of pictures, and the rows of the step that get them instead of their tokens
+pub(crate) struct Seen {
+    pub rows: Tensor,
+    pub vectors: Tensor,
 }
 
 /// Which weights normalize what a part of a layer gets, and what it gives
@@ -347,7 +360,7 @@ impl Options {
 
     /// See [`Decoder::open`].
     pub fn open(&self, name: &str) -> Result<Decoder> {
-        let files = catalog::files(name)?;
+        let (_, files) = catalog::files(name)?;
         self.open_files(files.folder, files.weights.as_deref())
     }
 
@@ -382,6 +395,7 @@ pub struct Decoder {
     device: Device,
     vocabulary: usize,
     context: usize,
+    vision: Option<(Cut, Box<dyn Vision>)>,
 }
 
 impl Decoder {
@@ -444,6 +458,7 @@ impl Decoder {
             device: weights.device().clone(),
             vocabulary: sizes.vocabulary,
             context: sizes.context,
+            vision: None,
         })
     }
 
@@ -451,6 +466,24 @@ impl Decoder {
     pub(crate) fn with_extra(mut self, extra: impl Extra + 'static) -> Self {
         self.extra = Some(Box::new(extra));
         self
+    }
+
+    /// Adds the part that looks at pictures.
+    pub(crate) fn with_vision(mut self, cut: Cut, vision: Box<dyn Vision>) -> Self {
+        self.vision = Some((cut, vision));
+        self
+    }
+
+    /// How it wants pictures, if it can read them.
+    pub(crate) fn cut(&self) -> Option<Cut> {
+        self.vision.as_ref().map(|(cut, _)| *cut)
+    }
+
+    /// Turns a picture into one vector for each group of patches.
+    pub(crate) fn look(&self, patches: &Patches) -> Result<Tensor> {
+        let missing = || Error::Input("the model cannot read pictures".into());
+        let (_, vision) = self.vision.as_ref().ok_or_else(missing)?;
+        Ok(vision.forward(patches)?)
     }
 
     /// Where the model runs.
@@ -494,10 +527,21 @@ impl Decoder {
     /// The result has one row for each token, which [`scores`](Self::scores)
     /// turns into scores. On GPUs, this does not wait for the result.
     pub fn forward(&self, tokens: &Tensor, pages: &Pages, cache: &Cache) -> Result<Tensor> {
-        if tokens.shape() != pages.positions().shape() {
+        self.forward_with(tokens, None, pages, cache)
+    }
+
+    /// The same, where some tokens stand for parts of pictures.
+    pub(crate) fn forward_with(
+        &self,
+        tokens: &Tensor,
+        seen: Option<&Seen>,
+        pages: &Pages,
+        cache: &Cache,
+    ) -> Result<Tensor> {
+        if tokens.shape() != pages.slots().shape() {
             return Err(Error::Input(format!(
                 "the pages have {} new positions, but the tokens have the shape {:?}",
-                pages.positions().len(),
+                pages.slots().len(),
                 tokens.shape()
             )));
         }
@@ -505,8 +549,20 @@ impl Decoder {
             return Err(Error::Input("the cache is from another model".into()));
         }
         let x = times(self.embedding.forward(tokens)?, self.factors.embedding)?;
+        let mut tokens = tokens.clone();
+        if let Some(Seen { rows, vectors }) = seen {
+            x.index_copy(0, rows, &vectors.cast(x.dtype())?)?;
+            if self.extra.is_some() {
+                let empty = Tensor::zeros(tokens.shape(), tokens.dtype(), &self.device)?;
+                empty.copy_from(&tokens)?;
+                let zeros = Tensor::zeros(rows.shape(), tokens.dtype(), &self.device)?;
+                empty.index_copy(0, rows, &zeros)?;
+                tokens = empty;
+            }
+        }
         let extra = self.extra.as_ref();
-        let extra = extra.map(|extra| extra.forward(tokens, &x)).transpose()?;
+        let extra = extra.map(|extra| extra.forward(&tokens, &x));
+        let extra = extra.transpose()?;
         let step = Step {
             pages,
             caches: &cache.layers,

@@ -40,6 +40,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         ],
         is_turned: false,
     }),
+    pictures: None,
     format: think,
 };
 

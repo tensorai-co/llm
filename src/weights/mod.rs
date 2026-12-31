@@ -20,7 +20,7 @@ use crate::{
     decoder::AnyNorm,
 };
 
-pub(crate) use self::gguf::Names;
+pub(crate) use self::gguf::{Names, PictureNames};
 
 enum Files {
     Safetensors(Checkpoint),
@@ -67,8 +67,26 @@ impl<'a> Weights<'a> {
 
     /// Opens a GGUF file, or the first of several.
     pub fn open_gguf(path: &Path, names: &Names, dtype: DType, device: &'a Device) -> Result<Self> {
-        let file = gguf::File::open(path, names)?;
-        Ok(Self {
+        Ok(Self::from_gguf(
+            gguf::File::open(path, names)?,
+            dtype,
+            device,
+        ))
+    }
+
+    /// Opens a GGUF file with the part of a model that reads pictures.
+    pub fn open_pictures(
+        path: &Path,
+        names: &PictureNames,
+        dtype: DType,
+        device: &'a Device,
+    ) -> Result<Self> {
+        let file = gguf::File::open_pictures(path, names)?;
+        Ok(Self::from_gguf(file, dtype, device))
+    }
+
+    fn from_gguf(file: gguf::File, dtype: DType, device: &'a Device) -> Self {
+        Self {
             unused: RefCell::new(file.names()),
             files: Files::Gguf(file),
             device,
@@ -76,7 +94,7 @@ impl<'a> Weights<'a> {
             compact: None,
             renamed: RefCell::default(),
             factors: RefCell::default(),
-        })
+        }
     }
 
     /// Whether the weights are from a GGUF file. Some of them are stored after a part of
@@ -197,8 +215,12 @@ impl<'a> Weights<'a> {
     /// A weight that is a single number.
     pub fn number(&self, name: &str) -> Result<f32> {
         if let Files::Gguf(file) = &self.files {
-            let missing = || Error::Weight(format!("the number `{name}` is missing"));
-            return file.number(name).ok_or_else(missing);
+            if let Some(number) = file.number(name) {
+                return Ok(number);
+            }
+            let values = file.values(name, &[1])?;
+            self.ignore(name);
+            return Ok(values[0]);
         }
         let values = self.tensor_as(name, &self.number_shape(name), DType::F32)?;
         Ok(values.to_vec::<f32>()?[0])
@@ -616,11 +638,18 @@ impl<'a> Weights<'a> {
 
     /// Fails if there is a weight that nothing has asked for.
     pub fn finish(self) -> Result<()> {
-        let unused = self.unused.into_inner();
-        let Some(first) = unused.first() else {
+        self.finish_parts(&[""])
+    }
+
+    /// The same for all weights with names that start like this.
+    pub fn finish_parts(&self, starts: &[&str]) -> Result<()> {
+        let unused = self.unused.borrow();
+        let is_meant = |name: &&String| starts.iter().any(|start| name.starts_with(start));
+        let mut unused = unused.iter().filter(is_meant);
+        let Some(first) = unused.next() else {
             return Ok(());
         };
-        let count = unused.len();
+        let count = 1 + unused.count();
         Err(Error::Weight(format!(
             "the model does not use {count} of the weights, such as `{first}`"
         )))

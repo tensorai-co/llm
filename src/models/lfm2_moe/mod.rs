@@ -17,5 +17,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
         parts: super::lfm2::PARTS,
         is_turned: false,
     }),
+    pictures: None,
     format: think,
 };

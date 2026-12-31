@@ -9,6 +9,7 @@ models:
     parameters: 287B
     context: 1048576
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/XingChen-AGI/Xing4.1-Preview/tree/0b056837dd19d4348e8d71395b340e7af0236382
@@ -20,6 +21,7 @@ models:
     parameters: 31.2B
     context: 262144
     experts: 64
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B/tree/5da69480f442c90d452124f821a36c5ffe5f7fc8
@@ -30,6 +32,7 @@ models:
     type: telechat3
     parameters: 36.2B
     context: 32768
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/Tele-AI/TeleChat3-36B-Thinking/tree/390dc4199efb24736b72204e32b831f7d1c23d38
@@ -39,6 +42,7 @@ models:
     type: telechat
     parameters: 35.4B
     context: 32768
+    capabilities: [tools]
     support: planned
     versions:
       bf16: https://huggingface.co/Tele-AI/TeleChat2.5-35B/tree/433248856d8b0997daa2306da2acf4bf4955d7c7
@@ -48,6 +52,7 @@ models:
     type: telechat
     parameters: 113B
     context: 32768
+    capabilities: [tools]
     support: planned
     versions:
       bf16: https://huggingface.co/Tele-AI/TeleChat2.5-115B/tree/915138c07275e81e0d90b71123c3180c0d40ebdd

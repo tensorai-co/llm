@@ -9,6 +9,7 @@ models:
     parameters: 32.2B
     context: 131072
     experts: 128
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       f32: https://huggingface.co/sarvamai/sarvam-30b/tree/c4565384b0c451d85d6edc1ec799d960210f97b7
@@ -21,6 +22,7 @@ models:
     parameters: 106B
     context: 131072
     experts: 128
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       f32: https://huggingface.co/sarvamai/sarvam-105b/tree/66c5bfe0392a25936ba9458924d72726b15d8f64

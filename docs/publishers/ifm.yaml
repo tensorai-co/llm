@@ -9,6 +9,7 @@ models:
     parameters: 37.4B
     context: 524288
     experts: 100
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B/tree/920c221b923a368a4d293c4652f6686b4c7fdb13
@@ -20,6 +21,7 @@ models:
     type: k2_horizon
     parameters: 9B
     context: 524288
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-7B/tree/5f69be4e0de6f98024536b997f19ec19b547d852
@@ -32,6 +34,7 @@ models:
     parameters: 379B
     context: 524288
     experts: 192
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-375B-A23B/tree/4e365bf667895ab23ed4a052b63c0a4fde474bef
@@ -42,6 +45,7 @@ models:
     type: k2_horizon
     parameters: 34.8B
     context: 524288
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-32B/tree/9ab212bfa8bb1861198e3085637dd166e614a538
@@ -53,6 +57,7 @@ models:
     type: k2_horizon
     parameters: 5.06B
     context: 524288
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-3.7B/tree/be17816c7c029f94a87ffd45602019cc1dfc750c
@@ -64,6 +69,7 @@ models:
     type: k2_horizon
     parameters: 1.08B
     context: 131072
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-0.9B/tree/d667db32e733f611f7451679bda97bbd1baa710f
@@ -75,5 +81,6 @@ models:
     type: llama
     parameters: 72.6B
     context: 524288
+    capabilities: [tools, reasoning]
     support: planned
     page: https://huggingface.co/IFM/K2-V2-Instruct/tree/6ef3e31ccda25fa16bf0f5e4d8cb8273edde7d18

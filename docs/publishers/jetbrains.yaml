@@ -10,6 +10,7 @@ models:
     context: 131072
     experts: 64
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/tree/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4

@@ -9,6 +9,7 @@ models:
     parameters: 15B
     context: 524288
     experts: 160
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268
@@ -20,6 +21,7 @@ models:
     type: llama
     parameters: 2.52B
     context: 131072
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM5-2B/tree/d51d4c66ed6602a87bb6db31e61f0517e04cac22
@@ -31,6 +33,7 @@ models:
     type: llama
     parameters: 1.08B
     context: 131072
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM5-1B/tree/ac83f813ba7da263c51a9f3ec37c2072597e54af
@@ -42,6 +45,7 @@ models:
     type: minicpm_sala
     parameters: 9.48B
     context: 524288
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM-SALA/tree/9180fe1db74f71fb81bc7105efe88f6b19c959b0
@@ -51,6 +55,7 @@ models:
     type: minicpm
     parameters: 8.19B
     context: 65536
+    capabilities: [reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM4.1-8B/tree/3a8dfed9c79a45e07dbff95bcd49d792343fa1a3

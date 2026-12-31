@@ -26,7 +26,7 @@ const UNSUPPORTED: &[(&str, f64)] = &[
 
 impl Settings {
     pub fn open(folder: &Path) -> Result<Self> {
-        Self::read(&chat::json(folder, FILE)?)
+        Self::read(&chat::read_json(folder, FILE)?)
     }
 
     fn read(file: &Value) -> Result<Self> {

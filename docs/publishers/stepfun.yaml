@@ -10,6 +10,8 @@ models:
     context: 1048576
     experts: 352
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/stepfun-ai/Step-5-Preview-BF16/tree/7734b7ffac118d70d8398bfa3eb0fab007eb45b1
@@ -22,6 +24,8 @@ models:
     context: 262144
     experts: 288
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/stepfun-ai/Step-3.7-Flash/tree/5f6244077ac62e04eec3f320501ff8c2b293373a
@@ -34,6 +38,7 @@ models:
     context: 262144
     experts: 288
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/stepfun-ai/Step-3.5-Flash/tree/ab446a3de5e171ea341227e24bb1f090e1b771f7
@@ -45,6 +50,8 @@ models:
     parameters: 321B
     context: 65536
     experts: 48
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/stepfun-ai/step3/tree/e2d67fc936dc60f8f606f2429728f1dea503e10d

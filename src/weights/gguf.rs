@@ -25,6 +25,19 @@ pub(crate) struct Names {
     pub is_turned: bool,
 }
 
+/// The same for the second file, which has the part that reads pictures.
+#[derive(Debug)]
+pub(crate) struct PictureNames {
+    /// What the names of a layer start with here, before its number
+    pub layers: &'static str,
+    /// Parts of a layer in the file and here
+    pub parts: &'static [(&'static str, &'static str)],
+    /// Weights outside of the layers
+    pub outside: &'static [(&'static str, &'static str)],
+    /// Whether the rows of queries and keys are in the order of an older kind of `rope`
+    pub is_turned: bool,
+}
+
 /// Weights outside of the layers, in the file and here
 const OUTSIDE: &[(&str, &str)] = &[
     ("token_embd", "model.embed_tokens"),
@@ -93,34 +106,6 @@ impl File {
         // The last layers can be there only to guess several tokens at once.
         let count = |name| files.metadata().arch_count(name).unwrap_or(0) as usize;
         let layers = count("block_count").saturating_sub(count("nextn_predict_layers"));
-        let mut places = HashMap::new();
-        for (tensor, info) in files.tensors() {
-            // These follow from the settings.
-            if tensor.starts_with("rope_freqs.") || tensor.starts_with("rope_factors_") {
-                continue;
-            }
-            let Some(name) = official(tensor, names, layers) else {
-                continue;
-            };
-            let shape = info.row_major_shape()?;
-            let (columns, above) = shape.split_last().unwrap_or((&1, &[]));
-            let rows: usize = above.iter().product();
-            let count = match name.contains("{}") {
-                true => above.first().copied().unwrap_or(1),
-                false => 1,
-            };
-            if *columns == 0 || count == 0 {
-                return Err(Error::Weight(format!("the weight `{tensor}` is empty")));
-            }
-            for index in 0..count {
-                let place = Place {
-                    tensor: tensor.to_owned(),
-                    first: rows / count * index,
-                    rows: rows / count,
-                };
-                places.insert(name.replace("{}", &index.to_string()), place);
-            }
-        }
         let mut numbers = HashMap::new();
         for (key, part) in names.parts {
             let all = files.metadata().f32s(key).unwrap_or_default();
@@ -128,10 +113,36 @@ impl File {
                 numbers.insert(format!("model.layers.{index}.{part}"), *number);
             }
         }
+        // These follow from the settings.
+        let is_known =
+            |tensor: &str| tensor.starts_with("rope_freqs.") || tensor.starts_with("rope_factors_");
+        let places = places(&files, |tensor| {
+            let name = || official(tensor, names, layers);
+            (!is_known(tensor)).then(name).flatten()
+        })?;
         Ok(Self {
             files,
             places,
             numbers,
+            orders: RefCell::default(),
+            is_turned: names.is_turned,
+        })
+    }
+
+    /// Opens the file with the part that reads pictures.
+    pub fn open_pictures(path: &Path, names: &PictureNames) -> Result<Self> {
+        let files = Checkpoint::open_with(path, ReadOptions::from(Conformance::Reference))?;
+        let arch = files.metadata().arch().unwrap_or("nothing");
+        if arch != "clip" {
+            return Err(Error::Weight(format!(
+                "the GGUF file for pictures is for `{arch}`"
+            )));
+        }
+        let places = places(&files, |tensor| official_picture(tensor, names))?;
+        Ok(Self {
+            files,
+            places,
+            numbers: HashMap::new(),
             orders: RefCell::default(),
             is_turned: names.is_turned,
         })
@@ -302,17 +313,57 @@ impl File {
     }
 }
 
+/// Where each weight is in the files. `official` gives its name here, or `None` if it is not
+/// used.
+fn places(
+    files: &Checkpoint,
+    official: impl Fn(&str) -> Option<String>,
+) -> Result<HashMap<String, Place>> {
+    let mut places = HashMap::new();
+    for (tensor, info) in files.tensors() {
+        let Some(name) = official(tensor) else {
+            continue;
+        };
+        let shape = info.row_major_shape()?;
+        let (columns, above) = shape.split_last().unwrap_or((&1, &[]));
+        let rows: usize = above.iter().product();
+        let count = match name.contains("{}") {
+            true => above.first().copied().unwrap_or(1),
+            false => 1,
+        };
+        if *columns == 0 || count == 0 {
+            return Err(Error::Weight(format!("the weight `{tensor}` is empty")));
+        }
+        for index in 0..count {
+            let place = Place {
+                tensor: tensor.to_owned(),
+                first: rows / count * index,
+                rows: rows / count,
+            };
+            places.insert(name.replace("{}", &index.to_string()), place);
+        }
+    }
+    Ok(places)
+}
+
+/// The same as [`official`] for the file with the part that reads pictures. The one for sound
+/// can be in the same file.
+fn official_picture(tensor: &str, names: &PictureNames) -> Option<String> {
+    if tensor.starts_with("a.") || tensor.starts_with("mm.a.") {
+        return None;
+    }
+    let layer = tensor.strip_prefix("v.blk.").and_then(|rest| {
+        let (index, part) = rest.split_once('.')?;
+        let part = translate(&[names.parts], part)?;
+        Some(format!("{}.{index}.{part}", names.layers))
+    });
+    let name = layer.or_else(|| translate(&[names.outside], tensor));
+    Some(name.unwrap_or_else(|| tensor.to_owned()))
+}
+
 /// The official name of a weight, or `None` if it is in a layer that is not used. Unknown
 /// names stay as they are, so that nobody asks for them, which is an error later.
 fn official(tensor: &str, names: &Names, layers: usize) -> Option<String> {
-    // Some entries are for a whole name, and others for one without its ending.
-    let translate = |tables: &[&[(&str, &str)]], name: &str| {
-        let (start, ending) = name.rsplit_once('.').unwrap_or((name, ""));
-        tables.iter().find_map(|table| {
-            let whole = find(table, name).map(str::to_owned);
-            whole.or_else(|| Some(format!("{}.{ending}", find(table, start)?)))
-        })
-    };
     let layer = tensor.strip_prefix("blk.").and_then(|rest| {
         let (index, part) = rest.split_once('.')?;
         Some((index.parse::<usize>().ok()?, part))
@@ -324,6 +375,16 @@ fn official(tensor: &str, names: &Names, layers: usize) -> Option<String> {
         None => translate(&[OUTSIDE], tensor),
     };
     Some(name.unwrap_or_else(|| tensor.to_owned()))
+}
+
+/// Looks for a name in several tables. Some entries are for a whole name, and others for one
+/// without its ending.
+fn translate(tables: &[&[(&str, &str)]], name: &str) -> Option<String> {
+    let (start, ending) = name.rsplit_once('.').unwrap_or((name, ""));
+    tables.iter().find_map(|table| {
+        let whole = find(table, name).map(str::to_owned);
+        whole.or_else(|| Some(format!("{}.{ending}", find(table, start)?)))
+    })
 }
 
 fn find<'a>(table: &[(&str, &'a str)], name: &str) -> Option<&'a str> {

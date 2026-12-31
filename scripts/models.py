@@ -11,6 +11,7 @@ import json
 import re
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from fnmatch import fnmatch
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -37,6 +38,23 @@ OLDER = {
 }
 
 
+# What the publishers' models can do, but not in `llm` yet
+NOT_YET = {
+    # Their templates leave out earlier calls or the results.
+    "tools": ["falcon-h1:*", "falcon-h1-deep:*", "granite3.2:*", "granite3.3:*", "smollm3:*",
+              "yandexgpt5-lite:*"],
+    # `llm` cannot tell their reasoning from the answer.
+    "reasoning": ["granite3.2:*", "granite3.3:*", "apertus:*"],
+    # It has no part of its own for pictures, and reads them in both directions.
+    "image": ["gemma4:12b"],
+}
+READS = ["text", "image"]
+# These work with every model, because the engine does them.
+ALWAYS = ["structured_outputs"]
+
+OLDER_CAN = {"deepseek-r1-distill-llama:8b": ["reasoning"], "qwen2.5:1.5b": ["tools"]}
+
+
 def get(path):
     request = urllib.request.Request(SITE + path, headers={"User-Agent": "llm-models"})
     with urllib.request.urlopen(request, timeout=60) as reply:
@@ -48,8 +66,9 @@ def sizes(name, commit):
     return {file["path"]: file["size"] for file in tree if file["type"] == "file"}
 
 
-def describe(version, address):
-    """The size of a version, and about how much memory it needs."""
+def describe(version, address, sees):
+    """The size of a version, and about how much memory it needs. `sees` is whether it reads
+    pictures. GGUF files have the part for them in another file."""
     if match := re.fullmatch(FILE, address):
         name, commit, file = match.groups()
         files = sizes(name, commit)
@@ -59,7 +78,13 @@ def describe(version, address):
         # `nn` has the codes in whole or half bytes, so those with 5 or 6 bits get larger. Models
         # in 4 bits have many of them. On a GPU, they needed 1.0 to 1.45 times their size.
         larger = {"q8_0": 1.05, "q4_0": 1.4, "q4_k_m": 1.4}[version]
-        return {"download": download, "memory": round(download * larger)}
+        facts = {"download": download, "memory": round(download * larger)}
+        if sees:
+            seeing = sorted(file for file in files if "mmproj" in file.lower())
+            best = [file for file in seeing if "BF16" in file] or seeing
+            size = files[best[0]]
+            facts = {"pictures": best[0]} | {key: value + size for key, value in facts.items()}
+        return facts
     name, commit = re.fullmatch(ORIGINAL, address).groups()
     files = sizes(name, commit)
     weights = {"model.safetensors"}
@@ -88,6 +113,22 @@ def models():
         yield name, publisher, added, {v: f"{SITE}/{path}" for v, path in versions.items()}
 
 
+def abilities():
+    """What each model reads and can do in `llm`, by its name"""
+    found = {name: (["text"], can) for name, can in OLDER_CAN.items()}
+    for file in (ROOT / "docs/publishers").glob("*.yaml"):
+        for entry in re.split(r"\n(?=  - name: )", file.read_text())[1:]:
+            name = re.search(r"name: (\S+)", entry)[1]
+            facts = dict(re.findall(r"^    (\w+): \[(.+)\]$", entry, re.M))
+            reads = facts.get("input_modalities", "text").split(", ")
+            can = facts.get("capabilities", "")
+            can = [word for word in can.split(", ") if word]
+            can = [word for word in can if not any(fnmatch(name, no) for no in NOT_YET[word])]
+            not_yet = [word for word, names in NOT_YET.items() if any(fnmatch(name, no) for no in names)]
+            found[name] = [word for word in reads if word in READS and word not in not_yet], can
+    return found
+
+
 def is_instruct(model):
     """Whether it can chat. Base models only continue a text, but some have a template, too."""
     name, *_, versions = model
@@ -105,7 +146,7 @@ def known():
     for model in json.loads((ROOT / "models.json").read_text()):
         for row in model["versions"]:
             name = row["version"], row["address"]
-            facts[name] = {"download": row["download"], "memory": row["memory"]}
+            facts[name] = {key: row[key] for key in ("pictures", "download", "memory") if key in row}
         chats[model["name"], model["versions"][0]["address"]] = "base" not in model
     return facts, chats
 
@@ -119,14 +160,23 @@ if __name__ == "__main__":
         instruct = list(pool.map(ask, found))
     base = [model[0] for model, chat in zip(found, instruct) if not chat]
     print("base models:", *base)
-    pairs = [pair for *_, versions in found for pair in versions.items()]
-    new = [pair for pair in pairs if pair not in facts]
+    able = abilities()
+    pairs, seeing = [], set()
+    for name, *_, versions in found:
+        pairs += versions.items()
+        if "image" in able.get(name, (["text"], []))[0]:
+            seeing |= {pair for pair in versions.items() if re.fullmatch(FILE, pair[1])}
+    new = [pair for pair in pairs if pair not in facts or (pair in seeing) != ("pictures" in facts[pair])]
     with ThreadPoolExecutor(4) as pool:
-        facts |= zip(new, pool.map(lambda pair: describe(*pair), new))
+        facts |= zip(new, pool.map(lambda pair: describe(*pair, pair in seeing), new))
     lines = []
     for name, publisher, added, versions in found:
         head = {"name": name, "publisher": publisher, "added": added}
-        head = json.dumps(head | ({"base": True} if name in base else {}))
+        reads, can = able.get(name, (["text"], []))
+        head |= {"base": True} if name in base else {}
+        head |= {"input_modalities": reads} if len(reads) > 1 else {}
+        head |= {"capabilities": can + ALWAYS} if can + ALWAYS else {}
+        head = json.dumps(head)
         rows = ({"version": v, "address": a, **facts[v, a]} for v, a in versions.items())
         rows = ",\n".join("    " + json.dumps(row) for row in rows)
         lines.append(f'  {head[:-1]}, "versions": [\n{rows}\n  ]}}')

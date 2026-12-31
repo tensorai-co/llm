@@ -9,6 +9,7 @@ models:
     parameters: 250B
     context: 1048576
     experts: 320
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/upstage/Solar-Open2-250B/tree/9190fbe63a2ad8e17fc766ccceb36de7c66f004b
@@ -19,6 +20,7 @@ models:
     parameters: 103B
     context: 131072
     experts: 128
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/upstage/Solar-Open-100B/tree/1f591439b14055004d1a5d1a975608953a022fea

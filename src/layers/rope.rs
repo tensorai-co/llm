@@ -14,6 +14,8 @@ use crate::{
 pub(crate) struct Rope {
     base: f64,
     frequencies: Tensor,
+    /// `[3, pairs]`, for models that count time, rows and columns of pictures on their own
+    spatial: Option<Tensor>,
     /// Multiplies the result
     scale: f32,
     /// See [`score_scale`](Self::score_scale)
@@ -35,14 +37,17 @@ impl Rope {
         // Some models turn only the first part of each query and key.
         let mut part: Option<f64> = settings.optional(PART)?;
         let neighbors = settings.optional("rope_interleave")?.unwrap_or(false);
-        let mut scaling = None;
+        let (mut scaling, mut sections) = (None, None);
         for name in ["rope_scaling", "rope_parameters"] {
             if let Some(mut group) = settings.group(name)? {
                 base = group.optional("rope_theta")?.or(base);
                 part = group.optional(PART)?.or(part);
-                // Pictures have a position in each of three directions. For text, all
-                // three are the same, so it does not matter how they are mixed.
-                group.ignore(&["mrope_section", "mrope_interleaved"]);
+                // Pictures have a position in each of three directions. For text, all three
+                // are the same.
+                sections = group.optional::<[usize; 3]>("mrope_section")?.or(sections);
+                if !group.optional("mrope_interleaved")?.unwrap_or(false) {
+                    sections = None; // An older way to mix them, which no model here has
+                }
                 // Microsoft has this outside of the group.
                 const ORIGINAL: &str = "original_max_position_embeddings";
                 let is_long = |name| group.is(name, "longrope");
@@ -78,9 +83,14 @@ impl Rope {
         } else {
             None
         };
+        let spatial = sections.map(|sections| {
+            let values = spatial(&frequencies, sections);
+            Tensor::from_slice(&values, [3, frequencies.len()], device)
+        });
         Ok(Self {
             base,
             frequencies: Tensor::from_slice(&frequencies, [frequencies.len()], device)?,
+            spatial: spatial.transpose()?,
             scale: scale as f32,
             score_scale: score_scale as f32,
             neighbors,
@@ -135,6 +145,7 @@ impl Rope {
         Ok(Self {
             base,
             frequencies: Tensor::from_slice(&frequencies, [frequencies.len()], device)?,
+            spatial: None,
             scale: 1.0,
             score_scale: 1.0,
             neighbors: false,
@@ -156,9 +167,16 @@ impl Rope {
 
     /// The frequencies, if a plain [`rope`] is all that [`turn_queries`](Self::turn_queries)
     /// and [`turn`](Self::turn) do.
-    pub fn plain(&self) -> Option<&Tensor> {
+    pub fn plain(&self, positions: &Tensor) -> Option<&Tensor> {
         let is_plain = !self.neighbors && self.rest.is_none() && self.sharpness.is_none();
-        is_plain.then_some(&self.frequencies)
+        is_plain.then_some(self.frequencies(positions))
+    }
+
+    /// Those for positions in one direction, or in three.
+    fn frequencies(&self, positions: &Tensor) -> &Tensor {
+        let spatial = self.spatial.as_ref();
+        let spatial = spatial.filter(|_| positions.shape().len() == 2);
+        spatial.unwrap_or(&self.frequencies)
     }
 
     /// Multiplies queries and keys after they are turned.
@@ -190,10 +208,11 @@ impl Rope {
 
     /// The same as [`forward`](Self::forward), without [`scale`](Self::scale).
     pub fn turn(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
+        let frequencies = self.frequencies(positions);
         if self.neighbors {
-            return rope_interleaved(x, positions, &self.frequencies);
+            return rope_interleaved(x, positions, frequencies);
         }
-        rope(x, positions, &self.frequencies)
+        rope(x, positions, frequencies)
     }
 
     fn scaled(&self, y: Tensor) -> nn::Result<Tensor> {
@@ -222,6 +241,26 @@ fn plain(head_dim: usize, base: f64) -> Vec<f64> {
     (0..head_dim / 2)
         .map(|pair| base.powf(power(pair)))
         .collect()
+}
+
+/// The same frequencies for three directions. The pairs take turns: time, rows, columns, and so
+/// on, until the last two have their number of pairs. All others are for time.
+fn spatial(frequencies: &[f32], sections: [usize; 3]) -> Vec<f32> {
+    let of_pair = |pair: usize| match pair % 3 {
+        direction if pair < 3 * sections[direction] => direction,
+        _ => 0,
+    };
+    let pairs = |direction| {
+        let pairs = frequencies.iter().enumerate();
+        pairs.map(move |(pair, &speed)| {
+            if of_pair(pair) == direction {
+                speed
+            } else {
+                0.0
+            }
+        })
+    };
+    (0..3).flat_map(pairs).collect()
 }
 
 /// Later positions can get sharper attention, in steps of the length that the model was

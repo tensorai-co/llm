@@ -217,7 +217,10 @@ impl Mixer for Attention {
         let [keys, values] = &cache.parts;
         let (rope, positions) = (self.config.rope.as_ref(), pages.positions());
         let is_usual = !self.config.norm_after_rope;
-        if let Some(frequencies) = rope.and_then(Rope::plain).filter(|_| is_usual) {
+        if let Some(frequencies) = rope
+            .and_then(|rope| rope.plain(positions))
+            .filter(|_| is_usual)
+        {
             let new = NewHeads {
                 query: &q,
                 key: &k,

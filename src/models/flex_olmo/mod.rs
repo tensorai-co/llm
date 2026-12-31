@@ -8,5 +8,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
     compared: &[],
     build: olmo2::build,
     gguf: None,
+    pictures: None,
     format: think,
 };

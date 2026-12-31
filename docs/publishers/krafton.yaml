@@ -9,6 +9,7 @@ models:
     parameters: 28.8B
     context: 262144
     experts: 128
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       mxfp8: https://huggingface.co/KRAFTON/Raon-1-mini/tree/cbb5887d8e04eb8f24b587f23e4947abb8f9bb9c
@@ -19,6 +20,7 @@ models:
     type: raon1_nano
     parameters: 3.53B
     context: 262144
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/KRAFTON/Raon-1-nano/tree/b2ad9e4ba2e3462e903b9b60cb2068c5ecd63bbb

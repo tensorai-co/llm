@@ -21,6 +21,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         parts: super::qwen3_next::hybrid::PARTS,
         is_turned: false,
     }),
+    pictures: Some(super::qwen3_5::vision::PICTURES),
     format: think,
 };
 

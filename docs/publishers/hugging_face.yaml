@@ -9,6 +9,7 @@ models:
     parameters: 3.08B
     context: 65536
     layers: [full_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/HuggingFaceTB/SmolLM3-3B/tree/fcdab600285a1a9288ed2b08a38e2499bb9cca79

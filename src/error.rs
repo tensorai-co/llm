@@ -1,5 +1,7 @@
 use std::{fmt, io, path::PathBuf};
 
+use crate::Feature;
+
 /// What went wrong.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -20,6 +22,8 @@ pub enum Error {
     Weight(String),
     /// The input does not fit the model or the cache.
     Input(String),
+    /// A picture cannot be opened, or is too large.
+    Image(String),
     /// The engine had to end a request.
     Engine(String),
     /// The chat template is missing or not valid, or does not accept the messages.
@@ -38,6 +42,16 @@ pub enum Error {
     NotHere(String),
     /// The model could not be downloaded.
     Hf(hf::Error),
+    /// The model cannot do what a request asks for. Nothing was started.
+    Unsupported {
+        /// Its name, such as `smollm2:1.7b`
+        model: String,
+        /// What was asked for
+        feature: Feature,
+    },
+    /// The model wrote something that does not have the expected type. See
+    /// [`ToolCall::parse`](crate::ToolCall::parse).
+    Parse(serde_json::Error),
 }
 
 /// A result with this crate's [`Error`].
@@ -56,11 +70,14 @@ impl fmt::Display for Error {
             | Self::Settings(message)
             | Self::Weight(message)
             | Self::Input(message)
+            | Self::Image(message)
             | Self::Engine(message) => f.write_str(message),
             Self::Tokenizer(_) => f.write_str("cannot use the tokenizer"),
             Self::Safetensors(_) | Self::Gguf(_) => f.write_str("cannot read the weights"),
             Self::Nn(_) => f.write_str("cannot run the model"),
             Self::Hf(_) => f.write_str("cannot get the model"),
+            Self::Unsupported { model, feature } => write!(f, "{model} cannot {feature}"),
+            Self::Parse(_) => f.write_str("the model wrote something else than expected"),
         }
     }
 }
@@ -74,14 +91,17 @@ impl std::error::Error for Error {
             Self::Gguf(source) => Some(source),
             Self::Nn(source) => Some(source),
             Self::Hf(source) => Some(source),
+            Self::Parse(source) => Some(source),
             Self::Name(_)
             | Self::NotHere(_)
             | Self::Config(_)
             | Self::Settings(_)
             | Self::Weight(_)
             | Self::Input(_)
+            | Self::Image(_)
             | Self::Engine(_)
-            | Self::Template(_) => None,
+            | Self::Template(_)
+            | Self::Unsupported { .. } => None,
         }
     }
 }

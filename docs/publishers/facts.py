@@ -3,7 +3,8 @@
     python docs/publishers/facts.py Qwen/Qwen3-8B
 
 Needs only Python. Set HF_TOKEN for models with terms that you have accepted. Look at the
-versions before you use them, and always set `support` by hand.
+versions before you use them, and compare `reasoning` with the model card. Always set `support`
+by hand.
 """
 
 import json
@@ -42,6 +43,37 @@ def config(page):
     except urllib.error.HTTPError as error:
         print(f"# no config.json: {error}", file=sys.stderr)
         return {}
+
+
+def template(page, files):
+    """The chat template of a model, or nothing"""
+    link = f"/{page}/resolve/main/"
+    try:
+        if "chat_template.jinja" in files:
+            with urllib.request.urlopen(HUB + link + "chat_template.jinja", timeout=60) as answer:
+                return answer.read().decode()
+        for file in ("tokenizer_config.json", "chat_template.json"):
+            if file in files and (found := get(link + file).get("chat_template")):
+                return found if isinstance(found, str) else json.dumps(found)
+    except urllib.error.HTTPError as error:
+        print(f"# no chat template: {error}", file=sys.stderr)
+    return ""
+
+
+def modalities(config):
+    """What a model reads, by the parts in its settings"""
+    parts = {"image": "vision_config|vision_tower|image_token", "video": "video_token"}
+    parts["audio"] = "audio_config|audio_token|speech_config|sound_config"
+    used = " ".join(key for key, value in config.items() if value is not None)
+    return ["text", *(name for name, keys in parts.items() if re.search(keys, used))]
+
+
+def capabilities(source):
+    """What a model can do, by its chat template"""
+    if re.search(r"\btools\b", source) and re.search("tool_call|function_call", source):
+        yield "tools"
+    if re.search(r"enable_thinking|reasoning_effort|\bthinking\b|<think>", source):
+        yield "reasoning"
 
 
 def text_part(config):
@@ -175,7 +207,8 @@ def entry(page):
     if not info:
         sys.exit(f"{page} is not on Hugging Face")
 
-    text = text_part(config(page))
+    settings = config(page)
+    text = text_part(settings)
     kind = text.get("model_type") or info.get("config", {}).get("model_type") or ""
     count = info.get("safetensors", {}).get("total")
     experts = first(
@@ -188,6 +221,10 @@ def entry(page):
     yield "context", first(text, "max_position_embeddings", "model_max_length", "max_seq_len")
     yield "experts", experts if experts != 1 else None
     yield "layers", sorted(set(text.get("layer_types") or []))
+    reads = modalities(settings)
+    yield "input_modalities", reads if len(reads) > 1 else None
+    files = [file["rfilename"] for file in info["siblings"]]
+    yield "capabilities", list(capabilities(template(page, files)))
     yield "gated", "true" if info.get("gated") else None
     yield "support", "planned"
     found = dict(versions(name, own, copies(OTHER, name)))

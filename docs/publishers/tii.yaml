@@ -8,6 +8,7 @@ models:
     type: falcon_h1
     parameters: 91M
     context: 262144
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/tree/e6389502a0b12cd8da894b395ba5bf7436873b16
@@ -19,6 +20,7 @@ models:
     type: falcon_h1
     parameters: 7.59B
     context: 262144
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct/tree/41e72f27effbab80cd45b6e884688452253a3686
@@ -30,6 +32,7 @@ models:
     type: falcon_h1
     parameters: 3.15B
     context: 131072
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct/tree/01087ec4c132d7f186908716b3530ea187f062a1
@@ -41,6 +44,7 @@ models:
     type: falcon_h1
     parameters: 33.6B
     context: 262144
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct/tree/6e6890e26cba1f58b1e6ee70d654ddf054f9fce8
@@ -52,6 +56,7 @@ models:
     type: falcon_h1
     parameters: 1.55B
     context: 131072
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct/tree/b6648636ddc906688974282de6e7a243395f5423
@@ -63,6 +68,7 @@ models:
     type: falcon_h1
     parameters: 1.55B
     context: 131072
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct/tree/80ebc50d7799a440b96c93bb6686a3924a09b0cb
@@ -74,6 +80,7 @@ models:
     type: falcon_h1
     parameters: 521M
     context: 16384
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct/tree/8f2587ca06bff78d8fa1adfccbe8c24d5f86b368

@@ -9,7 +9,11 @@
 
 use tokenizer::Tokenizer;
 
-use crate::chat::{Format, Part, Reader, TokenReader};
+use crate::{
+    Result,
+    chat::{Answers, Format, Part, Reader, Text, TokenReader, mark, marks, until},
+    grammar::{Id, Nodes},
+};
 
 #[derive(Clone)]
 struct Messages {
@@ -48,14 +52,52 @@ impl Format for Messages {
         }
         Reader::Tokens(Box::new(reader))
     }
+
+    fn rules(&self, prompt: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
+        // What the prompt has of the first line
+        let start = prompt.iter().rposition(|&token| self.start == Some(token));
+        let bytes = start.map_or(&[][..], |start| &prompt[start + 1..]).iter();
+        let bytes = bytes.filter_map(|&token| self.tokenizer.token_bytes(token));
+        let line: Vec<u8> = bytes.flat_map(<[u8]>::to_vec).collect();
+        let line = String::from_utf8_lossy(&line);
+        let line = line.strip_prefix("assistant").unwrap_or(&line);
+
+        let mut last = Vec::new();
+        // The rest of the first line, if there is one, and the message
+        let mut add = |nodes: &mut Nodes, header: &str, message: Id| {
+            if let Some(rest) = header.strip_prefix(line) {
+                let rest = nodes.text(rest);
+                last.push(nodes.sequence([rest, message]));
+            }
+            let header = nodes.text(header);
+            nodes.sequence([header, message])
+        };
+        let mut after = Vec::new();
+        if let Some(text) = answers.text {
+            let text = match text {
+                Text::Any => nodes.without(&marks(&self.tokenizer, "<|im_start|>")?),
+                Text::Rule(text) => text,
+            };
+            after.push(add(nodes, "\n", text));
+        }
+        if let Some((_, calls)) = answers.calls {
+            after.push(add(nodes, " -> tool/function_call\n", calls));
+        }
+        let after = nodes.choice(after);
+        let reasoning = until(&self.tokenizer, nodes, "<|im_end|>")?;
+        let next = mark(&self.tokenizer, nodes, "\n<|im_start|>assistant")?;
+        let reasoning = nodes.sequence([reasoning, next, after]);
+        add(nodes, "/think\n", reasoning);
+        Ok(nodes.choice(last))
+    }
 }
 
-/// What a message is, by its first line. `None` if it is for a tool.
-fn part(header: &str) -> Option<Part> {
+/// What a message is, by its first line
+fn part(header: &str) -> Part {
     match header.trim() {
-        header if header.contains("->") => None,
-        header if header.ends_with("/think") => Some(Part::Reasoning),
-        _ => Some(Part::Text),
+        header if header.contains("->") => Part::Call,
+        header if header.ends_with("/think") => Part::Reasoning,
+        _ => Part::Text,
     }
 }
 
@@ -69,7 +111,7 @@ impl TokenReader for MessagesReader {
             let bytes = self.format.tokenizer.token_bytes(token).unwrap_or_default();
             header.push_str(&String::from_utf8_lossy(bytes));
             if header.contains('\n') {
-                self.part = part(header);
+                self.part = Some(part(header));
                 self.header = None;
             }
         } else {

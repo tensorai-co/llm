@@ -10,6 +10,7 @@ models:
     context: 1048576
     experts: 256
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/reflection/Beam-1.0-501B-A23B/tree/26ffcbfd40e0167180348f80658bc36f33fe9b10

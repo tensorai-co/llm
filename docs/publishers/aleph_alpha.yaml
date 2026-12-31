@@ -10,6 +10,7 @@ models:
     context: 262144
     experts: 384
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini/tree/4c0e8a1dcd3dbdf94ae16ec5eebb3cd19d9fc1d5
@@ -22,6 +23,7 @@ models:
     context: 262144
     experts: 384
     layers: [indexed_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1/tree/240734afff498ddbb37064bd4f37e98cde4dd2bf
@@ -34,6 +36,7 @@ models:
     context: 262144
     experts: 384
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/Aleph-Alpha/Bienenelfe-1-BF16/tree/a8949c6fe0cbe3e9d97b33f525f95e0f2914eca2

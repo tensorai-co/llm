@@ -3,6 +3,8 @@ use std::{
     hash::{BuildHasher, Hasher},
 };
 
+use crate::{grammar::Grammar, image::Placed};
+
 /// A prompt, and how to continue it.
 ///
 /// ```
@@ -22,6 +24,9 @@ pub struct Request {
     pub(crate) max_tokens: usize,
     pub(crate) stop: Vec<u32>,
     pub(crate) sampling: Sampling,
+    pub(crate) grammar: Option<Grammar>,
+    /// In the order of the prompt
+    pub(crate) pictures: Vec<Placed>,
 }
 
 /// How to choose a token from its scores.
@@ -51,6 +56,8 @@ impl Request {
                 repetition_penalty: 1.0,
                 seed: RandomState::new().build_hasher().finish(),
             },
+            grammar: None,
+            pictures: Vec::new(),
         }
     }
 
@@ -60,9 +67,21 @@ impl Request {
         self
     }
 
+    /// Says which tokens of the prompt stand for parts of pictures.
+    pub(crate) fn pictures(mut self, pictures: Vec<Placed>) -> Self {
+        self.pictures = pictures;
+        self
+    }
+
     /// The most new tokens. Without it, only the model and the cache are the limit.
     pub fn max_tokens(mut self, count: usize) -> Self {
         self.max_tokens = count;
+        self
+    }
+
+    /// Only tokens that these rules allow
+    pub(crate) fn grammar(mut self, grammar: Option<Grammar>) -> Self {
+        self.grammar = grammar;
         self
     }
 

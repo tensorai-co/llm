@@ -9,6 +9,8 @@ models:
     parameters: 564B
     context: 1048576
     experts: 512
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     unknown_settings: [norm_query_embeds]
     versions:
@@ -20,6 +22,8 @@ models:
     parameters: 573B
     context: 262144
     experts: 512
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     unknown_settings: [norm_query_embeds]
     versions:
@@ -31,6 +35,8 @@ models:
     parameters: 128B
     context: 262144
     experts: 512
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     unknown_settings: [norm_query_embeds, rope_scaling]
     versions:
@@ -42,6 +48,7 @@ models:
     parameters: 572B
     context: 262144
     experts: 512
+    capabilities: [tools, reasoning]
     support: planned
     unknown_settings: [num_nextn_predict_layers]
     versions:
@@ -53,6 +60,7 @@ models:
     parameters: 7.89B
     context: 131072
     experts: 128
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
@@ -65,6 +73,7 @@ models:
     parameters: 127B
     context: 262144
     experts: 512
+    capabilities: [tools, reasoning]
     support: planned
     unknown_settings: [num_nextn_predict_layers]
     versions:
@@ -78,6 +87,7 @@ models:
     parameters: 1030B
     context: 262144
     experts: 256
+    capabilities: [tools]
     support: planned
     unknown_settings: [short_conv_kernel_size]
     versions:
@@ -89,6 +99,7 @@ models:
     parameters: 107B
     context: 131072
     experts: 256
+    capabilities: [tools]
     support: planned
     unknown_settings: [short_conv_kernel_size]
     versions:
@@ -101,6 +112,7 @@ models:
     parameters: 1010B
     context: 131072
     experts: 256
+    capabilities: [tools]
     support: planned
     unknown_settings: [short_conv_kernel_size]
     versions:
@@ -112,6 +124,7 @@ models:
     parameters: 1000B
     context: 32768
     experts: 256
+    capabilities: [tools]
     support: planned
     unknown_settings: [rotary_dim, using_split_qkv_in_self_attention]
     versions:
@@ -125,6 +138,7 @@ models:
     parameters: 104B
     context: 131072
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/inclusionAI/Ring-flash-linear-2.0/tree/82b35417df6d649da5948dadad67fce0769b40f2
@@ -135,6 +149,7 @@ models:
     parameters: 16.4B
     context: 131072
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/inclusionAI/Ring-mini-linear-2.0/tree/01e368418a49a712bc1558ff302f0e97a714c0f5
@@ -145,6 +160,7 @@ models:
     parameters: 103B
     context: 32768
     experts: 256
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/inclusionAI/Ling-flash-2.0/tree/96f9b7a73e531b0ca05f8839ea9f271948ad8ea4
@@ -155,6 +171,7 @@ models:
     parameters: 16.3B
     context: 32768
     experts: 256
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/inclusionAI/Ling-mini-2.0/tree/a810f6416bc4e1e29c9d7f271dd2fa7e56e71eab

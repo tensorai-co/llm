@@ -9,6 +9,7 @@ models:
     parameters: 541B
     context: 524288
     experts: 384
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/openpangu/openPangu-2.0-Pro/tree/18b06889fc71815aca1b0da9df61287d7424516f
@@ -19,6 +20,7 @@ models:
     parameters: 100B
     context: 524288
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/openpangu/openPangu-2.0-Flash/tree/9ab8f4632b4abe7036ae91eb5bfb6d711dbdfdee
@@ -29,6 +31,7 @@ models:
     parameters: 734B
     context: 131072
     experts: 256
+    capabilities: [tools]
     support: planned
     versions:
       bf16: https://huggingface.co/openpangu/openPangu-Ultra-MoE-718B-V1.1/tree/b3e5fba6891763d810174ab96263ae7d3cb8ac9f
@@ -39,6 +42,7 @@ models:
     parameters: 76.8B
     context: 131072
     experts: 80
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/openpangu/openPangu-R-72B-2512/tree/852816e897213c9f55c5715cd9bf75d0d0791560

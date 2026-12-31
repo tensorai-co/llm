@@ -7,6 +7,7 @@ models:
     added: 2026-07-24
     type: apertus1p5
     parameters: 8.9B
+    input_modalities: [text, image]
     gated: true
     support: planned
     versions:
@@ -16,6 +17,7 @@ models:
     added: 2026-07-24
     type: apertus1p5
     parameters: 72B
+    input_modalities: [text, image]
     gated: true
     support: planned
     versions:
@@ -53,6 +55,7 @@ models:
     type: apertus
     parameters: 70.6B
     context: 65536
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509/tree/0f2767662a013c0fb631079cea883155252bc3b6
@@ -64,6 +67,7 @@ models:
     type: apertus
     parameters: 8.05B
     context: 65536
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/swiss-ai/Apertus-8B-Instruct-2509/tree/b946d40447b2b597999b9c86d44bee0b452c919f

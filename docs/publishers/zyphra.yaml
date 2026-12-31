@@ -10,6 +10,7 @@ models:
     context: 262144
     experts: 24
     layers: [hybrid, hybrid_sliding]
+    capabilities: [tools, reasoning]
     support: planned
     unknown_settings: [layer_types]
     versions:
@@ -22,6 +23,7 @@ models:
     context: 131072
     experts: 16
     layers: [hybrid]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Zyphra/ZAYA1-8B/tree/67d34da515b30409ee8daa67c3605c4402d03f6f

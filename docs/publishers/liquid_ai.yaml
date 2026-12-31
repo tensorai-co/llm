@@ -9,6 +9,7 @@ models:
     parameters: 1.73B
     context: 262144
     layers: [conv, full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5
@@ -22,6 +23,7 @@ models:
     context: 131072
     experts: 64
     layers: [conv, full_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/tree/4d5edc994e9146ba9c02985c126b1c5c10be758e
@@ -34,6 +36,7 @@ models:
     parameters: 2.7B
     context: 131072
     layers: [conv, full_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2.5-2.6B/tree/3048f2902ed66200b45e63a9610e026785fc3607
@@ -46,6 +49,7 @@ models:
     parameters: 230M
     context: 128000
     layers: [conv, full_attention]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2.5-230M/tree/40cb2ad3b3044d5a41eee083a6103c8b523afa45
@@ -59,6 +63,7 @@ models:
     context: 128000
     experts: 32
     layers: [conv, full_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B/tree/dd83f5cb02aa2938b66bba9a9998d38d0517c1f3
@@ -71,6 +76,7 @@ models:
     parameters: 354M
     context: 128000
     layers: [conv, full_attention]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2.5-350M/tree/9921cd4d82c0e3986887aa4b376f9446729ef8a3
@@ -84,6 +90,7 @@ models:
     context: 128000
     experts: 64
     layers: [conv, full_attention]
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2-24B-A2B/tree/20052c41d2a7ccca3d5325331dd54de0c4d9021e
@@ -96,6 +103,7 @@ models:
     parameters: 1.17B
     context: 128000
     layers: [conv, full_attention]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c
@@ -109,6 +117,7 @@ models:
     context: 128000
     experts: 32
     layers: [conv, full_attention]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2-8B-A1B/tree/7ed1404fdf502a5446c1b67d4fe1533158d6f2ad
@@ -121,6 +130,7 @@ models:
     parameters: 2.57B
     context: 128000
     layers: [conv, full_attention]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2-2.6B/tree/36ed799f7024ef169ba92ffe184821835e15cc66
@@ -132,6 +142,7 @@ models:
     type: lfm2
     parameters: 742M
     context: 128000
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2-700M/tree/86f49fc9a3800c3a325b7320bde179c318062583
@@ -143,6 +154,7 @@ models:
     type: lfm2
     parameters: 354M
     context: 128000
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2-350M/tree/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e
@@ -154,6 +166,7 @@ models:
     type: lfm2
     parameters: 1.17B
     context: 128000
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2-1.2B/tree/40f3da0d0164913923aee9462c23077868b816a3

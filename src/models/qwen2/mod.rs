@@ -23,6 +23,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         parts: &[],
         is_turned: false,
     }),
+    pictures: None,
     format: think,
 };
 

@@ -16,14 +16,18 @@ use std::{
     thread,
 };
 
-use nn::{DType, Pages, Reading, Tensor, cat, embedding};
+use nn::{DType, Pages, Reading, Tensor, cat, embedding, masked_fill};
 
 use self::{
     generation::Writer,
     handle::Handle,
     scheduler::{Choice, Limits, Scheduler, Step},
 };
-use crate::{Cache, Decoder, Error, Result, decoder::Per};
+use crate::{
+    Cache, Decoder, Error, Result,
+    decoder::{Per, Seen},
+    grammar::Matcher,
+};
 
 pub use generation::{Finish, Generation, Output};
 pub use request::Request;
@@ -37,6 +41,10 @@ const CPU_STATES: usize = 16;
 /// If memory is short, there are as many requests at once as fit with this many tokens
 /// each. Some will need more, and others less.
 const REQUEST_TOKENS: usize = 1024;
+
+/// Room for a picture is measured with one that has this many tokens, because the largest ones
+/// take seconds. The memory grows with the size.
+const PICTURE_TOKENS: usize = 1024;
 
 /// A new request, where it ends at the latest, and where its tokens go
 type New = (Request, usize, Writer);
@@ -111,6 +119,9 @@ impl EngineOptions {
             cache,
             scheduler: Scheduler::new(limits),
             writers: HashMap::new(),
+            rules: HashMap::new(),
+            excluded: Vec::new(),
+            pictures: HashMap::new(),
         };
         let thread = thread::Builder::new().name("llm-engine".into());
         let started = thread.spawn(move || worker.run(&receiver));
@@ -163,8 +174,30 @@ impl EngineOptions {
     /// The bytes that the cache can have, if the device has its own memory.
     fn memory_left(&self, decoder: &Decoder, small: &Cache) -> Result<Option<usize>> {
         let device = decoder.device();
-        if device.memory()?.is_none() {
+        // A model that ran here before may have left some.
+        device.release_memory()?;
+        let Some(before) = device.memory()? else {
             return Ok(None);
+        };
+        // What is taken since then, also if it is not used anymore
+        let taken = || -> Result<usize> {
+            device.synchronize()?;
+            let now = device.memory()?.map_or(0, |memory| memory.free);
+            Ok(before.free.saturating_sub(now))
+        };
+        let (mut for_pictures, mut for_vectors) = (0, 0);
+        if let Some(cut) = decoder.cut() {
+            let most = cut.most_groups();
+            let patches = cut.empty(most.min(PICTURE_TOKENS));
+            let vectors = decoder.look(&patches)?;
+            let times = most.div_ceil(patches.groups());
+            let most_taken = taken()?;
+            for_vectors = vectors.len() * vectors.dtype().size() * times;
+            drop(vectors);
+            device.release_memory()?;
+            // Kernels stay, and don't grow with the picture.
+            let kernels = taken()?;
+            for_pictures = kernels + most_taken.saturating_sub(kernels) * times;
         }
         // The largest step shows how much memory the model needs while it runs. What
         // it calculates does not matter, so one page is enough.
@@ -179,13 +212,12 @@ impl EngineOptions {
         let rows = decoder.forward(&tokens, &Pages::new(PAGE, &[sequence], device)?, small)?;
         let last = Tensor::from_slice(&vec![0; self.requests], [self.requests], device)?;
         decoder.scores(&embedding(&last, &rows)?)?;
-        device.synchronize()?;
 
-        let left = device.memory()?.map(|memory| {
-            let keep = memory.total as f64 * f64::from(1.0 - self.memory);
-            memory.free.saturating_sub(keep as usize)
-        });
-        Ok(left)
+        // A picture is turned into vectors before a step, never at the same time. If the memory of
+        // one is in the way of the other, `nn` gives it back.
+        let needs = taken()?.max(for_pictures) + for_vectors;
+        let keep = before.total as f64 * f64::from(1.0 - self.memory);
+        Ok(Some(before.free.saturating_sub(keep as usize + needs)))
     }
 }
 
@@ -282,6 +314,27 @@ impl fmt::Debug for Engine {
     }
 }
 
+/// For each byte, which of its bits are not set
+static UNSET: [[bool; 8]; 256] = {
+    let mut table = [[false; 8]; 256];
+    let mut at = 0;
+    while at < 256 * 8 {
+        table[at / 8][at % 8] = (at / 8) >> (at % 8) & 1 == 0;
+        at += 1;
+    }
+    table
+};
+
+/// A step whose tokens are not chosen yet.
+struct Started {
+    choices: Vec<Choice>,
+    penalties: Vec<(usize, Vec<u32>)>,
+    /// What the model reads in this step
+    tokens: Tensor,
+    /// One row for each choice
+    scores: Option<Tensor>,
+}
+
 /// A step that the device is working on.
 struct Running {
     choices: Vec<Choice>,
@@ -295,6 +348,13 @@ struct Worker {
     cache: Cache,
     scheduler: Scheduler,
     writers: HashMap<u64, Writer>,
+    /// For requests that may not write everything, and the tokens that end them
+    rules: HashMap<u64, (Matcher, Vec<u32>)>,
+    /// For [`exclude`](Self::exclude), kept because new memory takes time
+    excluded: Vec<bool>,
+    /// The vectors of pictures that a request has not read to the end: its number, and which of
+    /// its pictures
+    pictures: HashMap<(u64, usize), Tensor>,
 }
 
 impl Worker {
@@ -303,17 +363,35 @@ impl Worker {
         while self.receive(requests, running.is_some()) {
             // The next step starts before the results of the last one are here. So
             // the device always has something to do.
-            let result = self.start(running.as_ref()).and_then(|next| {
-                match std::mem::replace(&mut running, next) {
-                    Some(last) => self.finish(&last),
-                    None => Ok(()),
-                }
-            });
-            if let Err(error) = result {
-                running = None;
-                self.fail(&error);
+            let last = running.take();
+            let result = self.next(last);
+            match result {
+                Ok(next) => running = next,
+                Err(error) => self.fail(&error),
             }
         }
+    }
+
+    /// Starts a step, and hands out the results of the last one.
+    fn next(&mut self, last: Option<Running>) -> Result<Option<Running>> {
+        let Some(next) = self.start(last.as_ref())? else {
+            if let Some(last) = last {
+                self.finish(&last)?;
+            }
+            return Ok(None);
+        };
+        let has_rules = |choice: &Choice| self.rules.contains_key(&choice.id);
+        // What these requests may write depends on their last token. The device works on the new
+        // step in the meantime.
+        let must_wait = next.choices.iter().any(has_rules);
+        if let (true, Some(last)) = (must_wait, &last) {
+            self.finish(last)?;
+        }
+        let next = self.choose(next)?;
+        if let (false, Some(last)) = (must_wait, &last) {
+            self.finish(last)?;
+        }
+        Ok(Some(next))
     }
 
     /// Takes new requests, and waits for one if there is nothing else to do.
@@ -324,6 +402,7 @@ impl Worker {
             let is_abandoned = writer.is_abandoned();
             if is_abandoned {
                 self.scheduler.remove(id);
+                self.rules.remove(&id);
             }
             !is_abandoned
         });
@@ -334,9 +413,12 @@ impl Worker {
                 requests.try_recv()
             };
             match next {
-                Ok((request, end, writer)) => {
+                Ok((mut request, end, writer)) => {
+                    let grammar = request.grammar.take();
+                    let rules = grammar.map(|it| (it.matcher(), request.stop.clone()));
                     let id = self.scheduler.add(request, end);
                     self.writers.insert(id, writer);
+                    self.rules.extend(rules.map(|rules| (id, rules)));
                 }
                 Err(TryRecvError::Empty) => return true,
                 Err(TryRecvError::Disconnected) => {
@@ -347,43 +429,155 @@ impl Worker {
     }
 
     /// Starts the next step, if there is one.
-    fn start(&mut self, last: Option<&Running>) -> Result<Option<Running>> {
+    fn start(&mut self, last: Option<&Running>) -> Result<Option<Started>> {
         let previous = last.map_or(&[][..], |last| &last.choices);
         let Some(step) = self.scheduler.plan(previous) else {
             return Ok(None);
         };
         let device = self.decoder.device();
         let tokens = self.tokens(&step, last)?;
-        let pages = Pages::new(PAGE, &step.sequences, device)?;
-        let mut rows = self.decoder.forward(&tokens, &pages, &self.cache)?;
+        let mut pages = Pages::new(PAGE, &step.sequences, device)?;
+        if !step.moved.is_empty() {
+            pages = pages.with_positions(self.positions(&step)?)?;
+        }
+        let seen = self.look(&step)?;
+        let device = self.decoder.device();
+        let decoder = &self.decoder;
+        let mut rows = decoder.forward_with(&tokens, seen.as_ref(), &pages, &self.cache)?;
 
         let choices = step.choices;
         if choices.len() < step.tokens.len() {
             let ends: Vec<_> = choices.iter().map(|choice| choice.row as i32).collect();
             rows = embedding(&Tensor::from_slice(&ends, [ends.len()], device)?, &rows)?;
         }
-        let tokens = if choices.is_empty() {
-            Tensor::zeros([0], DType::I32, device)?
+        let scores = if choices.is_empty() {
+            None
         } else {
-            let scores = self.decoder.scores(&rows)?;
+            Some(self.decoder.scores(&rows)?)
+        };
+        Ok(Some(Started {
+            choices,
+            penalties: step.penalties,
+            tokens,
+            scores,
+        }))
+    }
+
+    /// The vectors of all parts of pictures in a step. A picture that is new is turned into
+    /// vectors here.
+    fn look(&mut self, step: &Step) -> Result<Option<Seen>> {
+        let Self {
+            pictures,
+            scheduler,
+            decoder,
+            ..
+        } = self;
+        pictures.retain(|&(id, _), _| scheduler.has(id));
+        if step.looks.is_empty() {
+            return Ok(None);
+        }
+        let (mut rows, mut parts) = (Vec::new(), Vec::new());
+        for look in &step.looks {
+            let key = (look.id, look.picture);
+            let vectors = match pictures.remove(&key) {
+                Some(vectors) => vectors,
+                None => decoder.look(&look.patches)?,
+            };
+            if !look.is_last() {
+                pictures.insert(key, vectors.clone());
+            }
+            parts.push(vectors.slice(0, look.groups.clone())?);
+            rows.extend(look.rows.iter().map(|&row| row as i32));
+        }
+        let parts: Vec<_> = parts.iter().collect();
+        Ok(Some(Seen {
+            rows: Tensor::from_slice(&rows, [rows.len()], decoder.device())?,
+            vectors: cat(&parts, 0)?,
+        }))
+    }
+
+    /// The positions of all tokens in a step, if some are not the usual ones. As long as there
+    /// is only text, one direction is enough.
+    fn positions(&self, step: &Step) -> Result<Tensor> {
+        let usual = |sequence: &nn::Sequence| sequence.cached..sequence.cached + sequence.new;
+        let usual = step.sequences.iter().flat_map(usual);
+        let mut all: Vec<_> = usual.map(|at| [at; 3]).collect();
+        for &(row, position) in &step.moved {
+            all[row] = position;
+        }
+        let is_flat = all
+            .iter()
+            .all(|[time, row, column]| time == row && time == column);
+        let directions = if is_flat { 1 } else { 3 };
+        let along = |direction: usize| all.iter().map(move |at| at[direction] as i32);
+        let values: Vec<_> = (0..directions).flat_map(along).collect();
+        let shape = match directions {
+            1 => vec![all.len()],
+            _ => vec![directions, all.len()],
+        };
+        Ok(Tensor::from_slice(&values, shape, self.decoder.device())?)
+    }
+
+    /// Chooses the next tokens.
+    fn choose(&mut self, step: Started) -> Result<Running> {
+        let choices = step.choices;
+        let device = self.decoder.device().clone();
+        let tokens = if let Some(mut scores) = step.scores {
             for (place, known) in &step.penalties {
                 let Choice { row, draw, .. } = choices[*place];
                 // The device may be the only one that knows the last token.
-                let last = tokens.slice(0, row..row + 1)?;
+                let last = step.tokens.slice(0, row..row + 1)?;
                 let known: Vec<_> = known.iter().map(|&token| token as i32).collect();
-                let known = Tensor::from_slice(&known, [known.len()], device)?;
+                let known = Tensor::from_slice(&known, [known.len()], &device)?;
                 let seen = cat(&[&known, &last], 0)?;
                 let scores = scores.slice(0, *place..place + 1)?;
                 sampler::penalize(&scores, &seen, draw.sampling.repetition_penalty)?;
             }
+            if self.exclude(&choices, scores.shape()[1]) {
+                let excluded = Tensor::from_slice(&self.excluded, scores.shape(), &device)?;
+                scores = masked_fill(&scores, &excluded, f32::NEG_INFINITY)?;
+            }
             let draws: Vec<_> = choices.iter().map(|choice| choice.draw).collect();
             sampler::sample(&scores, &draws)?
+        } else {
+            Tensor::zeros([0], DType::I32, &device)?
         };
-        Ok(Some(Running {
+        Ok(Running {
             choices,
             reading: tokens.start_read()?,
             tokens,
-        }))
+        })
+    }
+
+    /// Finds the tokens that the rules exclude, for each choice. Returns whether there are rules.
+    fn exclude(&mut self, choices: &[Choice], vocabulary: usize) -> bool {
+        let has_rules = |choice: &Choice| self.rules.contains_key(&choice.id);
+        if !choices.iter().any(has_rules) {
+            return false;
+        }
+        self.excluded.resize(choices.len() * vocabulary, false);
+        for (choice, row) in choices.iter().zip(self.excluded.chunks_mut(vocabulary)) {
+            let Some((matcher, stop)) = self.rules.get_mut(&choice.id) else {
+                row.fill(false);
+                continue;
+            };
+            let allowed = matcher.allowed();
+            let (parts, rest) = row.as_chunks_mut::<8>();
+            let mut bits = allowed.iter().flat_map(|word| word.to_le_bytes());
+            for part in parts {
+                let bits = bits.next().unwrap_or(0);
+                *part = UNSET[usize::from(bits)];
+            }
+            let bits = bits.next().unwrap_or(0);
+            rest.copy_from_slice(&UNSET[usize::from(bits)][..rest.len()]);
+            let can_end = matcher.can_end();
+            for &token in &*stop {
+                if let Some(is_excluded) = row.get_mut(token as usize) {
+                    *is_excluded = !can_end;
+                }
+            }
+        }
+        true
     }
 
     /// The new tokens of a step. Some are results of the last one, and only the
@@ -416,10 +610,20 @@ impl Worker {
                 continue; // It has ended.
             };
             writer.token(token);
-            if let Some(finish) = self.scheduler.accept(choice.id, token)
-                && let Some(writer) = self.writers.remove(&choice.id)
-            {
-                writer.end(Ok(finish));
+            let mut finish = self.scheduler.accept(choice.id, token).map(Ok);
+            if let (None, Some((matcher, _))) = (&finish, self.rules.get_mut(&choice.id)) {
+                if !matcher.push(token) {
+                    finish = Some(Err("no token fits to the schema".to_owned()));
+                } else if matcher.is_done() {
+                    finish = Some(Ok(Finish::Stop));
+                }
+            }
+            if let Some(finish) = finish {
+                self.scheduler.remove(choice.id);
+                self.rules.remove(&choice.id);
+                if let Some(writer) = self.writers.remove(&choice.id) {
+                    writer.end(finish);
+                }
             }
         }
         Ok(())
@@ -427,6 +631,7 @@ impl Worker {
 
     /// Ends all requests with an error.
     fn fail(&mut self, error: &Error) {
+        self.rules.clear();
         let mut message = error.to_string();
         let mut source = std::error::Error::source(error);
         while let Some(cause) = source {

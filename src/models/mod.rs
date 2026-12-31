@@ -1,15 +1,19 @@
 //! One folder for each model, with everything that is special about it. The
 //! folder has the name that `config.json` gives as `model_type`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use nn::{DType, Device};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 use crate::{
     Decoder, Error, Result,
-    chat::OpenFormat,
+    chat::{OpenFormat, read_json},
     config::Settings,
-    weights::{Names, Weights},
+    decoder::Vision,
+    image::{Cut, MarkNames},
+    weights::{Names, PictureNames, Weights},
 };
 
 mod afmoe;
@@ -66,6 +70,96 @@ mod zaya;
 
 type Build = fn(Settings, &Weights) -> Result<Decoder>;
 
+/// How to prepare pictures, and the part of a model that reads them
+type Opened = (Cut, Box<dyn Vision>);
+
+/// How a model reads pictures.
+#[derive(Debug)]
+pub(crate) struct Pictures {
+    pub marks: MarkNames,
+    /// What the names of its weights start with
+    starts: &'static [&'static str],
+    /// What its GGUF files look like
+    gguf: PictureNames,
+    open: fn(PictureSettings, &Weights) -> Result<Opened>,
+}
+
+/// The settings of the part of a model that reads pictures
+pub(crate) struct PictureSettings {
+    /// `vision_config` in `config.json`
+    pub vision: Settings,
+    /// How to prepare pictures, from a file of its own
+    pub processor: Value,
+    /// The patches on each side of a group, if `config.json` says it outside of these
+    pub group: Option<usize>,
+    /// The size of the vectors in the decoder
+    pub hidden: usize,
+    /// How exact its norms are
+    pub eps: f32,
+}
+
+impl PictureSettings {
+    /// Nothing if the model does not read pictures.
+    fn read(folder: &Path) -> Result<Option<Self>> {
+        let mut settings = Settings::open(folder)?;
+        let Some(vision) = settings.group("vision_config")? else {
+            return Ok(None);
+        };
+        let mut processor = read_json(folder, "processor_config.json")?;
+        processor = processor["image_processor"].take();
+        if processor.is_null() {
+            processor = read_json(folder, "preprocessor_config.json")?;
+        }
+        if processor.is_null() {
+            return Ok(None);
+        }
+        let group = settings.optional("spatial_merge_size")?;
+        let mut text = settings.text()?;
+        Ok(Some(Self {
+            vision,
+            processor,
+            group,
+            hidden: text.size("hidden_size")?,
+            eps: text.required("rms_norm_eps")?,
+        }))
+    }
+
+    /// The number that says how fast positions turn, or this one.
+    pub fn rope_base(&mut self, usual: f32) -> Result<f32> {
+        let base = self.vision.optional("rope_theta")?.unwrap_or(usual);
+        let Some(mut rope) = self.vision.group("rope_parameters")? else {
+            return Ok(base);
+        };
+        // Newer files have another name for the same.
+        if !rope.is("rope_type", "axial") {
+            rope.only("rope_type", "default")?;
+        }
+        Ok(rope.optional("rope_theta")?.unwrap_or(base))
+    }
+
+    /// One value for each color, such as `image_mean`
+    pub fn colors(&self, name: &str) -> Result<[f32; 3]> {
+        self.processed(&self.processor[name], name)
+    }
+
+    /// A size, such as `merge_size`
+    pub fn number(&self, name: &str) -> Result<usize> {
+        self.processed(&self.processor[name], name)
+    }
+
+    /// A limit in `size`
+    pub fn limit(&self, name: &str) -> Result<usize> {
+        self.processed(&self.processor["size"][name], name)
+    }
+
+    fn processed<T: DeserializeOwned>(&self, value: &Value, name: &str) -> Result<T> {
+        T::deserialize(value).map_err(|_| {
+            let message = format!("how to prepare pictures: `{name}` cannot be {value}");
+            Error::Settings(message)
+        })
+    }
+}
+
 /// A kind of model that `llm` can open.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -78,6 +172,8 @@ pub struct ModelKind {
     build: Build,
     /// What its GGUF files look like, if `llm` can read them
     gguf: Option<Names>,
+    /// If `llm` can also use the part that reads pictures
+    pub(crate) pictures: Option<Pictures>,
     /// How it writes its answers
     pub(crate) format: OpenFormat,
 }
@@ -175,7 +271,56 @@ pub(crate) fn open(
             return Err(Error::Weight(message));
         }
     };
+    // This part comes first, because the rest ignores its weights.
+    let pictures = open_pictures(model, folder, file, &weights)?;
     let decoder = (model.build)(settings, &weights)?;
     weights.finish()?;
-    Ok(decoder)
+    Ok(match pictures {
+        Some((cut, vision)) => decoder.with_vision(cut, vision),
+        None => decoder,
+    })
+}
+
+/// Opens the part that reads pictures, if there is one. GGUF files have it in a second file in
+/// the same folder.
+fn open_pictures(
+    model: &ModelKind,
+    folder: &Path,
+    file: Option<&Path>,
+    weights: &Weights,
+) -> Result<Option<Opened>> {
+    let Some(pictures) = &model.pictures else {
+        return Ok(None);
+    };
+    let Some(settings) = PictureSettings::read(folder)? else {
+        return Ok(None);
+    };
+    let Some(file) = file else {
+        let opened = (pictures.open)(settings, weights)?;
+        weights.finish_parts(pictures.starts)?;
+        return Ok(Some(opened));
+    };
+    let Some(path) = picture_file(file) else {
+        return Ok(None);
+    };
+    let (dtype, device) = (weights.dtype(), weights.device());
+    let weights = Weights::open_pictures(&path, &pictures.gguf, dtype, device)?;
+    let opened = (pictures.open)(settings, &weights)?;
+    weights.finish()?;
+    Ok(Some(opened))
+}
+
+/// The file next to a GGUF file that has the part for pictures.
+fn picture_file(file: &Path) -> Option<PathBuf> {
+    let files = file.parent()?.read_dir().ok()?;
+    let is_wanted = |path: &PathBuf| {
+        let name = path.file_name().and_then(|name| name.to_str());
+        let name = name.unwrap_or_default().to_lowercase();
+        name.contains("mmproj") && name.ends_with(".gguf")
+    };
+    files
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(is_wanted)
+        .min()
 }

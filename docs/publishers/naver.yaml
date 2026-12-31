@@ -8,6 +8,8 @@ models:
     type: hyperclovax
     parameters: 33.3B
     context: 131072
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     unknown_settings: [anyres, ignore_index, max_num_grids, audio_projector_type, vision_projector_type, num_queries_vis_abstractor, possible_resolutions, proj_pos_emb, proj_prenorm, unpad, use_1x1_grid, video_first_last_frames_slows, video_max_num_frames, video_num_queries_fast, video_num_queries_slow, vision_input_chunk_size]
     versions:
@@ -18,6 +20,7 @@ models:
     type: hyperclovax
     parameters: 14.7B
     context: 131072
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       f32: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-14B/tree/9b74e35d4c7e4ffec489f4171273caca8948a2b9

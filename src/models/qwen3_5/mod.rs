@@ -1,5 +1,7 @@
 //! Qwen3.5 to Qwen3.8 from Alibaba, without experts.
 
+pub(super) mod vision;
+
 use super::{ModelKind, qwen3_next::hybrid};
 use crate::{
     Decoder, Result,
@@ -26,6 +28,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         parts: super::qwen3_next::hybrid::PARTS,
         is_turned: false,
     }),
+    pictures: Some(vision::PICTURES),
     format: think,
 };
 

@@ -10,6 +10,8 @@ models:
     context: 1048576
     experts: 512
     layers: [deepseek_sparse_attention, sliding_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/tencent/Hy4.1-flash/tree/e08355106a4203e212bc512c809912a28d2509ff
@@ -21,6 +23,8 @@ models:
     context: 1048576
     experts: 512
     layers: [deepseek_sparse_attention, sliding_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/tencent/Hy4-flash/tree/2c4299ecfbd53930f020d0ce4068d6682bf6e41d
@@ -33,6 +37,8 @@ models:
     context: 1048576
     experts: 256
     layers: [deepseek_sparse_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/tencent/Hy4/tree/d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d
@@ -44,6 +50,7 @@ models:
     parameters: 299B
     context: 262144
     experts: 192
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/tencent/Hy3/tree/a960ebc3da325ba167f069f76c41eb62c9280d22
@@ -54,6 +61,7 @@ models:
     type: youtu
     parameters: 1.96B
     context: 131072
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/tencent/Youtu-LLM-2B/tree/d69af0fc88814aafe7528eda55b63283c7790931
@@ -73,6 +81,7 @@ models:
     type: hunyuan_v1_dense
     parameters: 4.22B
     context: 262144
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/tencent/Hunyuan-4B-Instruct/tree/167d1128f3f49ab2b644afe494428526309f12cb
@@ -83,6 +92,7 @@ models:
     type: hunyuan_v1_dense
     parameters: 1.79B
     context: 262144
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/tencent/Hunyuan-1.8B-Instruct/tree/de940610ab5d45b4fedbd37e08444d0dc502837c
@@ -93,6 +103,7 @@ models:
     type: hunyuan_v1_dense
     parameters: 539M
     context: 262144
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/tencent/Hunyuan-0.5B-Instruct/tree/2359fb220c010e9d6d62c62d466f0eda179c2cf3

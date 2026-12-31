@@ -14,7 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     stdout().flush()?;
     for line in stdin().lock().lines() {
         messages.push(Message::user(line?));
-        let mut answer = Message::assistant("");
+        let mut answer = String::new();
         let mut is_reasoning = false;
         for event in model.chat(&messages).stream()? {
             match event? {
@@ -31,14 +31,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     is_reasoning = false;
                     print!("{text}");
-                    answer.text += &text;
+                    answer += &text;
                 }
                 Event::Done(summary) => println!("\n[{} tokens]", summary.tokens),
                 _ => (),
             }
             stdout().flush()?;
         }
-        messages.push(answer);
+        messages.push(Message::assistant(answer));
         print!("> ");
         stdout().flush()?;
     }

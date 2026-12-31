@@ -41,6 +41,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         parts: &[],
         is_turned: false,
     }),
+    pictures: None,
     format: |tokenizer| between(tokenizer, ["<thought>", "</thought>"], false),
 };
 

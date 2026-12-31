@@ -8,6 +8,7 @@ models:
     type: seed_oss
     parameters: 36.2B
     context: 524288
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct/tree/811c816cef800da6502fd2d8c6e2f133a62d8e91

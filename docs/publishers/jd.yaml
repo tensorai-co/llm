@@ -9,6 +9,7 @@ models:
     parameters: 49.3B
     context: 131072
     experts: 256
+    capabilities: [tools]
     support: planned
     versions:
       bf16: https://huggingface.co/jdopensource/JoyAI-LLM-Flash/tree/8d31d53f43de15f3bd5e34fea03bd8e186611fc8

@@ -1,4 +1,7 @@
-use super::{Part, StopWords, answer::Piece};
+use super::{Part, StopWords};
+
+/// A piece of an answer
+type Piece = (Part, String);
 
 /// Finds the parts of an answer by tags in its text, such as `<think>`. This is for models
 /// that write them as normal text, and not as tokens of their own.

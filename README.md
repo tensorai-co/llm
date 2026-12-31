@@ -14,9 +14,9 @@ fn main() -> llm::Result<()> {
 }
 ```
 
-**This is an early version.** It chats with a few kinds of models, and runs many requests
-at once. Tool calls and answers that follow a schema come later. See
-[the plan](docs/TODO.md).
+It chats, calls your functions, answers with JSON that follows a schema, reads pictures, and runs
+many requests at once. **This is an early version,** and [the plan](docs/TODO.md) shows what comes
+next.
 
 ## What is llm?
 
@@ -48,6 +48,7 @@ features it runs on the CPU only.
 |---|---|
 | `cuda` | NVIDIA GPUs, from Turing (RTX 20, T4) on |
 | `fetch` | Downloads NVIDIA's compiler during the build if none is installed |
+| `schemars` | Makes schemas from Rust types: `request.output::<City>()` and `Tool::of::<Place>` |
 
 The [README of `nn`](https://github.com/tensorai-co/nn#install) says more about
 both.
@@ -115,6 +116,105 @@ fn main() -> llm::Result<()> {
 Dropping the stream cancels the request. To continue a chat, add `reply.message()` and
 the next question to the messages.
 
+### Use tools
+
+Describe a function, and the model says when to call it. Your app runs it, and goes on with the
+chat:
+
+```rust,no_run
+use llm::{Message, Model, Tool};
+use serde_json::json;
+
+fn main() -> llm::Result<()> {
+    let model = Model::open("qwen3.5:4b")?;
+    let weather = Tool::new("get_weather")
+        .description("The weather in a city")
+        .parameters(json!({
+            "type": "object",
+            "properties": { "city": { "type": "string" } },
+            "required": ["city"],
+        }));
+
+    let mut chat = vec![Message::user("Is it warm in Paris?")];
+    let reply = model.chat(&chat).tools([weather.clone()]).wait()?;
+    chat.push(reply.message());
+    for call in reply.tool_calls() {
+        println!("{} with {}", call.name, call.arguments);
+        chat.push(Message::tool(&call.id, "24 °C"));
+    }
+    println!("{}", model.chat(&chat).tools([weather]).wait()?.text());
+    Ok(())
+}
+```
+
+Each model writes calls in its own form. `llm` knows it from the model's chat template, so there is
+nothing to set up. `tool_choice` can demand a call, and the arguments of a `strict` tool always
+follow its schema.
+
+### Get JSON that follows a schema
+
+```rust,no_run
+use llm::Model;
+use serde_json::json;
+
+#[derive(Debug, serde::Deserialize)]
+struct City {
+    name: String,
+    people: u64,
+}
+
+fn main() -> llm::Result<()> {
+    let model = Model::open("qwen3.5:4b")?;
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "name": { "type": "string" },
+            "people": { "type": "integer", "minimum": 0 },
+        },
+        "required": ["name", "people"],
+        "additionalProperties": false,
+    });
+    let question = "What is the capital of Japan, and how many people live there?";
+    let city: City = model.chat(question).json_schema(schema).wait()?.parse()?;
+    println!("{city:?}");
+    Ok(())
+}
+```
+
+At each step, the model can only choose tokens that still fit. This works with every model, and only
+reasoning is free. A rule that `llm` does not know is an error.
+
+### Ask about pictures
+
+```rust,no_run
+use llm::{Image, Message, Model};
+
+fn main() -> llm::Result<()> {
+    let model = Model::open("ministral3:3b")?;
+    let photo = Image::open("cat.jpg")?;
+    let reply = model.chat(Message::user("What is this?").image(photo)).wait()?;
+    println!("{}", reply.text());
+    Ok(())
+}
+```
+
+`Image` opens JPEG, PNG, WebP and GIF files, and `Image::from_bytes` the contents of one.
+
+### What a model can do
+
+`model.capabilities()` and `model.input_modalities()` say it, and so does `llm::catalog` before a
+model is downloaded:
+
+| Name | | Models |
+|---|---|---|
+| `tools` | Asks for a function, and reads the result | 86 |
+| `reasoning` | Thinks before it answers | 52 |
+| `structured_outputs` | Follows a JSON schema | All |
+| `image` | Reads pictures | 15 |
+
+Asking for anything else is `Error::Unsupported`, before the model starts:
+`smollm2:1.7b cannot use tools`.
+
 ### In async code
 
 The same calls work with `await`, and need no particular runtime.
@@ -146,7 +246,8 @@ async fn print(model: &Model) -> llm::Result<()> {
 | `temperature(0.6)`, `top_k(20)`, `top_p(0.95)` | How much is left to chance |
 | `seed(7)` | Makes the choices repeatable |
 | `stop(["\n\n"])` | Ends the answer before any of these words |
-| `template_value("enable_thinking", false)` | A value for the model's chat template. This one turns off reasoning in Qwen3.5 |
+| `reasoning_effort(ReasoningEffort::None)` | How much it thinks before it answers |
+| `template_value("tone", "short")` | A value for the model's chat template, if it has more |
 
 Without them, the model runs as its publisher recommends in `generation_config.json`.
 `Model::options()` chooses the device, the type and the memory. By default, a model runs
@@ -173,7 +274,7 @@ There are three levels, each built on the next.
 
 | Type | In | Out |
 |---|---|---|
-| `Model` | Messages or text | Text and reasoning |
+| `Model` | Messages with text and pictures | Text, reasoning and calls |
 | `Engine` | Token numbers | Token numbers |
 | `Decoder` | One batch of tokens | Scores for the next token |
 

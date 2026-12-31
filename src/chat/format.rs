@@ -1,18 +1,28 @@
 use tokenizer::Tokenizer;
 
-use super::Tags;
+use super::{Answers, Tags, Text, mark, marks, some_space, until};
+use crate::{
+    Result,
+    grammar::{Id, Nodes},
+};
 
 /// A part of an answer
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Part {
     Reasoning,
     Text,
+    /// A message for a tool
+    Call,
 }
 
 /// How a model separates the parts of its answers.
 pub(crate) trait Format: Send + Sync {
     /// Reads the answer to this prompt.
     fn reader(&self, prompt: &[u32]) -> Reader;
+
+    /// The rules for the whole answer to this prompt. Reasoning is free, and `answers` are for
+    /// what comes after it.
+    fn rules(&self, prompt: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id>;
 }
 
 /// Finds the parts of one answer.
@@ -26,6 +36,14 @@ pub(crate) enum Reader {
 pub(crate) trait TokenReader: Send + Sync {
     /// Which part the next token belongs to. `None` for those between the parts.
     fn read(&mut self, token: u32) -> Option<Part>;
+
+    /// Who the current message is for, if it is a call and its header says so
+    fn tool(&self) -> Option<&str> {
+        None
+    }
+
+    /// A call begins with the next token, whatever comes before it.
+    fn call(&mut self) {}
 }
 
 /// Finds the tokens of a format. They are looked up only once for each model.
@@ -114,6 +132,66 @@ impl Format for InText {
         let answer = Some(self.answer.clone());
         Reader::Text(Tags::new(self.think.clone(), answer, is_open))
     }
+
+    fn rules(&self, prompt: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
+        let tokenizer = &self.tokenizer;
+        let mut parts = Vec::new();
+        // The tags are only around a text.
+        if let Some(text) = answers.text {
+            let only = Answers {
+                text: Some(text),
+                calls: None,
+                tools: Vec::new(),
+            };
+            let text = match text {
+                Text::Any => nodes.without(&marks(tokenizer, &self.answer[1])?),
+                Text::Rule(_) => only.whole(nodes),
+            };
+            let [start, end] = &self.answer;
+            let (start, end) = (mark(tokenizer, nodes, start)?, mark(tokenizer, nodes, end)?);
+            let space = some_space(nodes);
+            parts.push(nodes.sequence([start, space, text, space, end]));
+        }
+        if let Some((start, rest)) = &answers.calls {
+            let start = nodes.text(start);
+            parts.push(nodes.sequence([start, *rest]));
+        }
+        let answer = nodes.choice(parts);
+        after_reasoning(tokenizer, prompt, nodes, &self.think, answer)
+    }
+}
+
+/// Reasoning between two marks, and then the answer
+fn after_reasoning(
+    tokenizer: &Tokenizer,
+    prompt: &[u32],
+    nodes: &mut Nodes,
+    [start, end]: &[String; 2],
+    answer: Id,
+) -> Result<Id> {
+    let rest = until(tokenizer, nodes, end)?;
+    let space = some_space(nodes);
+    let rest = nodes.sequence([rest, space, answer]);
+    if ends_with(tokenizer, prompt, start) {
+        return Ok(rest);
+    }
+    if ends_with(tokenizer, prompt, end) {
+        return Ok(nodes.sequence([space, answer]));
+    }
+    let start = mark(tokenizer, nodes, start)?;
+    let with_reasoning = nodes.sequence([space, start, rest]);
+    Ok(nodes.choice([answer, with_reasoning]))
+}
+
+impl Think {
+    /// Whether the prompt has already begun the reasoning
+    fn is_open(&self, prompt: &[u32]) -> bool {
+        // Some templates already write `<think>` and a line break, or the title.
+        let is_space = |token: &&u32| is_space(&self.tokenizer, **token);
+        let mut last = prompt.iter().rev().filter(|token| !is_space(token));
+        let last = last.nth(usize::from(self.has_title));
+        self.tokens.is_some_and(|(start, _)| last == Some(&start))
+    }
 }
 
 impl Format for Think {
@@ -121,27 +199,43 @@ impl Format for Think {
         if self.tokens.is_none() && ends_with(&self.tokenizer, prompt, &self.marks[0]) {
             return Reader::Text(Tags::new(self.marks.clone(), None, true));
         }
-        // Some templates already write `<think>` and a line break, or the title.
-        let mut last = prompt.iter().rev();
-        let mut last = last
-            .by_ref()
-            .filter(|token| !is_space(&self.tokenizer, **token));
-        let last = last.nth(usize::from(self.has_title));
-        let is_open = self.tokens.is_some_and(|(start, _)| last == Some(&start));
         Reader::Tokens(Box::new(ThinkReader {
             tokens: self.tokens,
             has_title: self.has_title,
             tokenizer: self.tokenizer.clone(),
-            state: if is_open {
+            state: if self.is_open(prompt) {
                 State::Reasoning
             } else {
                 State::Start
             },
         }))
     }
+
+    fn rules(&self, prompt: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
+        let answer = answers.whole(nodes);
+        // Without control tokens, the model does not use the marks.
+        let is_control = |id| self.tokenizer.is_control(id);
+        let can_reason = |(start, end)| is_control(start) && is_control(end);
+        if !self.tokens.is_some_and(can_reason)
+            && !ends_with(&self.tokenizer, prompt, &self.marks[0])
+        {
+            return Ok(answer);
+        }
+        if self.is_open(prompt) {
+            let reasoning = until(&self.tokenizer, nodes, &self.marks[1])?;
+            let space = some_space(nodes);
+            return Ok(nodes.sequence([reasoning, space, answer]));
+        }
+        after_reasoning(&self.tokenizer, prompt, nodes, &self.marks, answer)
+    }
 }
 
 impl TokenReader for ThinkReader {
+    fn call(&mut self) {
+        // Some models do not end their reasoning before it.
+        self.state = State::Text;
+    }
+
     fn read(&mut self, token: u32) -> Option<Part> {
         // Anywhere else, the model only writes about these tokens.
         match (self.state, self.tokens) {

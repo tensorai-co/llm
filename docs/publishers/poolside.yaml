@@ -10,6 +10,7 @@ models:
     context: 1048576
     experts: 256
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/poolside/Laguna-S-2.1/tree/0f573140834b11cfac0c2af97a101a7a69a13e22
@@ -23,6 +24,7 @@ models:
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/poolside/Laguna-XS-2.1/tree/c5f36269bbdbd3f27fddc9a9f9dbae0cf2cf57db
@@ -35,6 +37,7 @@ models:
     parameters: 226B
     context: 262144
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/poolside/Laguna-M.1/tree/2bf8a4ab6d2e8e1e0d92a41318532a0fee1640d6
@@ -47,6 +50,7 @@ models:
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/poolside/Laguna-XS.2/tree/a397bde04501591d0ac3d74a5d9d0a4ec298ffb8

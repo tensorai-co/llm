@@ -21,6 +21,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     ],
     build,
     gguf: None,
+    pictures: None,
     format: chat::open,
 };
 

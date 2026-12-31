@@ -10,6 +10,7 @@ models:
     context: 500000
     experts: 128
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/CohereLabs/North-Mini-Code-1.0/tree/d11e61a842617a22dc328552fa5bb86231ee4f37
@@ -22,6 +23,8 @@ models:
     context: 200000
     experts: 128
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/CohereLabs/command-a-plus-05-2026-bf16/tree/5fb6fde5fd12ff89356aae552e11883bc49f069b

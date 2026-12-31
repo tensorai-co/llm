@@ -10,6 +10,8 @@ models:
     context: 524288
     experts: 256
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image, audio]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/dots-studio/dots3-note-prev/tree/1e1e7b0cd37a3a48a6c8d7fa55d5f9d14377006b

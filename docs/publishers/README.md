@@ -33,6 +33,7 @@ of the compared models are.
     type: qwen3                  # the name of its folder in src/models
     parameters: 8.19B            # in the files, with parts for pictures and sound
     context: 40960               # the most tokens, as in config.json
+    capabilities: [tools, reasoning]
     support: compared
     versions:                    # the original first, each with an exact commit
       bf16: https://huggingface.co/Qwen/Qwen3-8B/tree/b968826d9c46dd6066d109eabc6255188de91218
@@ -46,7 +47,13 @@ of the compared models are.
 | `untested` | `llm` knows its type and all of its settings, but nobody has compared it |
 | `planned` | Does not open yet |
 
-Some entries have more: `experts` is their number in each layer, `layers` are the kinds of
+`capabilities` are what the publisher's model can do. `tools` means that its chat template knows
+functions that the model can ask for, and `reasoning` that it can think before it answers.
+`input_modalities` is there if the model reads more than text: `image`, `video` or `audio`. This is
+about the model, not about `llm`: `models.json` only lists what works today. For gated models, their
+files could not be read, so `capabilities` may be missing.
+
+Some other entries have more: `experts` is their number in each layer, `layers` are the kinds of
 layers, `gated` means that Hugging Face asks you to accept terms before a download, and
 `unknown_settings` are the reason why `llm` refuses a model although it has code for the
 type. `page` is there instead of `versions` if the weights are only in files that can run

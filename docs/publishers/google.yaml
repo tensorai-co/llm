@@ -9,6 +9,8 @@ models:
     parameters: 12B
     context: 262144
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image, video, audio]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b231474fa7212dbb48a762566c2b255d
@@ -21,6 +23,8 @@ models:
     parameters: 31.3B
     context: 262144
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
@@ -34,6 +38,8 @@ models:
     context: 262144
     experts: 128
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52
@@ -46,6 +52,8 @@ models:
     parameters: 8B
     context: 131072
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image, video, audio]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c
@@ -58,6 +66,8 @@ models:
     parameters: 5.12B
     context: 131072
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image, video, audio]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37
@@ -88,6 +98,7 @@ models:
     added: 2025-06-12
     type: gemma3n
     parameters: 5.44B
+    input_modalities: [text, image, video, audio]
     gated: true
     support: planned
     versions:
@@ -99,6 +110,7 @@ models:
     added: 2025-06-03
     type: gemma3n
     parameters: 7.85B
+    input_modalities: [text, image, video, audio]
     gated: true
     support: planned
     versions:
@@ -121,6 +133,7 @@ models:
     added: 2025-03-01
     type: gemma3
     parameters: 27.4B
+    input_modalities: [text, image]
     gated: true
     support: planned
     versions:
@@ -132,6 +145,7 @@ models:
     added: 2025-03-01
     type: gemma3
     parameters: 12.2B
+    input_modalities: [text, image]
     gated: true
     support: planned
     versions:
@@ -143,6 +157,7 @@ models:
     added: 2025-02-20
     type: gemma3
     parameters: 4.3B
+    input_modalities: [text, image]
     gated: true
     support: planned
     versions:

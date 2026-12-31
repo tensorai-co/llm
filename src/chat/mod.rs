@@ -1,18 +1,29 @@
 //! Messages in, parts of an answer out.
 
 mod answer;
+mod answers;
+mod calls;
+mod effort;
 mod format;
 mod message;
 mod stop;
 mod tags;
 mod template;
+mod tool;
 
 pub(crate) use answer::{Answer, Piece};
+pub(crate) use answers::{Answers, Text, mark, some_space, until};
+pub(crate) use calls::{Calls, ToolUse, Writing, marks};
+pub use effort::ReasoningEffort;
+pub(crate) use effort::Thinking;
 pub(crate) use format::{Format, OpenFormat, Part, Reader, TokenReader, between, tags, think};
-pub use message::{Message, Messages, Role};
+pub use message::{Content, Message, Messages, Role};
 pub(crate) use stop::StopWords;
 pub(crate) use tags::Tags;
-pub(crate) use template::{Arguments, Template, json};
+pub(crate) use template::{Arguments, Prompt, Template, ToolStyle, read_json};
+#[cfg(feature = "schemars")]
+pub(crate) use tool::schema_of;
+pub use tool::{Tool, ToolCall, ToolChoice};
 
 #[cfg(test)]
 pub(crate) mod testing {
@@ -63,11 +74,16 @@ pub(crate) mod testing {
         if !is_end {
             answers.finish(&mut pieces);
         }
-        assert!(pieces.iter().all(|(_, text)| !text.is_empty()));
-        let part = |wanted| {
-            let texts = pieces.iter().filter(|(part, _)| *part == wanted);
-            texts.map(|(_, text)| text.as_str()).collect()
-        };
-        (part(super::Part::Reasoning), part(super::Part::Text))
+        let (mut reasoning, mut text) = (String::new(), String::new());
+        for piece in &pieces {
+            let (all, piece) = match piece {
+                super::Piece::Reasoning(piece) => (&mut reasoning, piece),
+                super::Piece::Text(piece) => (&mut text, piece),
+                super::Piece::Call(_) => panic!("nobody asked for calls"),
+            };
+            assert!(!piece.is_empty());
+            all.push_str(piece);
+        }
+        (reasoning, text)
     }
 }

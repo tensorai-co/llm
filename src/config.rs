@@ -371,6 +371,26 @@ pub(crate) struct Norm {
     pub unit: bool,
 }
 
+impl Norm {
+    /// A usual one that only looks at the length of a row.
+    pub const fn rms(eps: f32) -> Self {
+        Self {
+            eps,
+            from_one: false,
+            centered: false,
+            unit: false,
+        }
+    }
+
+    /// A usual one that also subtracts the mean.
+    pub const fn layer(eps: f32) -> Self {
+        Self {
+            centered: true,
+            ..Self::rms(eps)
+        }
+    }
+}
+
 /// The settings that all models have.
 pub(crate) struct Sizes {
     pub vocabulary: usize,

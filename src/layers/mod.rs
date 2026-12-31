@@ -2,6 +2,7 @@
 //! that model's folder.
 
 mod attention;
+mod encoder;
 mod experts;
 mod gated;
 mod gated_delta;
@@ -14,6 +15,7 @@ mod router;
 mod state_space;
 
 pub(crate) use attention::{Attention, AttentionConfig, Gates};
+pub(crate) use encoder::{EncoderLayer, PatchInput, PatchPositions};
 pub(crate) use experts::{Experts, ExpertsConfig, Shares};
 pub(crate) use gated::{Activation, Gated};
 pub(crate) use gated_delta::{GatedDelta, GatedDeltaConfig, Inputs};

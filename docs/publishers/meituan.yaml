@@ -9,6 +9,8 @@ models:
     parameters: 1780B
     context: 524288
     experts: 768
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/meituan-longcat/LongCat-2.5/tree/60032d966e6369b822f0e61d2eff01368d38b111

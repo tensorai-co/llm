@@ -1,0 +1,17 @@
+{
+  "image_processor": {
+    "patch_size": 4,
+    "image_mean": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "image_std": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "max_soft_tokens": 12,
+    "pooling_kernel_size": 3
+  }
+}

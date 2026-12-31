@@ -260,6 +260,8 @@ const KEYS: &[&str] = &[
     "context",
     "experts",
     "layers",
+    "input_modalities",
+    "capabilities",
     "gated",
     "support",
     "unknown_settings",
@@ -334,6 +336,17 @@ fn every_fact_agrees_with_the_code() {
                 assert!(KEYS.contains(&key.as_str()), "{name}: what is `{key}`?");
             }
             assert!(*model.facts["added"] >= *"2025", "{name} is too old");
+            for (key, known) in [
+                ("input_modalities", &["text", "image", "video", "audio"][..]),
+                ("capabilities", &["tools", "reasoning"][..]),
+            ] {
+                let words = model.get(key).map(list).unwrap_or_default();
+                // In the same order everywhere
+                let mut rest = known.iter();
+                for word in &words {
+                    assert!(rest.any(|known| known == word), "{name}: {key} `{word}`");
+                }
+            }
 
             let has_code = model.get("type").is_some_and(|t| types.contains(&t));
             let is_compared = model.versions.iter().any(|(_, link)| is_compared(link));

@@ -7,6 +7,7 @@ models:
     added: 2026-12-16
     context: 1048576
     experts: 512
+    input_modalities: [text, image]
     support: planned
     versions:
       mxfp4: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0559a4da5683056bcc5547f0a2a18
@@ -15,6 +16,7 @@ models:
     added: 2026-12-16
     context: 1048576
     experts: 512
+    input_modalities: [text, image]
     support: planned
     versions:
       mxfp4: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/tree/5941d164b2d55751022d52304750b9878eafac29
@@ -25,6 +27,8 @@ models:
     context: 1048576
     experts: 128
     layers: [indexed_attention]
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       fp8: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/tree/6c0166e17ab8a3d504ff1553804abec9fb0993dc
@@ -34,6 +38,8 @@ models:
     type: ministral3
     parameters: 128B
     context: 262144
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       fp8: https://huggingface.co/mistralai/Mistral-Medium-3.5-128B/tree/ff62230e1c990bdf05bbf6efa1c73fefe094ebf4
@@ -45,6 +51,8 @@ models:
     parameters: 119B
     context: 1048576
     experts: 128
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       fp8: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/tree/7ecb947bde3885a67436a956c76681660eb32456
@@ -64,6 +72,8 @@ models:
     type: ministral3
     parameters: 24B
     context: 393216
+    input_modalities: [text, image]
+    capabilities: [tools]
     support: compared
     versions:
       fp8: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/tree/d9ff3a2e073c5593f4d4fef4513eb067e862839f
@@ -74,6 +84,7 @@ models:
     type: ministral3
     parameters: 125B
     context: 262144
+    capabilities: [tools]
     support: untested
     versions:
       fp8: https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512/tree/9e1ea36ef022e0eeee598f0edbd27a54b8e09334
@@ -84,6 +95,8 @@ models:
     type: ministral3
     parameters: 8.92B
     context: 262144
+    input_modalities: [text, image]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16/tree/fb3313d27dd71163eb24636a1845883489b542f2
@@ -95,6 +108,8 @@ models:
     type: ministral3
     parameters: 3.85B
     context: 262144
+    input_modalities: [text, image]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16/tree/ef287ce8b4b5f858eaf679e9d6402265beb8624f
@@ -106,6 +121,8 @@ models:
     type: ministral3
     parameters: 13.9B
     context: 262144
+    input_modalities: [text, image]
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16/tree/e4cc03482199411cf0051723b3303e2c6a93c8b6
@@ -117,6 +134,7 @@ models:
     type: mistral
     parameters: 24B
     context: 131072
+    input_modalities: [text, image]
     support: untested
     versions:
       bf16: https://huggingface.co/mistralai/Magistral-Small-2509/tree/a31cc96ab10cf19bc42c628fedf1e359e0853c49
@@ -128,6 +146,7 @@ models:
     type: mistral
     parameters: 24B
     context: 131072
+    input_modalities: [text, image]
     support: untested
     versions:
       bf16: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/tree/95a6d26c4bfb886c58daf9d3f7332c857cb27b43
@@ -139,6 +158,8 @@ models:
     type: mistral
     parameters: 24B
     context: 131072
+    input_modalities: [text, image]
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/tree/6422280d08bb8453a133c022ef110d6fdef41559
@@ -150,6 +171,7 @@ models:
     type: mistral
     parameters: 23.6B
     context: 32768
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/tree/8f4e4ef338fcc155464a42e15580e27a3bc91dd9

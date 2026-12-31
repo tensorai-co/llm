@@ -4,6 +4,7 @@ mod attention;
 mod config;
 mod experts;
 mod extra;
+mod vision;
 
 use nn::{DType, RmsNorm, add};
 
@@ -48,6 +49,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     ],
     build,
     gguf: Some(GGUF),
+    pictures: Some(vision::PICTURES),
     format: |tokenizer| between(tokenizer, ["<|channel>", "<channel|>"], true),
 };
 

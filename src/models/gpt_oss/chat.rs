@@ -7,7 +7,11 @@
 
 use tokenizer::Tokenizer;
 
-use crate::chat::{Format, Part, Reader, TokenReader};
+use crate::{
+    Result,
+    chat::{Answers, Format, Part, Reader, Text, TokenReader, mark, marks, until},
+    grammar::{Id, Nodes},
+};
 
 #[derive(Clone)]
 struct Harmony {
@@ -22,6 +26,8 @@ struct HarmonyReader {
     /// The header of the current message, until it is complete
     header: Option<Vec<u32>>,
     part: Option<Part>,
+    /// The function that the current message is for
+    tool: Option<String>,
 }
 
 pub(super) fn open(tokenizer: &Tokenizer) -> Box<dyn Format> {
@@ -40,32 +46,81 @@ impl Format for Harmony {
             format: self.clone(),
             header: Some(Vec::new()),
             part: None,
+            tool: None,
         }))
+    }
+
+    fn rules(&self, _: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
+        let mark = |nodes: &mut Nodes, text: &str| mark(&self.tokenizer, nodes, text);
+        let end = until(&self.tokenizer, nodes, "<|end|><|start|>assistant")?;
+        let reasoning = mark(nodes, "<|channel|>analysis<|message|>")?;
+        // It can say what it does next.
+        let plan = mark(nodes, "<|channel|>commentary<|message|>")?;
+        let before = if answers.tools.is_empty() {
+            reasoning
+        } else {
+            nodes.choice([reasoning, plan])
+        };
+        let before = nodes.sequence([before, end]);
+        let before = nodes.repeat(before, 0, None);
+
+        let json = [mark(nodes, " <|constrain|>json")?, mark(nodes, " json")?];
+        let json = nodes.choice(json);
+        let json = nodes.optional(json);
+        let message = mark(nodes, "<|message|>")?;
+        let mut last = Vec::new();
+        if let Some(text) = answers.text {
+            let start = mark(nodes, "<|channel|>final")?;
+            let text = match text {
+                // A new message could be anything.
+                Text::Any => nodes.without(&marks(&self.tokenizer, "<|start|>")?),
+                Text::Rule(text) => text,
+            };
+            last.push(nodes.sequence([start, json, message, text]));
+        }
+        for (name, arguments) in &answers.tools {
+            let headers = [
+                format!("<|channel|>commentary to=functions.{name}"),
+                format!(" to=functions.{name}<|channel|>commentary"),
+            ];
+            let [first, second] = headers.map(|header| mark(nodes, &header));
+            let header = nodes.choice([first?, second?]);
+            last.push(nodes.sequence([header, json, message, *arguments]));
+        }
+        let last = nodes.choice(last);
+        Ok(nodes.sequence([before, last]))
     }
 }
 
 impl Harmony {
-    /// Who a message is for, by its header
-    fn part(&self, header: &[u32]) -> Option<Part> {
+    /// What a message is by its header, and the function that it is for
+    fn part(&self, header: &[u32]) -> (Part, Option<String>) {
         let mut bytes = Vec::new();
         for &token in header {
             bytes.extend(self.tokenizer.token_bytes(token).unwrap_or_default());
         }
         let header = String::from_utf8_lossy(&bytes);
         let channel = header.split("<|channel|>").nth(1).unwrap_or_default();
-        if header.contains("to=") {
-            // For a tool
-            None
+        // It can be before or after the channel.
+        if let Some((_, tool)) = header.split_once("to=") {
+            let end = tool.find(|char: char| char.is_whitespace() || char == '<');
+            let tool = &tool[..end.unwrap_or(tool.len())];
+            let tool = tool.strip_prefix("functions.").unwrap_or(tool);
+            (Part::Call, Some(tool.to_owned()))
         } else if channel.trim_start().starts_with("analysis") {
-            Some(Part::Reasoning)
+            (Part::Reasoning, None)
         } else {
             // `final`, or `commentary` about what it does next
-            Some(Part::Text)
+            (Part::Text, None)
         }
     }
 }
 
 impl TokenReader for HarmonyReader {
+    fn tool(&self) -> Option<&str> {
+        self.tool.as_deref()
+    }
+
     fn read(&mut self, token: u32) -> Option<Part> {
         let token_is = |other: Option<u32>| other == Some(token);
         if token_is(self.format.start) {
@@ -74,8 +129,8 @@ impl TokenReader for HarmonyReader {
             self.part = None;
         } else if let Some(header) = &mut self.header {
             if token_is(self.format.message) {
-                self.part = self.format.part(header);
-                self.header = None;
+                let (part, tool) = self.format.part(header);
+                (self.part, self.tool, self.header) = (Some(part), tool, None);
             } else {
                 header.push(token);
             }

@@ -58,10 +58,16 @@ parameter, so 48 GB are enough for about 10 billion. Set `HF_HUB_OFFLINE=1` and
       [What is left](#start-here) is above.
 - [ ] **6. Shared beginnings:** requests that start the same way use the same
       cache pages. Models with a state also need a copy of it at the right places.
-- [ ] **7. Agents:** tool calls and answers that follow a schema.
+- [x] **7. Agents:** tool calls and answers that follow a schema.
+- [x] **8. Pictures** for Qwen3.5 and later, Ministral 3, Devstral 2 and Gemma 4.
+      [MODELS.md](MODELS.md#pictures) says how they were compared.
 
-Later, in no fixed order: several GPUs, pictures, guessing several tokens at once
-(speculative decoding).
+**Shared beginnings are the next step.** An agent sends the whole chat again after each call, and
+all of it is read from the start each time. With pictures, the picture has to be part of the
+comparison.
+
+Later, in no fixed order: several GPUs, video, sound (only Gemma 4 has it in the list), guessing
+several tokens at once (speculative decoding).
 
 Smaller things:
 
@@ -83,8 +89,12 @@ Smaller things:
       with only `top_p`, which sorts the whole vocabulary.
 - [ ] A few models with a known type are refused because of a setting. See
       [publishers](publishers/README.md#refused-because-of-a-setting).
-- [ ] The text part of models that also read pictures works, but a picture cannot be
-      given yet.
+- [ ] Pictures for `gemma4:12b`. It has no part of its own for them, and reads them with an
+      attention that looks in both directions.
+- [ ] Reasoning for Granite 3.2 and 3.3 and Apertus 8B. They write it in their own way, so it is part
+      of the text for now.
+- [ ] More of JSON Schema, such as `uniqueItems`, `propertyNames` and more formats. A schema with
+      something unknown is an error. In JSONSchemaBench, 6,750 of 11,306 schemas work.
 - [ ] Less memory for GGUF files in 4 bits. Parts of them have 5 or 6 bits, which take 8 on
       the GPU, so a model needs up to 1.4 times the size of its file. For that, `nn` needs codes
       with 6 bits.
@@ -122,6 +132,10 @@ Smaller things:
 5. **Compare the published model** on a GPU with the `compare` example. Add its
    address to `MODEL` in its `mod.rs`, and the result and the exact version to
    [MODELS.md](MODELS.md). A test checks that both name the same models.
-6. **Update [publishers](publishers/README.md),** which says for each model whether `llm`
+6. **If it reads pictures,** add a `vision.rs` with its encoder, and a tiny version to
+   `tests/pictures.py`, which also writes what Transformers sees in a published model.
+7. **Check what it can do.** `cargo test the_list_says` compares the list with the templates. If the
+   model calls tools in a new way, its form goes into `src/chat/calls/`.
+8. **Update [publishers](publishers/README.md),** which says for each model whether `llm`
    can run it. A test checks this, too. Then `python scripts/models.py` writes the list of names
    that `Model::open` knows.

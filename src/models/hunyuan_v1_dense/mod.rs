@@ -33,6 +33,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         is_turned: false,
     }),
     // Only the smaller ones have tokens for these.
+    pictures: None,
     format: |tokenizer| {
         tags(
             tokenizer,

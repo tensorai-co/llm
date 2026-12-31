@@ -10,6 +10,7 @@ models:
     context: 1048576
     experts: 256
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
     support: planned
     versions:
       bf16: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
@@ -22,6 +23,8 @@ models:
     context: 262144
     experts: 512
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/tree/812d96e10a0dd82b69d749e68693698cf6c36daa
@@ -34,6 +37,7 @@ models:
     context: 262144
     experts: 512
     layers: [full_attention, linear_attention]
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/tree/4f885e51d6bbfee5866446d56d3f96f336c39723
@@ -45,6 +49,8 @@ models:
     parameters: 27.8B
     context: 262144
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
@@ -56,6 +62,8 @@ models:
     parameters: 27.8B
     context: 262144
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.6-27B/tree/1cda14dd71a3f47115850eb790f416f165da1cb5
@@ -69,6 +77,8 @@ models:
     context: 262144
     experts: 256
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/tree/345d467b117d1fd5eda9b879a5988de9ae5f47a7
@@ -80,6 +90,8 @@ models:
     parameters: 2.27B
     context: 262144
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
@@ -92,6 +104,8 @@ models:
     parameters: 873M
     context: 262144
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
@@ -104,6 +118,8 @@ models:
     parameters: 9.65B
     context: 262144
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
@@ -116,6 +132,8 @@ models:
     parameters: 4.66B
     context: 262144
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
@@ -129,6 +147,8 @@ models:
     context: 262144
     experts: 256
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-35B-A3B/tree/2508b2437e382c605eb0fc52b83f5545960f6b4a
@@ -141,6 +161,8 @@ models:
     parameters: 27.8B
     context: 262144
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-27B/tree/81a287ca484a5e71148f5beb7f367bb5286d70f9
@@ -154,6 +176,8 @@ models:
     context: 262144
     experts: 256
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-122B-A10B/tree/dc4d348443bc740c68e2d77492492c11606384d5
@@ -167,6 +191,8 @@ models:
     context: 262144
     experts: 512
     layers: [full_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3.5-397B-A17B/tree/8472618112abcbd45acbcdc58436aff4233c23f7
@@ -179,6 +205,7 @@ models:
     parameters: 79.7B
     context: 262144
     experts: 512
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-Coder-Next/tree/a7fbcb5c0e12d62a448eaa0e260346bf5dcc0feb
@@ -191,6 +218,7 @@ models:
     parameters: 81.3B
     context: 262144
     experts: 512
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/tree/9c7f2fbe84465e40164a94cc16cd30b6999b0cc7
@@ -203,6 +231,7 @@ models:
     parameters: 30.5B
     context: 262144
     experts: 128
+    capabilities: [tools]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/tree/b2cff646eb4bb1d68355c01b18ae02e7cf42d120
@@ -215,6 +244,7 @@ models:
     parameters: 480B
     context: 262144
     experts: 160
+    capabilities: [tools]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct/tree/9d90cf8fca1bf7b7acca42d3fc9ae694a2194069
@@ -227,6 +257,7 @@ models:
     parameters: 30.5B
     context: 40960
     experts: 128
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-30B-A3B/tree/ad44e777bcd18fa416d9da3bd8f70d33ebb85d39
@@ -238,6 +269,7 @@ models:
     type: qwen3
     parameters: 8.19B
     context: 40960
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-8B/tree/b968826d9c46dd6066d109eabc6255188de91218
@@ -249,6 +281,7 @@ models:
     type: qwen3
     parameters: 4.02B
     context: 40960
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-4B/tree/1cfa9a7208912126459214e8b04321603b3df60c
@@ -260,6 +293,7 @@ models:
     type: qwen3
     parameters: 32.8B
     context: 40960
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-32B/tree/9216db5781bf21249d130ec9da846c4624c16137
@@ -272,6 +306,7 @@ models:
     parameters: 235B
     context: 40960
     experts: 128
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-235B-A22B/tree/8efa61729e24bd65b1d152b5ab5409052aa80e65
@@ -283,6 +318,7 @@ models:
     type: qwen3
     parameters: 14.8B
     context: 40960
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18
@@ -294,6 +330,7 @@ models:
     type: qwen3
     parameters: 2.03B
     context: 40960
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
@@ -305,6 +342,7 @@ models:
     type: qwen3
     parameters: 752M
     context: 40960
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca
@@ -316,6 +354,7 @@ models:
     type: qwen2
     parameters: 32.8B
     context: 40960
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/Qwen/QwQ-32B/tree/976055f8c83f394f35dbd3ab09a285a984907bd0

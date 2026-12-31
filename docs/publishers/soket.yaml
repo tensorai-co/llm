@@ -9,6 +9,7 @@ models:
     parameters: 26.3B
     context: 65536
     experts: 128
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/soketlabs/EKA-1/tree/f343b6eb2a921471ea4af90c1e8946bc6705c7d8

@@ -10,6 +10,7 @@ models:
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/K-EXAONE-2.0-750B-A37B/tree/fec0c8dd25fdd20ffd09869d5af5277966d5523d
@@ -21,6 +22,8 @@ models:
     parameters: 34.4B
     context: 262144
     layers: [full_attention, sliding_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B/tree/570aa4b15a4f45ba1133072b45f50198f6e3b4fd
@@ -34,6 +37,7 @@ models:
     context: 262144
     experts: 128
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/K-EXAONE-236B-A23B/tree/61e6d578eb102b578e5704e2916ac841df9eca0a
@@ -46,6 +50,7 @@ models:
     parameters: 32B
     context: 131072
     layers: [full_attention, sliding_attention]
+    capabilities: [tools, reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B/tree/a1d54d1c148c30881ed27e035b650da489b51b92
@@ -58,6 +63,7 @@ models:
     parameters: 1.28B
     context: 65536
     layers: [full_attention]
+    capabilities: [tools, reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B/tree/3abf2810673c7c0778df64a73c2d52eab32d91c4
@@ -69,6 +75,7 @@ models:
     type: exaone
     parameters: 7.82B
     context: 32768
+    capabilities: [reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B/tree/8a120673fc7309b55be2175a2e61f9a0839e4f61
@@ -80,6 +87,7 @@ models:
     type: exaone
     parameters: 32B
     context: 32768
+    capabilities: [reasoning]
     support: untested
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B/tree/4e9a4c20b6c3f9093777bfe6a98b2be508abb919
@@ -91,6 +99,7 @@ models:
     type: exaone
     parameters: 2.41B
     context: 32768
+    capabilities: [reasoning]
     support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e

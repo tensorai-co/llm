@@ -10,5 +10,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
     ],
     build: |settings, weights| granite::build(settings, weights, true),
     gguf: None,
+    pictures: None,
     format: think,
 };

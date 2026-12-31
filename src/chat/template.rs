@@ -1,7 +1,7 @@
 //! Chat templates. They are small programs in the language Jinja, which come with a
 //! model and turn messages into one text.
 
-use std::{collections::BTreeMap, fs, io, path::Path};
+use std::{borrow::Cow, collections::BTreeMap, fs, io, path::Path};
 
 use jiff::ZonedDateTime;
 use minijinja::{
@@ -10,10 +10,10 @@ use minijinja::{
     value::{Kwargs, Serde, Value, ValueKind},
 };
 use serde::Serialize as _;
-use serde_json::Value as Json;
+use serde_json::{Value as Json, json};
 use tokenizer::Tokenizer;
 
-use super::{Message, Role};
+use super::{Content, Message, Role, Tool};
 use crate::{Error, Result};
 
 /// Values that the template of a model can use, by name
@@ -24,21 +24,41 @@ pub(crate) struct Template {
     environment: Environment<'static>,
     /// Such as `bos_token`
     tokens: Vec<(String, String)>,
+    source: String,
 }
 
 const NAME: &str = "chat";
 
+/// What a template turns into text
+pub(crate) struct Prompt<'a> {
+    pub messages: &'a [Message],
+    pub tools: &'a [Tool],
+    pub arguments: &'a Arguments,
+    pub style: ToolStyle,
+}
+
+/// How a template wants tools and calls
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ToolStyle {
+    /// The arguments of a call as text, and not as an object
+    pub text_arguments: bool,
+    /// Tools without the outer `function`
+    pub flat_tools: bool,
+    /// Only one call in each message
+    pub one_by_one: bool,
+}
+
 impl Template {
     /// Reads the template of a model, if it has one.
     pub fn open(folder: &Path) -> Result<Option<Self>> {
-        let config = json(folder, "tokenizer_config.json")?;
+        let config = read_json(folder, "tokenizer_config.json")?;
         let file = read(folder, "chat_template.jinja")?;
         let source = match file {
             Some(source) => Some(source),
             None => match source(&config["chat_template"]) {
                 Some(source) => Some(source),
                 // Older models with pictures or sound have it here.
-                None => source(&json(folder, "chat_template.json")?["chat_template"]),
+                None => source(&read_json(folder, "chat_template.json")?["chat_template"]),
             },
         };
         let Some(source) = source else {
@@ -46,7 +66,7 @@ impl Template {
         };
         let mut tokens = named(&config);
         if tokens.is_empty() {
-            tokens = named(&json(folder, "special_tokens_map.json")?);
+            tokens = named(&read_json(folder, "special_tokens_map.json")?);
         }
         Self::new(&source, tokens).map(Some)
     }
@@ -70,47 +90,52 @@ impl Template {
         environment.add_function("raise_exception", raise);
         environment.add_function("strftime_now", now);
         let source = without_generation(source);
-        let added = environment.add_template_owned(NAME, source);
+        let added = environment.add_template_owned(NAME, source.clone());
         added.map_err(|error| problem(&error))?;
         Ok(Self {
             environment,
             tokens,
+            source,
         })
+    }
+
+    /// Whether this word is anywhere in the template.
+    pub fn mentions(&self, word: &str) -> bool {
+        self.source.contains(word)
     }
 
     /// The prompt for the next answer. Nothing in the messages can become a control
     /// token.
-    pub fn render(
-        &self,
-        messages: &[Message],
-        arguments: &Arguments,
-        tokenizer: &Tokenizer,
-    ) -> Result<String> {
-        let safe = |text: &str| Value::from(&*tokenizer.escape(text));
-        let messages = messages.iter().map(|message| {
-            let mut fields = vec![
-                ("role", Value::from(message.role.as_str())),
-                ("content", safe(&message.text)),
-            ];
-            if let (Role::Assistant, Some(reasoning)) = (message.role, &message.reasoning) {
-                // Models have different names for it.
-                for name in ["reasoning_content", "reasoning", "thinking"] {
-                    fields.push((name, safe(reasoning)));
-                }
-            }
-            Value::from_pairs(fields)
-        });
-        let messages: Vec<Value> = messages.collect();
+    pub fn render(&self, prompt: &Prompt, tokenizer: &Tokenizer) -> Result<String> {
+        let messages = one_by_one(prompt.messages, prompt.style.one_by_one);
+        let messages = messages
+            .iter()
+            .map(|message| fields(message, prompt.messages, prompt.style, tokenizer));
+        let messages: Vec<Value> = messages.collect::<Result<_>>()?;
 
         let mut values: BTreeMap<&str, Value> = BTreeMap::new();
         for (name, token) in &self.tokens {
             values.insert(name, Value::from(token));
         }
+        let tools = prompt.tools.iter().map(|tool| {
+            let mut tool = tool.to_json();
+            if prompt.style.flat_tools {
+                tool = tool["function"].take();
+            }
+            escaped(&tool, tokenizer)
+        });
+        let tools: Vec<Json> = tools.collect();
         // Transformers sets these to `None`, and some templates ask for them.
-        values.insert("tools", Value::from(()));
+        let is_empty = tools.is_empty();
+        let tools = if is_empty {
+            Value::from(())
+        } else {
+            Value::from(Serde(tools))
+        };
+        values.insert("tools", tools);
         values.insert("documents", Value::from(()));
         values.insert("add_generation_prompt", Value::from(true));
-        for (name, value) in arguments {
+        for (name, value) in prompt.arguments {
             values.insert(name, Value::from(Serde(escaped(value, tokenizer))));
         }
         values.insert("messages", Value::from(messages));
@@ -119,6 +144,106 @@ impl Template {
         let text = template.and_then(|template| template.render(values));
         text.map_err(|error| problem(&error))
     }
+}
+
+/// Some templates write only one call of each message. Then every call gets a message of its
+/// own, with its result.
+fn one_by_one(messages: &[Message], is_needed: bool) -> Cow<'_, [Message]> {
+    if !is_needed || messages.iter().all(|message| message.tool_calls.len() < 2) {
+        return messages.into();
+    }
+    let mut all = Vec::new();
+    let mut rest = messages;
+    while let Some((message, after)) = rest.split_first() {
+        rest = after;
+        if message.tool_calls.len() < 2 {
+            all.push(message.clone());
+            continue;
+        }
+        let count = rest
+            .iter()
+            .take_while(|result| result.role == Role::Tool)
+            .count();
+        let (results, after) = rest.split_at(count);
+        rest = after;
+        for (index, call) in message.tool_calls.iter().enumerate() {
+            let mut single = Message::assistant("");
+            if index == 0 {
+                single.clone_from(message);
+            }
+            single.tool_calls = vec![call.clone()];
+            all.push(single);
+            let is_result = |result: &&Message| result.tool_call_id.as_ref() == Some(&call.id);
+            all.extend(results.iter().filter(is_result).cloned());
+        }
+    }
+    all.into()
+}
+
+/// A message as in Transformers
+fn fields(
+    message: &Message,
+    all: &[Message],
+    style: ToolStyle,
+    tokenizer: &Tokenizer,
+) -> Result<Value> {
+    let safe = |text: &str| Value::from(&*tokenizer.escape(text));
+    let mut fields = vec![
+        ("role", Value::from(message.role.as_str())),
+        ("content", content(message, tokenizer)),
+    ];
+    if let (Role::Assistant, Some(reasoning)) = (message.role, &message.reasoning) {
+        // Models have different names for it.
+        for name in ["reasoning_content", "reasoning", "thinking"] {
+            fields.push((name, safe(reasoning)));
+        }
+    }
+    if !message.tool_calls.is_empty() {
+        let calls = message.tool_calls.iter().map(|call| {
+            let arguments = if style.text_arguments {
+                call.arguments.as_str().into()
+            } else {
+                match serde_json::from_str(&call.arguments) {
+                    Ok(arguments @ Json::Object(_)) => arguments,
+                    _ if call.arguments.trim().is_empty() => Json::Object(Default::default()),
+                    _ => {
+                        let message = format!(
+                            "the arguments of the call `{}` are not a JSON object",
+                            call.name
+                        );
+                        return Err(Error::Input(message));
+                    }
+                }
+            };
+            let function = json!({"name": call.name, "arguments": arguments});
+            let call = json!({"id": call.id, "type": "function", "function": function});
+            Ok(escaped(&call, tokenizer))
+        });
+        let calls: Vec<Json> = calls.collect::<Result<_>>()?;
+        fields.push(("tool_calls", Value::from(Serde(calls))));
+    }
+    if message.role == Role::Tool {
+        let id = message.tool_call_id.as_deref().unwrap_or_default();
+        let mut calls = all.iter().flat_map(|message| &message.tool_calls);
+        let Some(call) = calls.find(|call| call.id == id) else {
+            let message = format!("there is a result for the call `{id}`, but no such call");
+            return Err(Error::Input(message));
+        };
+        fields.push(("tool_call_id", safe(id)));
+        fields.push(("name", safe(&call.name)));
+    }
+    Ok(Value::from_pairs(fields))
+}
+
+fn content(message: &Message, tokenizer: &Tokenizer) -> Value {
+    if message.images().next().is_none() {
+        return Value::from(&*tokenizer.escape(&message.text()));
+    }
+    let parts = message.content.iter().map(|part| match part {
+        Content::Text(text) => json!({"type": "text", "text": tokenizer.escape(text)}),
+        Content::Image(_) => json!({"type": "image"}),
+    });
+    Value::from(Serde(parts.collect::<Json>()))
 }
 
 /// Makes all text in a value safe.
@@ -156,7 +281,7 @@ fn read(folder: &Path, name: &str) -> Result<Option<String>> {
     }
 }
 
-pub(crate) fn json(folder: &Path, name: &str) -> Result<Json> {
+pub(crate) fn read_json(folder: &Path, name: &str) -> Result<Json> {
     let Some(text) = read(folder, name)? else {
         return Ok(Json::Null);
     };
@@ -337,7 +462,8 @@ impl JsonWriter {
             return;
         }
         for char in text.chars() {
-            if char.is_ascii() {
+            // The mark of `Tokenizer::escape` has to stay as it is.
+            if char.is_ascii() || char == '\u{FDD0}' {
                 out.push(char);
             } else {
                 for unit in char.encode_utf16(&mut [0; 2]) {
@@ -353,6 +479,7 @@ mod tests {
     use minijinja::context;
 
     use super::*;
+    use crate::chat::{ToolCall, ToolUse};
 
     fn render(source: &str, values: Value) -> Result<String> {
         let template = Template::new(source, Vec::new())?;
@@ -434,6 +561,9 @@ mod tests {
                 }
             };
             models += 1;
+            let kind = crate::models::kind(&folder).unwrap();
+            let format = (kind.format)(&tokenizer);
+            let tool_use = ToolUse::find(&template, &tokenizer, &*format);
             if let Some(prefix) = expected["prefix"].as_array() {
                 let ours = &tokenizer.special_tokens().prefix;
                 if !ours.iter().eq(prefix
@@ -454,7 +584,14 @@ mod tests {
                     .clone()
                     .into_iter()
                     .collect();
-                let ours = template.render(&messages.collect::<Vec<_>>(), &arguments, &tokenizer);
+                let tools = chat["tools"].as_array().into_iter().flatten().map(tool);
+                let prompt = Prompt {
+                    messages: &messages.collect::<Vec<_>>(),
+                    tools: &tools.collect::<Vec<_>>(),
+                    arguments: &arguments,
+                    style: tool_use.map(|tools| tools.style).unwrap_or_default(),
+                };
+                let ours = template.render(&prompt, &tokenizer);
                 let tokens = ours
                     .as_ref()
                     .ok()
@@ -489,10 +626,30 @@ mod tests {
         let role = match value["role"].as_str().unwrap() {
             "system" => Role::System,
             "user" => Role::User,
+            "tool" => Role::Tool,
             _ => Role::Assistant,
         };
         let mut message = Message::new(role, value["content"].as_str().unwrap());
         message.reasoning = value["reasoning"].as_str().map(Into::into);
+        message.tool_call_id = value["tool_call_id"].as_str().map(Into::into);
+        let calls = value["tool_calls"].as_array().into_iter().flatten();
+        let calls = calls.map(|call| {
+            let function = &call["function"];
+            let arguments = match &function["arguments"] {
+                Json::String(text) => text.clone(),
+                arguments => arguments.to_string(),
+            };
+            let text = |value: &Json| value.as_str().unwrap().to_owned();
+            ToolCall::new(text(&call["id"]), text(&function["name"]), arguments)
+        });
+        message.tool_calls = calls.collect();
         message
+    }
+
+    fn tool(value: &Json) -> Tool {
+        let function = &value["function"];
+        let mut tool = Tool::new(function["name"].as_str().unwrap());
+        tool.description = function["description"].as_str().map(Into::into);
+        tool.parameters(function["parameters"].clone())
     }
 }

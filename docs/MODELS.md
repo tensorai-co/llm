@@ -435,6 +435,25 @@ With Qwen3-0.6B in `F32`, six whole answers were also compared, with and without
 reasoning, in English, Chinese and Russian. Reasoning, text and number of tokens are the
 same as in Transformers.
 
+## Pictures
+
+[`pictures.py`](../tests/pictures.py) gives the same pictures to Transformers and to `llm`: a PNG, a
+JPEG and a WebP file of different sizes. The pixels that go into the model are the same, without
+exception, and so are the number and the places of the tokens. The table shows how far the vectors
+that the encoder makes of them are apart on average, in `F32` on an NVIDIA A40:
+
+| Model | Original | GGUF |
+|---|---|---|
+| gemma-4-E2B-it | 0.000003 | 0.000003 |
+| Ministral-3-3B-Instruct | 0.000018 | 0.000016 |
+| Qwen3.5-0.8B | 0.000013 to 0.0117 | |
+
+For Qwen3.5, the largest difference comes from rounding in Transformers. Compared with a calculation
+in 64 bits, `llm` is 0.00003 away.
+
+Google trained a small part of the encoder again for the 4-bit version of Gemma 4, so its vectors are
+not the ones of the original.
+
 ## Speed
 
 Tokens per second in `BF16`, one step at a time, with the best token copied back

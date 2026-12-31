@@ -1,11 +1,12 @@
 //! Decides which request does what in each step, and hands out cache pages. It
 //! only counts, and never touches the device.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, ops::Range, sync::Arc};
 
 use nn::Sequence;
 
 use super::{Finish, request::Request, sampler::Draw};
+use crate::image::{Patches, position};
 
 /// How much fits.
 #[derive(Debug, Clone, Copy)]
@@ -64,6 +65,30 @@ pub struct Step {
     /// Which of `choices` have a repetition penalty, and all tokens before them that
     /// are known. The last one in `tokens` may be missing.
     pub penalties: Vec<(usize, Vec<u32>)>,
+    /// Which tokens get a part of a picture instead
+    pub looks: Vec<Look>,
+    /// Places in `tokens` with another position than usual: the time, row and column
+    pub moved: Vec<(usize, [usize; 3])>,
+}
+
+/// The part of a picture that a request reads in one step.
+#[derive(Debug, Clone)]
+pub struct Look {
+    pub id: u64,
+    /// Which of its pictures
+    pub picture: usize,
+    pub patches: Arc<Patches>,
+    /// The groups of patches that belong to this step
+    pub groups: Range<usize>,
+    /// Their places in `tokens`
+    pub rows: Vec<usize>,
+}
+
+impl Look {
+    /// Whether the request has read the whole picture after this step.
+    pub fn is_last(&self) -> bool {
+        self.groups.end == self.patches.groups()
+    }
 }
 
 /// A token that has to be chosen.
@@ -114,6 +139,11 @@ impl Scheduler {
         };
         self.waiting.insert(id, active);
         id
+    }
+
+    /// Whether a request still runs or waits.
+    pub fn has(&self, id: u64) -> bool {
+        self.running.contains_key(&id) || self.waiting.contains_key(&id)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -244,6 +274,7 @@ impl Step {
     fn add(&mut self, id: u64, active: &mut Active, new: usize, previous: &[Choice]) {
         let end = active.cached + new;
         let known = active.request.tokens.len();
+        self.look(id, active, active.cached..end);
         self.tokens
             .extend_from_slice(&active.request.tokens[active.cached..end.min(known)]);
         if end > known {
@@ -272,6 +303,33 @@ impl Step {
             }
             self.choices.push(Choice { id, row, draw });
             active.pending += 1;
+        }
+    }
+
+    /// Adds what is special about pictures, for the next tokens of a request.
+    fn look(&mut self, id: u64, active: &Active, places: Range<usize>) {
+        let pictures = &active.request.pictures;
+        let row = |place: usize| self.tokens.len() + place - places.start;
+        for (index, picture) in pictures.iter().enumerate() {
+            let both = places.start.max(picture.start)..places.end.min(picture.end());
+            let groups = both.filter_map(|place| {
+                let [down, right] = picture.group(place)?;
+                Some((row(place), down * picture.columns + right))
+            });
+            let (rows, groups): (Vec<_>, Vec<_>) = groups.unzip();
+            if let (Some(first), Some(last)) = (groups.first(), groups.last()) {
+                self.looks.push(Look {
+                    id,
+                    picture: index,
+                    patches: picture.patches.clone(),
+                    groups: *first..last + 1,
+                    rows,
+                });
+            }
+        }
+        if pictures.iter().any(|picture| picture.is_spatial) {
+            let moved = places.clone().map(|at| (row(at), position(pictures, at)));
+            self.moved.extend(moved);
         }
     }
 }

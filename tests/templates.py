@@ -8,6 +8,7 @@ MODELS has one folder for each model. The files with weights are not needed.
 
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from tokenizers import AddedToken, Tokenizer
@@ -51,6 +52,66 @@ CHATS = [
     ([system("Be kind."), user("1 + 1?")], {"reasoning_effort": "high"}),
     ([user("1 + 1?")], {"reasoning_effort": "low", "enable_thinking": False}),
 ]
+
+
+def call(id, name, **arguments):
+    return {"id": id, "type": "function", "function": {"name": name, "arguments": arguments}}
+
+
+def tool(name, description, **properties):
+    parameters = {"type": "object", "properties": properties, "required": list(properties)[:1]}
+    function = {"name": name, "description": description, "parameters": parameters}
+    return {"type": "function", "function": function}
+
+
+def result(id, name, text):
+    return {"role": "tool", "content": text, "tool_call_id": id, "name": name}
+
+
+TOOLS = [
+    tool("get_weather", "The weather\nin a <city>", city={"type": "string", "description": "Grüße"}),
+    tool("add", "a + b", a={"type": "number"}, b={"type": "number", "enum": [1, 2.5]}),
+]
+WEATHER = call("call_0001", "get_weather", city="Nürnberg & 'Fürth'")
+SUM = call("call_0002", "add", a=1, b=2.5)
+AGAIN = call("call_0003", "add", a=-3, b=1)
+TOOL_CHATS = [
+    [user("Is it warm?")],
+    [system(OTHERS), user("Is it warm?")],
+    [user("Is it warm?"), model("") | {"tool_calls": [WEATHER]}, result("call_0001", "get_weather", "24 °C\n<b>")],
+    [system("Be kind."), user("Is it warm?"),
+     model("I look.", "The city is known.") | {"tool_calls": [WEATHER]},
+     result("call_0001", "get_weather", OTHERS), model("It is."), user("Thanks!")],
+    [user("Both?"), model("") | {"tool_calls": [WEATHER, SUM]},
+     result("call_0001", "get_weather", "24"), result("call_0002", "add", '{"sum": 3.5}'),
+     model("") | {"tool_calls": [AGAIN]}, result("call_0003", "add", "-2")],
+]
+
+
+def adapt(name, messages, tools):
+    """The same chat in the way that a template wants it"""
+    messages, tools = json.loads(json.dumps([messages, tools]))
+    if name.startswith(("gpt-oss", "gigachat3.1")):
+        split = []
+        for message in messages:
+            calls = message.get("tool_calls", [])
+            if len(calls) < 2:
+                split.append(message)
+                continue
+            split += [(message if i == 0 else model("")) | {"tool_calls": [c]} for i, c in enumerate(calls)]
+        # Each result directly after its call
+        results = {m["tool_call_id"]: m for m in split if m["role"] == "tool"}
+        messages = []
+        for message in split:
+            if message["role"] != "tool":
+                messages += [message, *(results[c["id"]] for c in message.get("tool_calls", []))]
+    if name.startswith(("kanana1.5", "apertus_8b")):
+        for c in (c for message in messages for c in message.get("tool_calls", [])):
+            arguments = c["function"]["arguments"]
+            c["function"]["arguments"] = json.dumps(arguments, ensure_ascii=False, separators=(",", ":"))
+    if name.startswith("apertus_8b"):
+        tools = tools and [tool["function"] for tool in tools]
+    return messages, tools
 
 
 def template(folder):
@@ -98,10 +159,14 @@ def fill(folder):
         tokenizer = None
     file = published(folder)
     results = []
-    for messages, arguments in CHATS:
+    chats = [(messages, None, arguments) for messages, arguments in CHATS]
+    chats += [(messages, TOOLS, {}) for messages in TOOL_CHATS]
+    for messages, tools, arguments in chats:
         result = {"messages": messages, "arguments": arguments, "text": None, "tokens": None}
+        result["tools"] = tools
         try:
-            options = {"add_generation_prompt": True, **arguments}
+            messages, tools = adapt(folder.name, messages, tools)
+            options = {"add_generation_prompt": True, "tools": tools, **arguments}
             if tokenizer:
                 result["text"] = tokenizer.apply_chat_template(messages, tokenize=False, **options)
             else:
@@ -120,5 +185,6 @@ def fill(folder):
 
 if __name__ == "__main__":
     folders = [folder for folder in sorted(Path(sys.argv[1]).iterdir()) if folder.is_dir()]
-    results = {folder.name: fill(folder) for folder in folders}
+    with ProcessPoolExecutor(8) as pool:
+        results = dict(zip([folder.name for folder in folders], pool.map(fill, folders)))
     json.dump({name: result for name, result in results.items() if result}, sys.stdout, ensure_ascii=False)

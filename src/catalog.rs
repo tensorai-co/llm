@@ -11,7 +11,7 @@ use std::{
 
 use serde::Deserialize;
 
-use crate::{Error, Result};
+use crate::{Capability, Error, Modality, Result};
 
 /// The most that a model can have to download if nobody asked for a smaller version
 const LARGE: u64 = 24_000_000_000;
@@ -30,6 +30,16 @@ pub struct Listed {
     /// Whether it only continues a text. All others were trained to chat.
     #[serde(default, rename = "base")]
     pub is_base: bool,
+    /// What it reads
+    #[serde(default = "only_text")]
+    pub input_modalities: Vec<Modality>,
+    /// What it writes
+    #[serde(default = "only_text")]
+    pub output_modalities: Vec<Modality>,
+    /// What it can do besides chatting. This is only what works in `llm`: some models can do
+    /// more.
+    #[serde(default)]
+    pub capabilities: Vec<Capability>,
     /// The original comes first, then smaller ones.
     pub versions: Vec<Version>,
 }
@@ -44,10 +54,17 @@ pub struct Version {
     pub name: String,
     /// Where the files come from, with the exact commit
     pub address: String,
+    /// The file next to a GGUF file that has the part for pictures
+    #[serde(default)]
+    pub(crate) pictures: Option<String>,
     /// The size of its weights in bytes
     pub download: u64,
     /// About how many bytes they need on the GPU
     pub memory: u64,
+}
+
+fn only_text() -> Vec<Modality> {
+    vec![Modality::Text]
 }
 
 static MODELS: LazyLock<Vec<Listed>> = LazyLock::new(|| {
@@ -164,7 +181,9 @@ impl Entry {
         let Some((page, file)) = self.version.file() else {
             return matches!(options.cached(&*self.version.address), Ok(Some(_)));
         };
-        matches!(options.cached_file(&*page, file), Ok(Some(_)))
+        let has = |file| matches!(options.cached_file(&*page, file), Ok(Some(_)));
+        has(file)
+            && self.version.pictures.as_deref().is_none_or(has)
             && options.config(self.original()).is_ok()
     }
 
@@ -207,9 +226,14 @@ impl Entry {
                 weights: None,
             });
         };
+        let folder = options.config(self.original())?.folder;
+        // The model finds the second one next to the first.
+        let mut wanted = vec![file];
+        wanted.extend(self.version.pictures.as_deref());
+        let mut paths = options.files(&*page, &wanted)?;
         Ok(Files {
-            folder: options.config(self.original())?.folder,
-            weights: Some(options.file(&*page, file)?),
+            folder,
+            weights: Some(paths.swap_remove(0)),
         })
     }
 }
@@ -222,9 +246,10 @@ impl fmt::Display for Entry {
 }
 
 /// The files of a model on this computer. This never uses the network.
-pub(crate) fn files(name: &str) -> Result<Files> {
+pub(crate) fn files(name: &str) -> Result<(Entry, Files)> {
     let options = hf::options().offline(true);
-    find(name)?.here_in(&options)?.files(&options)
+    let entry = find(name)?.here_in(&options)?;
+    Ok((entry, entry.files(&options)?))
 }
 
 /// Finds a model by its name. It never guesses: if the name is not in the list, the error

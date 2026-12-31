@@ -9,6 +9,7 @@ models:
     parameters: 315B
     context: 262144
     experts: 384
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/Motif-Technologies/Motif-3/tree/2ed2ed5cfabffa10fdabb2fc0d0288f8e6de893a
@@ -18,6 +19,7 @@ models:
     type: Motif
     parameters: 12.7B
     context: 32768
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       f32: https://huggingface.co/Motif-Technologies/Motif-2-12.7B-Instruct/tree/110289b97f7e85311262608a0e454cdc5faf20fa
@@ -27,6 +29,7 @@ models:
     type: Motif
     parameters: 2.6B
     context: 16384
+    capabilities: [reasoning]
     support: planned
     versions:
       f32: https://huggingface.co/Motif-Technologies/Motif-2.6B/tree/5b901f07cdecaa3a3f55ad1a1a89ef78bf2beb4d

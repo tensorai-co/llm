@@ -10,5 +10,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
     ],
     build: gemma4::build,
     gguf: Some(gemma4::GGUF),
+    pictures: None,
     format: gemma4::MODEL.format,
 };

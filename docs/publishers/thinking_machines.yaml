@@ -9,6 +9,8 @@ models:
     parameters: 26.4B
     context: 1048576
     experts: 128
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       nvfp4: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
@@ -19,6 +21,8 @@ models:
     parameters: 594B
     context: 1048576
     experts: 384
+    input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       mxfp8: https://huggingface.co/thinkingmachines/Inkling-2-Small-MXFP8/tree/14f2cb29a5d0f4c1fda8f645fa339e936c2147a2
@@ -29,6 +33,8 @@ models:
     parameters: 266B
     context: 1048576
     experts: 256
+    input_modalities: [text, image, audio]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/thinkingmachines/Inkling-Small/tree/8cc5877b44d343f88b92086aa1fb72897950f06a
@@ -40,6 +46,8 @@ models:
     parameters: 952B
     context: 1048576
     experts: 256
+    input_modalities: [text, image, audio]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/thinkingmachines/Inkling/tree/828496eeae4c243ff1a22f7f28ff83694f2f7bc9

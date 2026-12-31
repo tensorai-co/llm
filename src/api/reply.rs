@@ -1,8 +1,10 @@
 use std::{collections::VecDeque, fmt};
 
+use serde::de::DeserializeOwned;
+
 use crate::{
-    Finish, Generation, Message, Result,
-    chat::{Answer, Part, Piece},
+    Error, Finish, Generation, Message, Result, ToolCall,
+    chat::{Answer, Piece},
 };
 
 /// Something that happened while the model writes.
@@ -13,6 +15,8 @@ pub enum Event {
     Text(String),
     /// More of what the model thinks before it answers
     Reasoning(String),
+    /// The model asks for a function. It comes when the call is complete.
+    ToolCall(ToolCall),
     /// The end. Nothing comes after it.
     Done(Summary),
 }
@@ -27,6 +31,8 @@ pub struct Summary {
     pub prompt_tokens: usize,
     /// How many tokens it wrote, with reasoning and control tokens
     pub tokens: usize,
+    /// How many of them were reasoning
+    pub reasoning_tokens: usize,
 }
 
 /// Everything that a model wrote.
@@ -34,6 +40,7 @@ pub struct Summary {
 pub struct Reply {
     text: String,
     reasoning: Option<String>,
+    tool_calls: Vec<ToolCall>,
     summary: Summary,
 }
 
@@ -44,10 +51,12 @@ impl Reply {
             finish: Finish::Length,
             prompt_tokens: 0,
             tokens: 0,
+            reasoning_tokens: 0,
         };
         Self {
             text: String::new(),
             reasoning: None,
+            tool_calls: Vec::new(),
             summary,
         }
     }
@@ -62,9 +71,19 @@ impl Reply {
         self.text
     }
 
+    /// Reads the answer as JSON, see [`TextRequest::json_schema`](crate::TextRequest::json_schema).
+    pub fn parse<T: DeserializeOwned>(&self) -> Result<T> {
+        serde_json::from_str(&self.text).map_err(Error::Parse)
+    }
+
     /// What the model thought before it answered, if it did
     pub fn reasoning(&self) -> Option<&str> {
         self.reasoning.as_deref()
+    }
+
+    /// The functions that the model asks for, see [`TextRequest::tools`](crate::TextRequest::tools)
+    pub fn tool_calls(&self) -> &[ToolCall] {
+        &self.tool_calls
     }
 
     /// Why it ended, and how many tokens there were
@@ -76,6 +95,7 @@ impl Reply {
     pub fn message(&self) -> Message {
         let mut message = Message::assistant(&*self.text);
         message.reasoning.clone_from(&self.reasoning);
+        message.tool_calls.clone_from(&self.tool_calls);
         message
     }
 
@@ -83,6 +103,7 @@ impl Reply {
         match event {
             Event::Text(text) => self.text += &text,
             Event::Reasoning(text) => *self.reasoning.get_or_insert_default() += &text,
+            Event::ToolCall(call) => self.tool_calls.push(call),
             Event::Done(summary) => self.summary = summary,
         }
     }
@@ -106,6 +127,9 @@ pub struct ReplyStream {
     pieces: Vec<Piece>,
     prompt_tokens: usize,
     tokens: usize,
+    reasoning_tokens: usize,
+    /// How many calls are still allowed
+    calls: usize,
 }
 
 impl ReplyStream {
@@ -114,6 +138,7 @@ impl ReplyStream {
         answer: Answer,
         ends: Vec<u32>,
         prompt_tokens: usize,
+        calls: usize,
     ) -> Self {
         Self {
             generation: Some(generation),
@@ -123,6 +148,8 @@ impl ReplyStream {
             pieces: Vec::new(),
             prompt_tokens,
             tokens: 0,
+            reasoning_tokens: 0,
+            calls,
         }
     }
 
@@ -141,11 +168,12 @@ impl ReplyStream {
 
     /// Takes the next token, or the end.
     fn add(&mut self, token: Option<Result<u32>>) -> Result<()> {
-        let finish = match token {
+        let mut finish = match token {
             Some(Ok(token)) => {
                 self.tokens += 1;
                 let is_word =
                     !self.ends.contains(&token) && self.answer.push(token, &mut self.pieces);
+                self.reasoning_tokens += usize::from(self.answer.is_reasoning());
                 is_word.then_some(Finish::Stop)
             }
             Some(Err(error)) => {
@@ -162,11 +190,22 @@ impl ReplyStream {
                 }
             }
         };
-        let events = self.pieces.drain(..).map(|(part, text)| match part {
-            Part::Text => Event::Text(text),
-            Part::Reasoning => Event::Reasoning(text),
-        });
-        self.events.extend(events);
+        for piece in self.pieces.drain(..) {
+            let event = match piece {
+                Piece::Text(text) => Event::Text(text),
+                Piece::Reasoning(text) => Event::Reasoning(text),
+                Piece::Call(call) => {
+                    self.calls -= 1;
+                    Event::ToolCall(call)
+                }
+            };
+            self.events.push_back(event);
+            if self.calls == 0 {
+                // If the limit has cut it, that is what counts.
+                finish.get_or_insert(Finish::Stop);
+                break;
+            }
+        }
         if let Some(finish) = finish {
             // This also cancels the request, if a stop word ended it.
             self.generation = None;
@@ -174,6 +213,7 @@ impl ReplyStream {
                 finish,
                 prompt_tokens: self.prompt_tokens,
                 tokens: self.tokens,
+                reasoning_tokens: self.reasoning_tokens,
             }));
         }
         Ok(())

@@ -10,6 +10,8 @@ models:
     context: 1048576
     experts: 256
     layers: [indexed_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-5.4-BF16/tree/a546af7b525aac32187222e5fcff6a67ed960a08
@@ -22,6 +24,8 @@ models:
     context: 1048576
     experts: 288
     layers: [deepseek_sparse_attention, linear_attention]
+    input_modalities: [text, image, video]
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16/tree/f9fed3bbc82291073373d67452e9f25317ef7577
@@ -33,6 +37,7 @@ models:
     parameters: 753B
     context: 1048576
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-5.3-BF16/tree/abf42e6c0e53bc29a875511301e7b7fcd220315b
@@ -44,6 +49,7 @@ models:
     parameters: 753B
     context: 1048576
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-5.2/tree/cf457fa734ab149ffef225f80893eb38c6ff5cdc
@@ -55,6 +61,7 @@ models:
     parameters: 754B
     context: 202752
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-5.1/tree/26e1bd6e011feb778d25ae34b09b07074139d92d
@@ -66,6 +73,7 @@ models:
     parameters: 754B
     context: 202752
     experts: 256
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-5/tree/c183ef8c61faee82855eca1ed9bb3a9a7ce3b0b2
@@ -78,6 +86,7 @@ models:
     parameters: 31.2B
     context: 202752
     experts: 64
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-4.7-Flash/tree/7dd20894a642a0aa287e9827cb1a1f7f91386b67
@@ -90,6 +99,7 @@ models:
     parameters: 358B
     context: 202752
     experts: 160
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-4.7/tree/602d01efcdd332c5238ca4bcede555defbe83eb7
@@ -102,6 +112,7 @@ models:
     parameters: 357B
     context: 202752
     experts: 160
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-4.6/tree/be72194883d968d7923a07e2f61681ea9a2826d1
@@ -114,6 +125,7 @@ models:
     parameters: 110B
     context: 131072
     experts: 128
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-4.5-Air/tree/a24ceef6ce4f3536971efe9b778bdaa1bab18daa
@@ -126,6 +138,7 @@ models:
     parameters: 358B
     context: 131072
     experts: 160
+    capabilities: [tools, reasoning]
     support: planned
     versions:
       bf16: https://huggingface.co/zai-org/GLM-4.5/tree/cbb2c7cfb52fa128a9660cb1a7a78e017899e115
