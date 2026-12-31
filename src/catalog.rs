@@ -6,9 +6,10 @@
 use std::{
     fmt,
     path::{Path, PathBuf},
-    sync::LazyLock,
+    sync::{LazyLock, OnceLock},
 };
 
+use hf::Part;
 use serde::Deserialize;
 
 use crate::{Capability, Error, Modality, Result};
@@ -79,9 +80,40 @@ pub fn models() -> &'static [Listed] {
     &MODELS
 }
 
-/// The folder where the files of all models are.
+static FOLDER: OnceLock<PathBuf> = OnceLock::new();
+
+/// Keeps the models in this folder from now on. The default is the one that all tools for
+/// Hugging Face share.
+///
+/// Models that are already in the shared folder still work, and are not downloaded again. But
+/// [`Entry::remove`] never deletes them, because other programs may need them.
+///
+/// This works once, before anything else here. It returns whether it did.
+pub fn set_folder(folder: impl Into<PathBuf>) -> bool {
+    FOLDER.set(folder.into()).is_ok()
+}
+
+/// The folder for downloads.
 pub fn folder() -> Result<PathBuf> {
-    Ok(hf::options().folder()?)
+    Ok(own().folder()?)
+}
+
+/// The folder for downloads, with the usual settings.
+fn own() -> hf::Options {
+    let options = hf::options();
+    match FOLDER.get() {
+        Some(folder) => options.cache(folder),
+        None => options,
+    }
+}
+
+/// The folders where models can be. The one for downloads comes first.
+fn places() -> Vec<hf::Options> {
+    let mut places = vec![own()];
+    if FOLDER.get().is_some() {
+        places.push(hf::options());
+    }
+    places
 }
 
 /// Downloads a model, unless it is already on this computer. Nothing else in `llm` uses
@@ -178,7 +210,13 @@ impl Entry {
 
     /// Whether all of its files are on this computer.
     pub fn is_here(&self) -> bool {
-        self.is_in(&hf::options())
+        places().iter().any(|options| self.is_in(options))
+    }
+
+    /// Whether it is only in the folder that all tools for Hugging Face share, see
+    /// [`set_folder`].
+    pub fn is_shared(&self) -> bool {
+        !self.is_in(&own()) && self.is_here()
     }
 
     fn is_in(&self, options: &hf::Options) -> bool {
@@ -192,19 +230,40 @@ impl Entry {
             && options.config(self.settings()).is_ok()
     }
 
+    /// How many bytes of its weights are on this computer. After a download that stopped, these
+    /// are the files that are complete.
+    pub fn downloaded_bytes(&self) -> u64 {
+        let places = places();
+        let bytes = places.iter().map(|options| self.bytes_in(options));
+        bytes.max().unwrap_or(0)
+    }
+
+    fn bytes_in(&self, options: &hf::Options) -> u64 {
+        let size = match self.version.file() {
+            None => options.size(&*self.version.address, Part::Weights),
+            Some((page, file)) => {
+                let files = [Some(file), self.version.pictures.as_deref()];
+                let files: Vec<_> = files.into_iter().flatten().collect();
+                options.size(&*page, Part::Files(&files))
+            }
+        };
+        size.unwrap_or(0).min(self.version.download)
+    }
+
     /// The version to open, or an error if the model has to be downloaded first. If nobody
     /// asked for a version, it can be another one that is on this computer.
     pub fn here(self) -> Result<Self> {
-        self.here_in(&hf::options())
+        self.here_in(&places())
     }
 
-    fn here_in(self, options: &hf::Options) -> Result<Self> {
-        if self.is_in(options) {
+    fn here_in(self, places: &[hf::Options]) -> Result<Self> {
+        let is_here = |entry: &Self| places.iter().any(|options| entry.is_in(options));
+        if is_here(&self) {
             return Ok(self);
         }
         let mut here = Vec::new();
         if self.is_open {
-            here.extend(self.model.entries().filter(|entry| entry.is_in(options)));
+            here.extend(self.model.entries().filter(is_here));
         }
         match here[..] {
             [entry] => Ok(entry),
@@ -219,8 +278,59 @@ impl Entry {
 
     /// Downloads what is not here yet, and reports how far it is.
     pub fn download(&self, progress: impl Fn(hf::Progress) + Send + Sync + 'static) -> Result<()> {
-        self.files(&hf::options().progress(progress))?;
+        self.download_until(progress, || false)
+    }
+
+    /// The same, but it asks about ten times in a second whether to stop. Then the result is
+    /// [`hf::Error::Stopped`]. What is finished stays, and the next download goes on with it.
+    pub fn download_until(
+        &self,
+        progress: impl Fn(hf::Progress) + Send + Sync + 'static,
+        is_stopped: impl Fn() -> bool + Send + Sync + 'static,
+    ) -> Result<()> {
+        if !self.is_shared() {
+            self.files(&own().progress(progress).stop_when(is_stopped))?;
+        }
         Ok(())
+    }
+
+    /// Deletes this version from this computer, also if only a part of it is here, and returns
+    /// how many bytes that gives back. Files that another version needs stay.
+    ///
+    /// Nobody should use the model at that time.
+    pub fn remove(&self) -> Result<u64> {
+        self.remove_in(&own())
+    }
+
+    fn remove_in(&self, options: &hf::Options) -> Result<u64> {
+        let others = self
+            .model
+            .entries()
+            .filter(|other| other.version.address != self.version.address && other.is_in(options));
+        let others: Vec<_> = others.map(|other| other.version).collect();
+        let has_file = |version: &&Version| version.file().is_some();
+        // All GGUF files of a model share the settings.
+        let is_shared = others.iter().any(has_file);
+        let Some((page, file)) = self.version.file() else {
+            let is_shared = is_shared && self.version.address == self.settings();
+            let part = if is_shared { Part::Weights } else { Part::All };
+            return Ok(options.remove(&*self.version.address, part)?);
+        };
+        let mut files = vec![file];
+        // Several versions can have the same file for pictures.
+        let pictures = self.version.pictures.as_deref();
+        files.extend(pictures.filter(|pictures| {
+            let mut others = others.iter().filter_map(|version| {
+                let (page, _) = version.file()?;
+                Some((page, version.pictures.as_deref()?))
+            });
+            !others.any(|other| other == (page.clone(), pictures))
+        }));
+        let mut freed = options.remove(&*page, Part::Files(&files))?;
+        if !is_shared {
+            freed += options.remove(self.settings(), Part::Config)?;
+        }
+        Ok(freed)
     }
 
     /// Finds the files, and downloads those that are missing, unless it has to stay offline.
@@ -252,8 +362,10 @@ impl fmt::Display for Entry {
 
 /// The files of a model on this computer. This never uses the network.
 pub(crate) fn files(name: &str) -> Result<(Entry, Files)> {
-    let options = hf::options().offline(true);
-    let entry = find(name)?.here_in(&options)?;
+    let places = places();
+    let entry = find(name)?.here_in(&places)?;
+    let options = places.into_iter().find(|options| entry.is_in(options));
+    let options = options.unwrap_or_else(own).offline(true);
     Ok((entry, entry.files(&options)?))
 }
 
@@ -417,7 +529,7 @@ mod tests {
     fn takes_only_what_is_on_this_computer() {
         let cache = tempfile::tempdir().unwrap();
         let options = hf::options().cache(cache.path()).offline(true);
-        let here = |name: &str| find(name).unwrap().here_in(&options);
+        let here = |name: &str| find(name).unwrap().here_in(std::slice::from_ref(&options));
         let entry = |name: &str| find(name).unwrap();
         let error = here("qwen3:0.6b").unwrap_err();
         assert!(matches!(&error, Error::NotHere(name) if name == "qwen3:0.6b@bf16"));
@@ -458,5 +570,33 @@ mod tests {
         }
         let error = here("qwen3:32b").unwrap_err().to_string();
         assert!(error.starts_with("which version? You have "), "{error}");
+    }
+
+    #[test]
+    fn deletes_only_its_own_files() {
+        let cache = tempfile::tempdir().unwrap();
+        let options = hf::options().cache(cache.path()).offline(true);
+        let entry = |version: &str| find(&format!("qwen3.5:4b@{version}")).unwrap();
+        let [original, large, small] = ["bf16", "q8_0", "q4_k_m"].map(entry);
+        let weights = ["config.json", "model.safetensors"];
+        put(&cache, original.settings(), &weights);
+        let pictures = small.version.pictures.as_deref().unwrap();
+        for entry in [large, small] {
+            let (page, file) = entry.version.file().unwrap();
+            put(&cache, &page, &[file, pictures]);
+        }
+        let here = || [original, large, small].map(|entry| entry.is_in(&options));
+        assert_eq!(here(), [true; 3]);
+        assert_eq!(small.bytes_in(&options), 8);
+        // The second file for pictures stays, and so do the settings.
+        assert_eq!(small.remove_in(&options).unwrap(), 4);
+        assert_eq!(here(), [true, true, false]);
+        assert!(original.bytes_in(&options) > 0);
+        original.remove_in(&options).unwrap();
+        assert_eq!(here(), [false, true, false]);
+        assert_eq!(original.bytes_in(&options), 0);
+        assert!(large.remove_in(&options).unwrap() > 8);
+        assert_eq!(fs::read_dir(cache.path()).unwrap().count(), 0);
+        assert_eq!(large.remove_in(&options).unwrap(), 0);
     }
 }

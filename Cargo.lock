@@ -2610,10 +2610,12 @@ dependencies = [
 [[package]]
 name = "tensorai-hf"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/hf#6e4a643f71523e6eca4bd300e3f8a486f7d4e059"
+source = "git+https://github.com/tensorai-co/hf#9b8149e7218dfc76e4bf4d33e03faecbb586810f"
 dependencies = [
+ "futures-util",
  "hf-hub",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

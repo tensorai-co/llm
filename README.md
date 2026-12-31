@@ -82,7 +82,8 @@ fn main() -> llm::Result<()> {
 Without a version, you get the original, or the one with 8 bits if the original has more
 than 24 GB. Every name stands for the same exact files on every computer. A name that is not in the
 list is an error, which says what similar ones are called. `llm::catalog` has the whole list, with
-the size of each version.
+the size of each version. It can also delete a model with `Entry::remove`, and
+keep the models in another folder with `set_folder`.
 
 Only `llm::download` uses the network. `Model::open` runs a model that is already on this computer,
 on the first GPU, or else on the CPU. Open a model once and share it: clones are cheap, and any
