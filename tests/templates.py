@@ -109,6 +109,11 @@ def adapt(name, messages, tools):
         for c in (c for message in messages for c in message.get("tool_calls", [])):
             arguments = c["function"]["arguments"]
             c["function"]["arguments"] = json.dumps(arguments, ensure_ascii=False, separators=(",", ":"))
+    if name.startswith("k2-horizon"):
+        # It refuses answers without reasoning.
+        for message in messages:
+            if message["role"] == "assistant":
+                message.setdefault("reasoning_content", "")
     if name.startswith("apertus_8b"):
         tools = tools and [tool["function"] for tool in tools]
     return messages, tools
@@ -155,7 +160,7 @@ def fill(folder):
         tokenizer = AutoTokenizer.from_pretrained(folder, trust_remote_code=False)
         assert isinstance(tokenizer.chat_template, str)
     except Exception as error:
-        print(f"{folder.name}: {str(error).splitlines()[0][:100]}", file=sys.stderr)
+        print(f"{folder.name}: {repr(error).splitlines()[0][:100]}", file=sys.stderr)
         tokenizer = None
     file = published(folder)
     results = []

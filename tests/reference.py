@@ -23,13 +23,16 @@ from safetensors import safe_open
 from safetensors.torch import load_file, save_file
 from transformers import (
     AfmoeConfig,
+    Apertus1p5TextConfig,
     ApertusConfig,
     ArceeConfig,
     BailingHybridConfig,
     BitNetConfig,
     AutoConfig,
     AutoModelForCausalLM,
+    AutoModelForMultimodalLM,
     AutoTokenizer,
+    Cohere2Config,
     DeepseekV3Config,
     Ernie4_5Config,
     Exaone4Config,
@@ -37,6 +40,8 @@ from transformers import (
     FalconH1Config,
     FlexOlmoConfig,
     FineGrainedFP8Config,
+    Gemma3nTextConfig,
+    Gemma3TextConfig,
     Gemma4TextConfig,
     Gemma4UnifiedTextConfig,
     Glm4Config,
@@ -64,6 +69,7 @@ from transformers import (
     Olmo3Config,
     OlmoeConfig,
     OlmoHybridConfig,
+    Param2MoeConfig,
     Phi3Config,
     PhimoeConfig,
     Qwen2Config,
@@ -529,6 +535,12 @@ TINY = {
         ApertusConfig(**SIZES, pad_token_id=None),
         None,
     ),
+    "apertus1p5": (
+        Apertus1p5TextConfig(
+            **SIZES | dict(vocab_size=80), output_vocab_size=64, pad_token_id=None
+        ),
+        None,
+    ),
     "arcee": (
         ArceeConfig(
             **SIZES,
@@ -541,6 +553,15 @@ TINY = {
                 "beta_slow": 1.0,
                 "mscale": 1.0,
             },
+        ),
+        None,
+    ),
+    "cohere2": (
+        Cohere2Config(
+            **without(SIZES, "head_dim") | WINDOW,
+            bos_token_id=None,
+            eos_token_id=None,
+            logit_scale=0.25,
         ),
         None,
     ),
@@ -615,6 +636,43 @@ TINY = {
         FlexOlmoConfig(**AI2 | EXPERTS, num_experts=3),
         None,
     ),
+    "gemma3": (
+        Gemma3TextConfig(
+            **SIZES
+            | WINDOW
+            | dict(
+                final_logit_softcapping=30.0,
+                query_pre_attn_scalar=20,
+                rope_parameters={
+                    "full_attention": {
+                        "rope_type": "linear",
+                        "rope_theta": 10000.0,
+                        "factor": 8.0,
+                    },
+                    "sliding_attention": {"rope_type": "default", "rope_theta": 100.0},
+                },
+            ),
+        ),
+        None,
+    ),
+    "gemma3n": (
+        Gemma3nTextConfig(
+            **SIZES
+            | WINDOW
+            | dict(
+                activation_sparsity_pattern=[0.9, 0.0, 0.0, 0.5, 0.0, 0.0],
+                altup_num_inputs=3,
+                hidden_size_per_layer_input=8,
+                laurel_rank=8,
+                layer_types=["sliding_attention", "full_attention"] * 3,
+                num_hidden_layers=6,
+                num_kv_shared_layers=2,
+                vocab_size=80,
+                vocab_size_per_layer_input=64,
+            ),
+        ),
+        None,
+    ),
     "gemma4": (
         Gemma4TextConfig(
             **SIZES | GEMMA,
@@ -667,6 +725,24 @@ TINY = {
             },
         ),
         mxfp4,
+    ),
+    "gravity_moe": (
+        DeepseekV3Config(
+            **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
+            kv_lora_rank=24,
+            q_lora_rank=None,
+            qk_nope_head_dim=16,
+            qk_rope_head_dim=8,
+            v_head_dim=12,
+            n_routed_experts=6,
+            n_group=1,
+            topk_group=1,
+            n_shared_experts=1,
+            moe_intermediate_size=32,
+            first_k_dense_replace=1,
+            routed_scaling_factor=1.5,
+        ),
+        None,
     ),
     "granite": (GraniteConfig(**without(SIZES, "head_dim") | GRANITE), None),
     "granite_swa": (
@@ -906,6 +982,18 @@ TINY = {
         OlmoeConfig(**AI2 | EXPERTS, num_experts=6),
         None,
     ),
+    "param2moe": (
+        Param2MoeConfig(
+            **SIZES | EXPERTS,
+            n_routed_experts=6,
+            n_shared_experts=2,
+            moe_intermediate_size=32,
+            first_k_dense_replace=1,
+            routed_scaling_factor=1.5,
+        ),
+        None,
+    ),
+    "parambharatgen": (LlamaConfig(**SIZES | dict(hidden_size=64)), None),
     "phi3": (
         Phi3Config(
             **without(SIZES, "head_dim"),
@@ -1115,8 +1203,12 @@ def long_head(model):
 
 
 def scores(model, tokens):
+    # Gemma 3n: the tokens after these are for pictures and sound.
+    text = model.config.get_text_config()
+    known = text.vocab_size_per_layer_input if text.model_type == "gemma3n_text" else None
     with torch.inference_mode():
-        return model(tokens[None].to(model.device)).logits[0].float().cpu()
+        found = model(tokens[None].to(model.device)).logits[0]
+    return found[:, :known].float().cpu().contiguous()
 
 
 def tiny(*names):
@@ -1181,7 +1273,11 @@ def tiny(*names):
             file = folder / "config.json"
             config = ling_3_settings(json.loads(file.read_text()))
             file.write_text(json.dumps(config, indent=2) + "\n")
-        if model.config.model_type == "bailing_moe":
+        if (kind := SAME.get(name)) and kind == model.config.model_type:
+            file = folder / "config.json"
+            config = json.loads(file.read_text()) | {"model_type": name}
+            file.write_text(json.dumps(config, indent=2) + "\n")
+        if model.config.model_type in ("bailing_moe", "param2moe"):
             file = folder / "config.json"
             config = ling_settings(json.loads(file.read_text()))
             file.write_text(json.dumps(config, indent=2) + "\n")
@@ -1222,6 +1318,11 @@ def read_tokens(folder, text):
         from sentencepiece import SentencePieceProcessor
 
         return SentencePieceProcessor(model_file=str(file)).encode(text, add_bos=True)
+    if "auto_map" in json.loads(Path(folder, "config.json").read_text()):
+        # Without the code of the publisher
+        from tokenizers import Tokenizer
+
+        return Tokenizer.from_file(str(Path(folder, "tokenizer.json"))).encode(text).ids
     tokenizer = AutoTokenizer.from_pretrained(folder, config=open_config(folder))
     return tokenizer(text).input_ids
 
@@ -1258,9 +1359,12 @@ def real(folder, text, out, kinds=USUAL):
     plain = kind(dequantize=True) if kind else None
     for name, kind in kinds.items():
         kind = getattr(torch, kind)
-        model = AutoModelForCausalLM.from_pretrained(
+        config = open_config(folder)
+        # Apertus 1.5 is only there together with its pictures.
+        whole = type(config) not in AutoModelForCausalLM._model_mapping
+        model = (AutoModelForMultimodalLM if whole else AutoModelForCausalLM).from_pretrained(
             folder,
-            config=open_config(folder),
+            config=config,
             dtype=kind,
             attn_implementation="eager",
             experts_implementation="eager",
@@ -1278,12 +1382,16 @@ def real(folder, text, out, kinds=USUAL):
     save_file(found, out)
 
 
+# Types with the same layers as another one
+SAME = {"gravity_moe": "deepseek_v3", "parambharatgen": "llama"}
 DECIMAL = "routed_scaling_factor", "kda_lower_bound"
 
 
 def open_config(folder):
     settings = json.loads(Path(folder, "config.json").read_text())
-    if settings["model_type"] == "bailing_moe" and "score_function" not in settings:
+    if settings["model_type"] in SAME:
+        config = AutoConfig.for_model(**settings | {"model_type": SAME[settings["model_type"]]})
+    elif settings["model_type"] == "bailing_moe" and "score_function" not in settings:
         settings["head_dim"] = settings["hidden_size"] // settings["num_attention_heads"]
         settings |= LING_1
         config = AutoConfig.for_model(**settings)

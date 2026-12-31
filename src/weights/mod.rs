@@ -17,7 +17,7 @@ use safetensors::{Checkpoint, Dtype};
 use crate::{
     Error, Result,
     config::{Compact, Norm},
-    decoder::AnyNorm,
+    decoder::{AnyNorm, GroupNorm},
 };
 
 pub(crate) use self::gguf::{Names, PictureNames};
@@ -130,11 +130,16 @@ impl<'a> Weights<'a> {
         if files.get(&renamed).is_some() {
             return renamed;
         }
-        let after = |rest| format!("model.language_model.{rest}");
-        let inside = name.strip_prefix("model.").map(after);
-        // An older form
-        let before = Some(format!("language_model.{name}"));
-        let mut places = [inside, before].into_iter().flatten();
+        let inside = |name: &str| {
+            let rest = name.strip_prefix("model.")?;
+            Some(format!("model.language_model.{rest}"))
+        };
+        // The second one is an older form.
+        let around = |name: &str| [inside(name), Some(format!("language_model.{name}"))];
+        let mut places = [around(&renamed), around(name)]
+            .into_iter()
+            .flatten()
+            .flatten();
         let place = places.find(|place| files.get(place).is_some());
         place.unwrap_or_else(|| name.to_owned())
     }
@@ -245,11 +250,22 @@ impl<'a> Weights<'a> {
     }
 
     /// A table with a row for each token, in `{name}.weight`. It can also be the layer that
-    /// gives the scores of the tokens.
-    pub fn embedding(&self, name: &str, shape: [usize; 2]) -> Result<(Embedding, Linear)> {
+    /// gives the scores of the tokens. Files that are not GGUF have some more rows, which are
+    /// left out.
+    pub fn embedding(
+        &self,
+        name: &str,
+        shape: [usize; 2],
+        unused_rows: usize,
+    ) -> Result<(Embedding, Linear)> {
         if !self.is_gguf() {
-            let table = self.tensor(&format!("{name}.weight"), &shape)?;
+            let [rows, columns] = shape;
+            let table = self.tensor(&format!("{name}.weight"), &[rows + unused_rows, columns])?;
+            let table = table.slice(0, 0..rows)?;
             return Ok((Embedding::new(table.clone()), Linear::new(table, None)));
+        }
+        if let Files::Gguf(file) = &self.files {
+            file.keep_rows(&format!("{name}.weight"), shape[0]);
         }
         let table = self.matrix(&[(name.to_owned(), shape[0])], &[], shape[1], None)?;
         let embedding = match &table {
@@ -257,6 +273,14 @@ impl<'a> Weights<'a> {
             Weight::Quantized(table) => Embedding::quantized(*table.clone(), self.dtype),
         };
         Ok((embedding, Linear::new(table, None)))
+    }
+
+    /// How many rows `{name}.weight` has, if it is in a GGUF file
+    pub fn rows_of_gguf(&self, name: &str) -> Option<usize> {
+        match &self.files {
+            Files::Gguf(file) => file.rows(&format!("{name}.weight")),
+            Files::Safetensors(_) => None,
+        }
     }
 
     /// `[out, in]` values in each of `{name}.weight`, as one weight of
@@ -558,23 +582,39 @@ impl<'a> Weights<'a> {
         }
         let name = format!("{name}.weight");
         // GGUF files have the sum.
-        let weight = if norm.from_one && !self.is_gguf() {
+        let weight = if norm.offset != 0.0 && !self.is_gguf() {
             // `BF16` has too few digits for the sum.
-            affine(&self.tensor_as(&name, &[size], DType::F32)?, 1.0, 1.0)?
+            affine(
+                &self.tensor_as(&name, &[size], DType::F32)?,
+                1.0,
+                norm.offset,
+            )?
         } else {
             self.tensor(&name, &[size])?
         };
         Ok(RmsNorm::new(weight, norm.eps))
     }
 
-    /// The same for either kind of norm.
+    /// The same for any kind of norm.
     pub fn norm(&self, name: &str, size: usize, norm: Norm) -> Result<AnyNorm> {
+        if norm.groups > 1 {
+            return Ok(AnyNorm::Groups(GroupNorm {
+                weight: self.tensor(&format!("{name}.weight"), &[size])?,
+                groups: norm.groups,
+                eps: norm.eps,
+            }));
+        }
         if !norm.centered {
             return Ok(AnyNorm::Rms(self.rms_norm(name, size, norm)?));
         }
         let part = |part| self.tensor(&format!("{name}.{part}"), &[size]);
-        let (weight, bias) = (part("weight")?, part("bias")?);
-        Ok(AnyNorm::Layer(LayerNorm::new(weight, Some(bias), norm.eps)))
+        let has_bias = self.has(&format!("{name}.bias"));
+        let bias = has_bias.then(|| part("bias")).transpose()?;
+        Ok(AnyNorm::Layer(LayerNorm::new(
+            part("weight")?,
+            bias,
+            norm.eps,
+        )))
     }
 
     /// The same as [`linear`](Self::linear), after each column was made one long.
@@ -622,12 +662,12 @@ impl<'a> Weights<'a> {
 
     /// For weights that may be in the file, but have no effect.
     pub fn ignore(&self, name: &str) {
-        self.unused.borrow_mut().remove(name);
+        self.unused.borrow_mut().remove(&self.place(name));
     }
 
-    /// The same for `{name}.weight`, wherever it is.
+    /// The same for `{name}.weight`.
     pub fn ignore_weight(&self, name: &str) {
-        self.ignore(&self.place(&format!("{name}.weight")));
+        self.ignore(&format!("{name}.weight"));
     }
 
     /// For parts of a larger model that have nothing to do with the next token.

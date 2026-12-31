@@ -21,7 +21,7 @@ models:
     context: 32768
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct/tree/bf4786aa2a1908adce942d53976270132732f720
 

@@ -38,12 +38,14 @@ pub(crate) struct PictureNames {
     pub is_turned: bool,
 }
 
-/// Weights outside of the layers, in the file and here
+/// Weights outside of the layers, in the file and here. `{}` is as in [`PARTS`].
 const OUTSIDE: &[(&str, &str)] = &[
     ("token_embd", "model.embed_tokens"),
     ("token_embd_norm", "model.norm"),
     ("output", "lm_head"),
     ("output_norm", "model.norm"),
+    ("altup_proj", "model.altup_projections.{}"),
+    ("altup_unembd_proj", "model.altup_unembed_projections.{}"),
     ("per_layer_token_embd", "model.embed_tokens_per_layer"),
     ("per_layer_model_proj", "model.per_layer_model_projection"),
     ("per_layer_proj_norm", "model.per_layer_projection_norm"),
@@ -71,6 +73,7 @@ const PARTS: &[(&str, &str)] = &[
 ];
 
 /// Where a weight is in the file: a number of rows, from the first one on
+#[derive(Clone)]
 struct Place {
     tensor: String,
     first: usize,
@@ -86,7 +89,7 @@ struct Order {
 
 pub(super) struct File {
     files: Checkpoint,
-    places: HashMap<String, Place>,
+    places: RefCell<HashMap<String, Place>>,
     numbers: HashMap<String, f32>,
     orders: RefCell<HashMap<String, Order>>,
     is_turned: bool,
@@ -122,7 +125,7 @@ impl File {
         })?;
         Ok(Self {
             files,
-            places,
+            places: places.into(),
             numbers,
             orders: RefCell::default(),
             is_turned: names.is_turned,
@@ -141,7 +144,7 @@ impl File {
         let places = places(&files, |tensor| official_picture(tensor, names))?;
         Ok(Self {
             files,
-            places,
+            places: places.into(),
             numbers: HashMap::new(),
             orders: RefCell::default(),
             is_turned: names.is_turned,
@@ -149,11 +152,23 @@ impl File {
     }
 
     pub fn names(&self) -> BTreeSet<String> {
-        self.places.keys().cloned().collect()
+        self.places.borrow().keys().cloned().collect()
     }
 
     pub fn has(&self, name: &str) -> bool {
-        self.places.contains_key(name)
+        self.places.borrow().contains_key(name)
+    }
+
+    /// How many rows a weight has.
+    pub fn rows(&self, name: &str) -> Option<usize> {
+        self.places.borrow().get(name).map(|place| place.rows)
+    }
+
+    /// Leaves out the rows after the first ones.
+    pub fn keep_rows(&self, name: &str, rows: usize) {
+        if let Some(place) = self.places.borrow_mut().get_mut(name) {
+            place.rows = place.rows.min(rows);
+        }
     }
 
     /// A number from the header.
@@ -188,9 +203,11 @@ impl File {
         change(self.orders.borrow_mut().entry(name.to_owned()).or_default());
     }
 
-    fn place(&self, name: &str) -> Result<(&Place, &TensorInfo)> {
-        let place = self.places.get(name);
-        let info = place.and_then(|place| self.files.get(&place.tensor));
+    fn place(&self, name: &str) -> Result<(Place, &TensorInfo)> {
+        let place = self.places.borrow().get(name).cloned();
+        let info = place
+            .as_ref()
+            .and_then(|place| self.files.get(&place.tensor));
         let missing = || Error::Weight(format!("the weight `{name}` is missing"));
         place.zip(info).ok_or_else(missing)
     }

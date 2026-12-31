@@ -10,7 +10,7 @@ models:
     context: 32768
     layers: [full_attention, sliding_attention]
     capabilities: [tools]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/tree/f0323e118c5b811e53e48601a887d40d00e4acf9
 

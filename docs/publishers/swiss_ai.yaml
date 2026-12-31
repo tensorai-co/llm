@@ -8,10 +8,14 @@ models:
     type: apertus1p5
     parameters: 8.9B
     input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/swiss-ai/Apertus-v1.5-8B/tree/b858e0c36acdd58ad6e7f445d889a4107c853b0a
     versions:
-      bf16: https://huggingface.co/swiss-ai/Apertus-v1.5-8B/tree/b858e0c36acdd58ad6e7f445d889a4107c853b0a
+      bf16: https://huggingface.co/cpral/Apertus-V1.5-8B-ungated/tree/edf1139d1f62a4884604c1333f88e119544bf61a
+      fp8: https://huggingface.co/onprem-ai/Apertus-v1.5-8B-FP8/tree/e8bd629743737a47b191655cd538cdd7a5a707f1
+      q4_k_m: https://huggingface.co/faruk-zahiragic/Apertus-v1.5-8B-GGUF/blob/8ed96d0d225a8b706229692687b52bd519c4a8e8/apertus-v1.5-8b-Q4_K_M.gguf
 
   - name: apertus-v1.5:70b
     added: 2026-07-24

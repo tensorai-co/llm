@@ -1,12 +1,12 @@
 use nn::{
     AttentionOptions, DType, Device, Linear, NewHeads, Pages, RmsNorm, Tensor, affine, attention,
-    glu, mul, store_heads,
+    glu, mul, rms_norm, store_heads,
 };
 
 use super::Rope;
 use crate::{
     Result,
-    config::{Norm, Sizes},
+    config::{Norm, Settings, Sizes, unknown_layer},
     decoder::{LayerCache, Mixer, Per, Room},
     weights::Weights,
 };
@@ -41,6 +41,8 @@ pub(crate) struct AttentionConfig {
     pub norm_after_rope: bool,
     /// Whether that is over all heads together, and not over each one
     pub joint_norm: bool,
+    /// Whether each head has weights of its own there
+    pub head_weights: bool,
     pub gates: Option<Gates>,
     /// How many of the last positions each one sees; the default is all of them
     pub window: Option<usize>,
@@ -57,6 +59,42 @@ pub(crate) struct AttentionConfig {
 }
 
 impl AttentionConfig {
+    /// The settings of each layer, for models where some layers see only the last positions.
+    /// Both kinds have their own `rope`, and `change` does the rest for both.
+    ///
+    /// Without `layer_types`, each layer with a number that `sliding_window_pattern` divides
+    /// sees all of them.
+    pub fn of_layers(
+        settings: &mut Settings,
+        sizes: &Sizes,
+        device: &Device,
+        change: impl Fn(Self) -> Self,
+    ) -> Result<Vec<Self>> {
+        // `layer_types` says the same.
+        settings.ignore(&["max_window_layers", "use_sliding_window"]);
+        let [full, near] = Rope::read_both(settings, sizes, device)?;
+        let full = change(Self::new(sizes, full));
+        let near = Self {
+            window: settings.optional("sliding_window")?,
+            ..change(Self::new(sizes, near))
+        };
+        let mut every: Option<usize> = None;
+        for name in ["sliding_window_pattern", "_sliding_window_pattern"] {
+            every = settings.optional(name)?.or(every);
+        }
+        let Some(types) = settings.layer_types(sizes.layers)? else {
+            let is_full = |index: usize| every.is_none_or(|every| index.is_multiple_of(every));
+            let kind = |index| if is_full(index) { &full } else { &near };
+            return Ok((1..=sizes.layers).map(kind).cloned().collect());
+        };
+        let kinds = types.iter().map(|kind| match kind.as_str() {
+            "full_attention" => Ok(full.clone()),
+            "sliding_attention" => Ok(near.clone()),
+            other => Err(unknown_layer(other)),
+        });
+        kinds.collect()
+    }
+
     pub fn new(sizes: &Sizes, rope: impl Into<Option<Rope>>) -> Self {
         Self {
             hidden: sizes.hidden,
@@ -69,6 +107,7 @@ impl AttentionConfig {
             norm: None,
             norm_after_rope: false,
             joint_norm: false,
+            head_weights: false,
             gates: None,
             window: None,
             scale: None,
@@ -90,6 +129,9 @@ pub(crate) struct Attention {
     output_norm: Option<RmsNorm>,
     /// For queries and keys
     norms: Option<(RmsNorm, RmsNorm)>,
+    /// The same if each head has weights of its own, as `[heads, head_dim]`, and the small
+    /// number of these norms
+    head_norms: Option<([Tensor; 2], f32)>,
     sinks: Option<Tensor>,
     /// `[heads, 1, head_dim]`
     query_factors: Option<Tensor>,
@@ -107,7 +149,12 @@ impl Attention {
         let after_queries = config.gates == Some(Gates::Queries);
         let queries = results * if after_queries { 2 } else { 1 };
         let name = |part: &str| format!("{name}.{part}");
-        let mut inputs = vec![("q_proj", queries), ("k_proj", keys), ("v_proj", keys)];
+        // Some files already have queries, keys and values as one matrix.
+        let mut inputs = if weights.has(&name("qkv_proj.weight")) {
+            vec![("qkv_proj", queries + 2 * keys)]
+        } else {
+            vec![("q_proj", queries), ("k_proj", keys), ("v_proj", keys)]
+        };
         let own_gates = match config.gates {
             Some(Gates::Heads) => Some(config.heads),
             Some(Gates::Values) => Some(results),
@@ -135,6 +182,16 @@ impl Attention {
             let q = one("q_norm", config.heads, norm)?;
             Ok((q, one("k_norm", config.key_heads, norm)?))
         };
+        let head_norms = |norm: Norm| -> Result<_> {
+            let one = |part, heads| weights.tensor(&name(part), &[heads, head_dim]);
+            let both = [
+                one("q_weight", config.heads)?,
+                one("k_weight", config.key_heads)?,
+            ];
+            Ok((both, norm.eps))
+        };
+        let own = config.norm.filter(|_| config.head_weights);
+        let shared = config.norm.filter(|_| !config.head_weights);
         weights.turn_heads(&name("q_proj"), config.heads, head_dim);
         weights.turn_heads(&name("k_proj"), config.key_heads, head_dim);
         let output_norm = |norm| weights.rms_norm(&name("output_norm"), results, norm);
@@ -145,19 +202,13 @@ impl Attention {
             let factors = factors.reshape([config.heads, 1, head_dim])?;
             Ok(factors.cast(weights.dtype())?)
         };
-        // Some files already have queries, keys and values as one matrix.
-        let one = name("qkv_proj");
-        let input = if weights.has(&format!("{one}.weight")) {
-            weights.linear(&one, queries + 2 * keys, hidden, config.bias)?
-        } else {
-            weights.joined(joined, hidden, config.bias)?
-        };
         Ok(Self {
-            input,
+            input: weights.joined(joined, hidden, config.bias)?,
             gate,
             output: weights.linear(&name("o_proj"), hidden, results, config.output_bias)?,
             output_norm: config.output_norm.map(output_norm).transpose()?,
-            norms: config.norm.map(norms).transpose()?,
+            norms: shared.map(norms).transpose()?,
+            head_norms: own.map(head_norms).transpose()?,
             sinks: config.sinks.then(sinks).transpose()?,
             query_factors: config.query_factors.map(query_factors).transpose()?,
             device: weights.device().clone(),
@@ -211,6 +262,10 @@ impl Mixer for Attention {
                 all.reshape([1, length, heads, head_dim])
             };
             (q, k) = (run(q_norm, &q, heads)?, run(k_norm, &k, key_heads)?);
+        }
+        if let Some(([q_weight, k_weight], eps)) = &self.head_norms {
+            q = mul(&rms_norm(&q, None, *eps)?, q_weight)?;
+            k = mul(&rms_norm(&k, None, *eps)?, k_weight)?;
         }
         (q, k) = (q.transpose(1, 2)?, k.transpose(1, 2)?);
 

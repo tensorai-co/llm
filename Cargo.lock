@@ -2610,7 +2610,7 @@ dependencies = [
 [[package]]
 name = "tensorai-hf"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/hf#e15aeed3c5fa8066f8e8fcc6df404826aef1f88b"
+source = "git+https://github.com/tensorai-co/hf#6e4a643f71523e6eca4bd300e3f8a486f7d4e059"
 dependencies = [
  "hf-hub",
  "serde_json",
@@ -2663,7 +2663,7 @@ dependencies = [
 [[package]]
 name = "tensorai-tokenizer"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/tokenizer#efdc528f9783b8a5330ab45d9539a84aa38c8acb"
+source = "git+https://github.com/tensorai-co/tokenizer#236cb8ed8d2d86aac4ac5bf76ea1855e51cce43b"
 dependencies = [
  "aho-corasick",
  "base64 0.22.1",

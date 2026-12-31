@@ -341,53 +341,74 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Model | `model_type` |
 |---|---|
 | AFM 4.5B from Arcee | `arcee` |
+| Aion 1.0 | `aion_instruct` |
+| Apertus 1.5 | `apertus1p5` |
 | Apertus | `apertus` |
 | Bienenelfe, also in FP8 | `bienenelfe1` |
 | BitNet, with weights of -1, 0 and 1 | `bitnet` |
+| Cohere's Tiny Aya | `cohere2` |
 | DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 and Moonlight | `deepseek_v3` |
 | ERNIE 4.5, without experts | `ernie4_5` |
-| EXAONE Deep | `exaone` |
 | EXAONE 4.0, also in FP8 | `exaone4` |
+| EXAONE Deep | `exaone` |
 | Falcon H1 | `falcon_h1` |
 | FlexOlmo | `flex_olmo` |
-| Gemma 4, with and without experts | `gemma4` |
+| Gemma 3 | `gemma3` |
+| Gemma 3n | `gemma3n` |
 | Gemma 4 12B | `gemma4_unified` |
+| Gemma 4, with and without experts | `gemma4` |
 | GLM-4 from 2025 | `glm4` |
 | gpt-oss, with weights in MXFP4 | `gpt_oss` |
 | Granite 3.2 to 4.2, also in FP8 | `granite` |
 | Granite 4.0, with and without Mamba-2 layers and experts, also in FP8 | `granitemoehybrid` |
 | Granite Swash | `granite_swa` |
 | The same with experts | `granitemoe_swa` |
+| Gravity, with experts | `gravity_moe` |
 | Hunyuan, without experts, also in FP8 | `hunyuan_v1_dense` |
 | HyperCLOVA X Think | `hyperclovax` |
 | InternLM3 | `internlm3` |
 | Jamba 2 and Jamba Reasoning, without experts | `jamba` |
+| K2 Horizon, also in FP8 | `k2_horizon` |
 | Kanana 1.5 with experts | `mixtral` |
+| Kanana 2 1.3B | `kanana2_tiny` |
 | LFM2 and LFM2.5 | `lfm2` |
 | The same with experts, also in FP8 | `lfm2_moe` |
 | LFM3 | `lfm3` |
-| Ling, with experts | `bailing_moe` |
 | Ling 3 with linear attention and experts, also in FP8 | `bailing_hybrid` |
+| Ling, with experts | `bailing_moe` |
 | Llama 3, and others with the same layout, among them Falcon-E | `llama` |
 | Mellum 2.1 | `mellum` |
+| MiMo 7B | `mimo` |
+| MiniCPM-SALA | `minicpm_sala` |
+| MiniCPM4 and 4.1 | `minicpm` |
 | MiniCPM5 with experts | `minicpm5_moe` |
 | Ministral 3 and Devstral 2, also in FP8 | `ministral3` |
 | Mistral Small 3 and Magistral Small | `mistral` |
+| Motif 2.6B and Motif 2 | `Motif` |
+| Nanbeige 4.2 and 4.3, also in FP8 | `nanbeige` |
 | Nemotron 3 and Nemotron Nano 2, also in FP8 | `nemotron_h` |
 | Nemotron Labs Dory | `dory` |
+| OLMicro | `olmicro` |
 | OLMo 2 | `olmo2` |
 | Olmo 3 | `olmo3` |
 | Olmo Hybrid | `olmo_hybrid` |
 | OLMoE | `olmoe` |
+| openPangu Embedded | `PanguEmbedded` |
+| Param 1 | `parambharatgen` |
+| Param 2, with experts | `param2moe` |
 | Phi-4-mini and Phi-4-reasoning | `phi3` |
 | Phi-tiny-MoE and Phi-mini-MoE | `phimoe` |
+| PLaMo 2 and 2.1 | `plamo2` |
+| PLaMo 3 | `plamo3` |
+| Qwen3 with experts, also in FP8 | `qwen3_moe` |
+| Qwen3, also in FP8 | `qwen3` |
+| Qwen3-Next and Qwen3-Coder-Next, also in FP8 | `qwen3_next` |
 | Qwen3.5, Qwen3.6 and Qwen3.8, also in FP8 | `qwen3_5` |
 | The same with experts | `qwen3_5_moe` |
-| Qwen3-Next and Qwen3-Coder-Next, also in FP8 | `qwen3_next` |
-| Qwen3, also in FP8 | `qwen3` |
-| Qwen3 with experts, also in FP8 | `qwen3_moe` |
 | QwQ, and Qwen2.5 before it | `qwen2` |
+| Ring Mini with linear attention and experts | `bailing_moe_linear` |
 | SmolLM3 | `smollm3` |
+| Spark X2.5 and X2.6, also in FP8 | `spark2_5` |
 | Trinity Nano | `afmoe` |
 | Youtu-LLM | `youtu` |
 | ZAYA1 | `zaya` |

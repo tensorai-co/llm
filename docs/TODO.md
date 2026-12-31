@@ -22,17 +22,19 @@ Where work stopped on 2026-12-31, in the order to go on.
    gates of linear attention (`output_gate_type`). By the settings, the table has about 20
    of the 57 billion values, and each token needs only a few of its rows. It could stay in
    main memory, and Qwen4-35B-A3B in FP8 might then fit into 48 GB. This is not tested.
-4. **Gemma 3** (`gemma3_text`). Its files can only be downloaded after accepting a form, so
-   this needs an account on Hugging Face.
+4. **Pictures and sound for models that only read text so far:** Gemma 3, Gemma 3n and Apertus 1.5.
 5. **`deepseek_v32` and `deepseek_v4`,** the newer models from DeepSeek. Each is far
    too large for one GPU, so only the first layers can be compared. The attention with
    compressed keys and values is there (`layers::LatentAttention`). New is a small index
    that picks the keys to look at, and Qwen4 has one, too.
-6. **Mistral Small 4** (`mistral4`) and the larger Mistral models. NVIDIA's NVFP4 weights,
-   with 4 bits, and its `nemotron_flash` and `dory2`. Ai2's `olmicro`,
-   for which Transformers has no code to compare with.
-7. **Small models without code in Transformers,** which need another way to compare them: Spark,
-   K2 Horizon, MiniCPM4, Nanbeige4.2, PLaMo and MiMo.
+6. **Mistral Small 4** (`mistral4`) and the larger Mistral models, and NVIDIA's NVFP4 weights with
+   4 bits.
+7. **The last small models.** Each needs parts that no other model has: Phi-4-mini-flash
+   (`phi4flash`), Nemotron Flash (`nemotron_flash`), Nemotron Labs Dory 2 (`dory2`), Sage
+   (`sage_ncp`), Raon 1 Nano (`raon1_nano`) and VaultGemma (`vaultgemma`). Param 1 5B and 7B and
+   the 2B and 8B models of PLaMo need a login, and nobody has an open copy.
+   openPangu Embedded 7B has two different settings for its positions: its settings say 16,000,000 and
+   its weights file 1,000,000. Both predict 41,000 tokens equally well, so it is not known which one is right.
 8. **Larger models of types that work:** EXAONE 4.0 32B, GLM-4 32B, Apertus 70B, Trinity Mini 26B,
    Trinity Large and the larger Ling 1.5 and 2.0 models. They should run, but nobody has tried it.
 
@@ -91,8 +93,8 @@ Smaller things:
       [publishers](publishers/README.md#refused-because-of-a-setting).
 - [ ] Pictures for `gemma4:12b`. It has no part of its own for them, and reads them with an
       attention that looks in both directions.
-- [ ] Reasoning for Granite 3.2 and 3.3 and Apertus 8B. They write it in their own way, so it is part
-      of the text for now.
+- [ ] Reasoning for Granite 3.2 and 3.3, Apertus 8B, MiMo 7B and MiniCPM4.1. They have no tokens of
+      their own for it, and write it as ordinary text, so it is part of the answer for now.
 - [ ] More of JSON Schema, such as `uniqueItems`, `propertyNames` and more formats. A schema with
       something unknown is an error. In JSONSchemaBench, 6,750 of 11,306 schemas work.
 - [ ] Less memory for GGUF files in 4 bits. Parts of them have 5 or 6 bits, which take 8 on

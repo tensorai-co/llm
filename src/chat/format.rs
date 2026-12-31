@@ -71,6 +71,41 @@ pub(crate) fn between(
     })
 }
 
+/// The same for models with several pairs of tokens. The prompt has already begun one of them.
+pub(crate) fn between_any(tokenizer: &Tokenizer, pairs: &[[&str; 2]]) -> Box<dyn Format> {
+    let starts = pairs.iter().map(|[start, _]| (*start).to_owned());
+    let pairs = pairs.iter().map(|&marks| between(tokenizer, marks, false));
+    Box::new(AnyThink {
+        starts: starts.collect(),
+        pairs: pairs.collect(),
+        tokenizer: tokenizer.clone(),
+    })
+}
+
+struct AnyThink {
+    starts: Vec<String>,
+    pairs: Vec<Box<dyn Format>>,
+    tokenizer: Tokenizer,
+}
+
+impl AnyThink {
+    fn pair(&self, prompt: &[u32]) -> &dyn Format {
+        let is_open = |start: &String| ends_with(&self.tokenizer, prompt, start);
+        let open = self.starts.iter().position(is_open);
+        &*self.pairs[open.unwrap_or(0)]
+    }
+}
+
+impl Format for AnyThink {
+    fn reader(&self, prompt: &[u32]) -> Reader {
+        self.pair(prompt).reader(prompt)
+    }
+
+    fn rules(&self, prompt: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
+        self.pair(prompt).rules(prompt, nodes, answers)
+    }
+}
+
 struct Think {
     tokens: Option<(u32, u32)>,
     /// What these tokens say. Some models write them as normal text.

@@ -18,6 +18,16 @@ const NAMES: &[(&str, &str)] = &[
     (".post_attention_layernorm.", ".feedforward_layernorm."),
 ];
 
+pub(super) const GGUF: Names = Names {
+    arch: &["apertus"],
+    parts: &[
+        ("xielu.alpha_p", "mlp.act_fn.alpha_p"),
+        ("xielu.alpha_n", "mlp.act_fn.alpha_n"),
+        ("xielu.beta", "mlp.act_fn.beta"),
+    ],
+    is_turned: false,
+};
+
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "apertus",
     compared: &[
@@ -27,20 +37,12 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/swiss-ai/Apertus-v1.1-0.5B-Instruct/tree/a140fd61fb57422c36a26301caea17edee799874",
     ],
     build,
-    gguf: Some(Names {
-        arch: &["apertus"],
-        parts: &[
-            ("xielu.alpha_p", "mlp.act_fn.alpha_p"),
-            ("xielu.alpha_n", "mlp.act_fn.alpha_n"),
-            ("xielu.beta", "mlp.act_fn.beta"),
-        ],
-        is_turned: false,
-    }),
+    gguf: Some(GGUF),
     pictures: None,
     format: think,
 };
 
-fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     weights.rename(NAMES);
     Decoder::build(&config.sizes, weights, |_, name| {

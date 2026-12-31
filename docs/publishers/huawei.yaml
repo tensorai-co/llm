@@ -53,6 +53,7 @@ models:
     parameters: 8.03B
     context: 32768
     support: planned
+    unknown_settings: [rope_theta]
     versions:
       bf16: https://huggingface.co/openpangu/openPangu-Embedded-7B-V1.1/tree/fc8600e96bf5d81467f7d19210dca41b377560da
 
@@ -61,6 +62,6 @@ models:
     type: PanguEmbedded
     parameters: 1.39B
     context: 32768
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/openpangu/openPangu-Embedded-1B-V1.1/tree/15303183d77bc735f5f5cceb317d4d904d716cad

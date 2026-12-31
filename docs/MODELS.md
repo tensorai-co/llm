@@ -12,6 +12,42 @@ On an NVIDIA A40, with 795 to 1254 tokens, and 5,171 for Phi-4-mini:
 
 | Model | `F32` | `BF16` | `BF16` in Transformers |
 |---|---|---|---|
+| Nanbeige4.3-3B | 100%, 0.00004 | 97.7%, 0.156 | 97.7%, 0.171 |
+| Aion-1.0-Instruct-2.3B | 100%, 0.00001 | 98.6%, 0.029 | 98.2%, 0.031 |
+| olmicro-810m-base | 100%, 0.00001 | 98.6%, 0.044 | 99.0%, 0.050 |
+| olmicro-450m-base | 100%, 0.00001 | 98.9%, 0.039 | 98.9%, 0.050 |
+| olmicro-275m-base | 100%, 0.00001 | 98.9%, 0.038 | 99.3%, 0.049 |
+| olmicro-2.7b-base | 100%, 0.00001 | 98.9%, 0.053 | 98.2%, 0.057 |
+| olmicro-1.4b-base | 100%, 0.00001 | 99.3%, 0.046 | 99.0%, 0.051 |
+| Spark-X2.6-4B | 100%, 0.00003 | 99.8%, 0.098 | 99.6%, 0.096 |
+| Spark-X2.6-1.7B | 100%, 0.00003 | 99.5%, 0.098 | 99.2%, 0.172 |
+| K2-Horizon-7B | 100%, 0.00001 | 98.3%, 0.046 | 98.6%, 0.061 |
+| K2-Horizon-3.7B | 100%, 0.00001 | 98.1%, 0.053 | 97.8%, 0.120 |
+| K2-Horizon-0.9B | 100%, 0.00001 | 97.2%, 0.049 | 97.7%, 0.054 |
+| Spark-X2.5-4B | 100%, 0.00003 | 99.4%, 0.246 | 99.3%, 0.098 |
+| Spark-X2.5-1.7B | 100%, 0.00003 | 98.9%, 0.087 | 99.0%, 0.093 |
+| kanana-2-1.3b-instruct | 100%, 0.00003 | 96.8%, 0.327 | 97.2%, 0.387 |
+| Apertus-V1.5-8B-ungated | 100%, 0.00001 | 98.0%, 0.047 | 97.7%, 0.099 |
+| Nanbeige4.2-3B | 100%, 0.00004 | 98.1%, 0.158 | 98.2%, 0.155 |
+| openPangu-Embedded-1B-V1.1 | 100%, 0.00014 | 94.9%, 0.250 | 95.6%, 0.237 |
+| tiny-aya-global | 100%, 0.00001 | 98.2%, 0.026 | 98.4%, 0.032 |
+| MiniCPM-SALA | 100%, 0.00001 | 99.1%, 0.034 | 99.0%, 0.035 |
+| plamo-3-nict-8b-base, `q8_0` | 100%, 0.00001 | 99.4%, 0.024 | 99.4%, 0.030 |
+| MiniCPM4.1-8B | 100%, 0.00001 | 99.2%, 0.034 | 99.4%, 0.042 |
+| gemma-3-270m-it | 100%, 0.00003 | 98.7%, 0.199 | 97.7%, 0.255 |
+| plamo-2.1-2b-cpt | 100%, 0.00002 | 99.4%, 0.063 | 99.2%, 0.066 |
+| gemma-3n-E2B-it | 100%, 0.00002 | 99.0%, 0.150 | 98.7%, 0.178 |
+| Motif-2.6B | 100%, 0.00001 | 97.8%, 0.056 | 97.3%, 0.064 |
+| MiniCPM4-8B | 100%, 0.00001 | 99.3%, 0.035 | 99.0%, 0.040 |
+| MiniCPM4-0.5B | 100%, 0.00001 | 99.6%, 0.033 | 99.4%, 0.036 |
+| gemma-3n-E4B-it | 100%, 0.00010 | 99.1%, 0.171 | 99.2%, 0.205 |
+| Param-1-2.9B-Instruct, `q8_0` | 100%, 0.00001 | 98.7%, 0.025 | 98.6%, 0.030 |
+| MiMo-7B-RL | 100%, 0.00024 | 98.2%, 0.084 | 98.1%, 0.092 |
+| Mellum-4b-base | 100%, 0.00000 | 98.3%, 0.023 | 98.5%, 0.024 |
+| HyperCLOVAX-SEED-Text-Instruct-1.5B | 100%, 0.00001 | 98.0%, 0.060 | 98.2%, 0.073 |
+| gemma-3-1b-it | 100%, 0.00004 | 99.2%, 0.128 | 98.8%, 0.139 |
+| gemma-3-4b-it | 100%, 0.00002 | 98.9%, 0.082 | 99.1%, 0.111 |
+| plamo-2-1b | 100%, 0.00001 | 98.4%, 0.034 | 98.0%, 0.059 |
 | Bienenelfe-Mini | 99.9%, 0.06780 | 95.9%, 0.262 | 95.7%, 0.280 |
 | LFM3-1.7B | 99.9%, 0.00002 | 97.9%, 0.042 | 96.5%, 0.077 |
 | NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16 | 100%, 0.00011 | 99.1%, 0.347 | 98.9%, 0.629 |
@@ -143,10 +179,14 @@ On an NVIDIA L40S, with about 355 tokens:
 | Qwen3-0.6B | 100%, 0.00001 | 96.2%, 0.047 | 95.5 to 97.2%, 0.062 |
 
 **Only the first layers** of these models were compared in `F32` so far, on the A40. The whole
-models need a larger GPU. In `BF16`, all layers of ten of them fit:
+models need a larger GPU. In `BF16`, all layers of fourteen of them fit:
 
 | Model | `BF16` | `BF16` in Transformers |
 |---|---|---|
+| Gravity-16B-A3B-Base | 96.7%, 0.107 | 97.0%, 0.118 |
+| Motif-2-12.7B-Instruct | 98.8%, 0.059 | 99.0%, 0.058 |
+| Ring-mini-linear-2.0 | 91.4%, 0.486 | 92.6%, 0.496 |
+| gemma-3-12b-it | 98.9%, 0.077 | 98.8%, 0.092 |
 | MiniCPM5-15B-A2.5B | 97.7%, 0.116 | 97.3%, 0.144 |
 | Mellum2.1-12B-A2.5B-Thinking | 97.7%, 1.018 | 98.2%, 1.183 |
 | gemma-4-12B-it | 85.1%, 1.974 | 88.5%, 1.305 |
@@ -162,6 +202,11 @@ The first layers of each model:
 
 | Model | `model_type` | Layers | `F32` | `BF16` | `BF16` in Transformers |
 |---|---|---|---|---|---|
+| [Gravity-16B-A3B-Base](https://huggingface.co/trillionlabs/Gravity-16B-A3B-Base/tree/7b083f1032d524a4703d485741542b2dc2df9963) | `gravity_moe` | 10 | 100%, 0.00000 | 92.4%, 0.076 | 93.2%, 0.085 |
+| [Param2-17B-A2.4B-Thinking, `q8_0`](https://huggingface.co/arunmcops/Param2-17B-A2.4B-Thinking-GGUF/blob/2245b8460a7956d2153815b7495880a804c1ae5a/Param2-17B-A2.4B-Thinking-Q8_0.gguf) | `param2moe` | 7 | 100%, 0.00001 | 96.8%, 0.080 | 95.2%, 0.108 |
+| [Motif-2-12.7B-Instruct](https://huggingface.co/Motif-Technologies/Motif-2-12.7B-Instruct/tree/110289b97f7e85311262608a0e454cdc5faf20fa) | `Motif` | 20 | 100%, 0.00001 | 95.4%, 0.037 | 95.7%, 0.044 |
+| [Ring-mini-linear-2.0](https://huggingface.co/inclusionAI/Ring-mini-linear-2.0/tree/01e368418a49a712bc1558ff302f0e97a714c0f5) | `bailing_moe_linear` | 10 | 100%, 0.00001 | 87.7%, 0.331 | 86.9%, 0.342 |
+| [gemma-3-12b-it](https://huggingface.co/unsloth/gemma-3-12b-it/tree/9478e665381f42974aa06177b019352fb6291876) | `gemma3` | 20 | 100%, 0.00000 | 98.2%, 0.010 | 97.6%, 0.012 |
 | [NVIDIA-Nemotron-3.5-Lightning-30B-A3B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9) | `nemotron_h` | 12 | 100%, 0.00001 | 95.0%, 0.086 | 95.1%, 0.081 |
 | [MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268) | `minicpm5_moe` | 14 | 100%, 0.00001 | 95.4%, 0.117 | 94.4%, 0.125 |
 | [Mellum2.1-12B-A2.5B-Thinking](https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/tree/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4) | `mellum` | 21 | 100%, 0.00002 | 90.0%, 0.334 | 90.1%, 0.320 |
@@ -215,6 +260,17 @@ So one number in the tables above can be high or low by chance.
 **Gemma 4 has no score above 30.** With only the first layers of a larger one, thousands
 of tokens can share that score in `BF16`. The best token says little there, but the error does.
 
+**These have no code in Transformers:** Aion, K2 Horizon, Kanana 2 1.3B, MiMo, MiniCPM4, MiniCPM-SALA,
+Motif, Nanbeige 4, OLMicro, openPangu, PLaMo, Ring Mini Linear and Spark. For them,
+[`others.py`](../tests/others.py) has the layers in plain PyTorch, written after the code next to
+each model. "Transformers" in the tables is this code.
+
+**MiniCPM-SALA looks at more than OpenBMB's version** in texts with more than 8,192 tokens. There,
+some layers only look at a few blocks of earlier positions, to be faster. Here they always look at all.
+
+**Three models were compared without their original,** because nobody has an open copy of it: Param 1,
+Param 2 and PLaMo 3. Their `q8_0` file was unpacked for Transformers, and both read those weights.
+
 **A few models with experts** have an error above 0.001 in `F32`, because of a close
 choice. Two experts can have nearly the same score, and then rounding decides which one
 is used. All scores before that token are the same to 0.0002 or better, and later ones
@@ -261,10 +317,52 @@ the model calculates in.
 
 ## Which files
 
-These exact versions were tested:
+These exact versions were tested. Where the publisher's page needs a login, it is an open copy with the
+same weights:
 
 | Model | `model_type` | Version |
 |---|---|---|
+| [Nanbeige/Nanbeige4.3-3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B) | `nanbeige` | [`1839e48`](https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/1839e48bbb22c1991b1b7ff53122a26d981fc82d) |
+| [microsoft/Aion-1.0-Instruct-2.3B](https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B) | `aion_instruct` | [`f0323e1`](https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/tree/f0323e118c5b811e53e48601a887d40d00e4acf9) |
+| [allenai/olmicro-810m-base](https://huggingface.co/allenai/olmicro-810m-base) | `olmicro` | [`20b0f7e`](https://huggingface.co/allenai/olmicro-810m-base/tree/20b0f7e2f60945e1c301a59587f093e934395854) |
+| [allenai/olmicro-450m-base](https://huggingface.co/allenai/olmicro-450m-base) | `olmicro` | [`24b0186`](https://huggingface.co/allenai/olmicro-450m-base/tree/24b0186980af347b9bad0ffc5b43363fef50892b) |
+| [allenai/olmicro-275m-base](https://huggingface.co/allenai/olmicro-275m-base) | `olmicro` | [`04437a6`](https://huggingface.co/allenai/olmicro-275m-base/tree/04437a6ce781aa9fbd3063f74d372cf7e1999c06) |
+| [allenai/olmicro-2.7b-base](https://huggingface.co/allenai/olmicro-2.7b-base) | `olmicro` | [`7a7826f`](https://huggingface.co/allenai/olmicro-2.7b-base/tree/7a7826f1f95306b8e8f11da69a4ae6905dceab89) |
+| [allenai/olmicro-1.4b-base](https://huggingface.co/allenai/olmicro-1.4b-base) | `olmicro` | [`fa0993b`](https://huggingface.co/allenai/olmicro-1.4b-base/tree/fa0993b51e6b1d0152332f4988edb7ddf9c66aeb) |
+| [XHToken/Spark-X2.6-4B](https://huggingface.co/XHToken/Spark-X2.6-4B) | `spark2_5` | [`12ccdad`](https://huggingface.co/XHToken/Spark-X2.6-4B/tree/12ccdad6047e5a42fc84915b73ec854b50b6cba5) |
+| [XHToken/Spark-X2.6-1.7B](https://huggingface.co/XHToken/Spark-X2.6-1.7B) | `spark2_5` | [`6850268`](https://huggingface.co/XHToken/Spark-X2.6-1.7B/tree/68502687140ab16c523253f667bc9c74265da7e0) |
+| [IFM/K2-Horizon-7B](https://huggingface.co/IFM/K2-Horizon-7B) | `k2_horizon` | [`5f69be4`](https://huggingface.co/IFM/K2-Horizon-7B/tree/5f69be4e0de6f98024536b997f19ec19b547d852) |
+| [IFM/K2-Horizon-3.7B](https://huggingface.co/IFM/K2-Horizon-3.7B) | `k2_horizon` | [`be17816`](https://huggingface.co/IFM/K2-Horizon-3.7B/tree/be17816c7c029f94a87ffd45602019cc1dfc750c) |
+| [IFM/K2-Horizon-0.9B](https://huggingface.co/IFM/K2-Horizon-0.9B) | `k2_horizon` | [`d667db3`](https://huggingface.co/IFM/K2-Horizon-0.9B/tree/d667db32e733f611f7451679bda97bbd1baa710f) |
+| [XHToken/Spark-X2.5-4B](https://huggingface.co/XHToken/Spark-X2.5-4B) | `spark2_5` | [`607bb1f`](https://huggingface.co/XHToken/Spark-X2.5-4B/tree/607bb1f124c3fa3377fdb01a636ef1b76acf7e00) |
+| [XHToken/Spark-X2.5-1.7B](https://huggingface.co/XHToken/Spark-X2.5-1.7B) | `spark2_5` | [`7552f08`](https://huggingface.co/XHToken/Spark-X2.5-1.7B/tree/7552f08b85980cb9fe68c29213554293cb79bc07) |
+| [kakaocorp/kanana-2-1.3b-instruct](https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct) | `kanana2_tiny` | [`bf4786a`](https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct/tree/bf4786aa2a1908adce942d53976270132732f720) |
+| [cpral/Apertus-V1.5-8B-ungated](https://huggingface.co/cpral/Apertus-V1.5-8B-ungated) | `apertus1p5` | [`edf1139`](https://huggingface.co/cpral/Apertus-V1.5-8B-ungated/tree/edf1139d1f62a4884604c1333f88e119544bf61a) |
+| [Nanbeige/Nanbeige4.2-3B](https://huggingface.co/Nanbeige/Nanbeige4.2-3B) | `nanbeige` | [`b82e54b`](https://huggingface.co/Nanbeige/Nanbeige4.2-3B/tree/b82e54bd609793562a75cbf9337970a93369eab5) |
+| [trillionlabs/Gravity-16B-A3B-Base](https://huggingface.co/trillionlabs/Gravity-16B-A3B-Base) | `gravity_moe` | [`7b083f1`](https://huggingface.co/trillionlabs/Gravity-16B-A3B-Base/tree/7b083f1032d524a4703d485741542b2dc2df9963) |
+| [openpangu/openPangu-Embedded-1B-V1.1](https://huggingface.co/openpangu/openPangu-Embedded-1B-V1.1) | `PanguEmbedded` | [`1530318`](https://huggingface.co/openpangu/openPangu-Embedded-1B-V1.1/tree/15303183d77bc735f5f5cceb317d4d904d716cad) |
+| [arunmcops/Param2-17B-A2.4B-Thinking-GGUF](https://huggingface.co/arunmcops/Param2-17B-A2.4B-Thinking-GGUF) | `param2moe` | [`2245b84`](https://huggingface.co/arunmcops/Param2-17B-A2.4B-Thinking-GGUF/blob/2245b8460a7956d2153815b7495880a804c1ae5a/Param2-17B-A2.4B-Thinking-Q8_0.gguf) |
+| [1-800-LLMs/tiny-aya-global](https://huggingface.co/1-800-LLMs/tiny-aya-global) | `cohere2` | [`6ca9515`](https://huggingface.co/1-800-LLMs/tiny-aya-global/tree/6ca951521be5148dec4e679f7cab4aca5362c523) |
+| [openbmb/MiniCPM-SALA](https://huggingface.co/openbmb/MiniCPM-SALA) | `minicpm_sala` | [`9180fe1`](https://huggingface.co/openbmb/MiniCPM-SALA/tree/9180fe1db74f71fb81bc7105efe88f6b19c959b0) |
+| [Motif-Technologies/Motif-2-12.7B-Instruct](https://huggingface.co/Motif-Technologies/Motif-2-12.7B-Instruct) | `Motif` | [`110289b`](https://huggingface.co/Motif-Technologies/Motif-2-12.7B-Instruct/tree/110289b97f7e85311262608a0e454cdc5faf20fa) |
+| [mmnga-o/plamo-3-nict-8b-base-gguf](https://huggingface.co/mmnga-o/plamo-3-nict-8b-base-gguf) | `plamo3` | [`e4b163b`](https://huggingface.co/mmnga-o/plamo-3-nict-8b-base-gguf/blob/e4b163b3a62041244c1e27f842a665fcafece191/plamo-3-nict-8b-base-Q8_0.gguf) |
+| [inclusionAI/Ring-mini-linear-2.0](https://huggingface.co/inclusionAI/Ring-mini-linear-2.0) | `bailing_moe_linear` | [`01e3684`](https://huggingface.co/inclusionAI/Ring-mini-linear-2.0/tree/01e368418a49a712bc1558ff302f0e97a714c0f5) |
+| [openbmb/MiniCPM4.1-8B](https://huggingface.co/openbmb/MiniCPM4.1-8B) | `minicpm` | [`3a8dfed`](https://huggingface.co/openbmb/MiniCPM4.1-8B/tree/3a8dfed9c79a45e07dbff95bcd49d792343fa1a3) |
+| [unsloth/gemma-3-270m-it](https://huggingface.co/unsloth/gemma-3-270m-it) | `gemma3` | [`23cf460`](https://huggingface.co/unsloth/gemma-3-270m-it/tree/23cf460f6bb16954176b3ddcc8d4f250501458a9) |
+| [pfnet/plamo-2.1-2b-cpt](https://huggingface.co/pfnet/plamo-2.1-2b-cpt) | `plamo2` | [`07d01cb`](https://huggingface.co/pfnet/plamo-2.1-2b-cpt/tree/07d01cbc359dc2748ac3fd56eb55efd9ef7f3a00) |
+| [unsloth/gemma-3n-E2B-it](https://huggingface.co/unsloth/gemma-3n-E2B-it) | `gemma3n` | [`c4291af`](https://huggingface.co/unsloth/gemma-3n-E2B-it/tree/c4291af6285b4f90d88bdf6f9a634a8d2f262cc8) |
+| [Motif-Technologies/Motif-2.6B](https://huggingface.co/Motif-Technologies/Motif-2.6B) | `Motif` | [`5b901f0`](https://huggingface.co/Motif-Technologies/Motif-2.6B/tree/5b901f07cdecaa3a3f55ad1a1a89ef78bf2beb4d) |
+| [openbmb/MiniCPM4-8B](https://huggingface.co/openbmb/MiniCPM4-8B) | `minicpm` | [`bb2ae14`](https://huggingface.co/openbmb/MiniCPM4-8B/tree/bb2ae14cf59d4ca769c4e42ece54cc3b82a58ef7) |
+| [openbmb/MiniCPM4-0.5B](https://huggingface.co/openbmb/MiniCPM4-0.5B) | `minicpm` | [`5253c7f`](https://huggingface.co/openbmb/MiniCPM4-0.5B/tree/5253c7fcc5e29e1cf3eacb59a58adf1ba4df8630) |
+| [unsloth/gemma-3n-E4B-it](https://huggingface.co/unsloth/gemma-3n-E4B-it) | `gemma3n` | [`45e9fb1`](https://huggingface.co/unsloth/gemma-3n-E4B-it/tree/45e9fb1dd0e34db5ff9db1f43a49ac5d8e8b8778) |
+| [arunmcops/Param-1-2.9B-Instruct-GGUF](https://huggingface.co/arunmcops/Param-1-2.9B-Instruct-GGUF) | `parambharatgen` | [`36bfaad`](https://huggingface.co/arunmcops/Param-1-2.9B-Instruct-GGUF/blob/36bfaad11e8c494d982517f48e004de641def42f/Param-1-2.9B-Instruct-Q8_0.gguf) |
+| [XiaomiMiMo/MiMo-7B-RL](https://huggingface.co/XiaomiMiMo/MiMo-7B-RL) | `mimo` | [`732bc55`](https://huggingface.co/XiaomiMiMo/MiMo-7B-RL/tree/732bc55e9159c2f11dd049a700af0a3dbf916668) |
+| [JetBrains/Mellum-4b-base](https://huggingface.co/JetBrains/Mellum-4b-base) | `llama` | [`83cce26`](https://huggingface.co/JetBrains/Mellum-4b-base/tree/83cce2605fbdf6a3868627e9b0a5924e0072b94d) |
+| [OpenLLM-Korea/HyperCLOVAX-SEED-Text-Instruct-1.5B](https://huggingface.co/OpenLLM-Korea/HyperCLOVAX-SEED-Text-Instruct-1.5B) | `llama` | [`13591b1`](https://huggingface.co/OpenLLM-Korea/HyperCLOVAX-SEED-Text-Instruct-1.5B/tree/13591b1f42b96a5834639578935f987a8b4bf6d8) |
+| [unsloth/gemma-3-1b-it](https://huggingface.co/unsloth/gemma-3-1b-it) | `gemma3` | [`5b11413`](https://huggingface.co/unsloth/gemma-3-1b-it/tree/5b11413a10db4e486ef16a20101fd028f8f2499c) |
+| [unsloth/gemma-3-12b-it](https://huggingface.co/unsloth/gemma-3-12b-it) | `gemma3` | [`9478e66`](https://huggingface.co/unsloth/gemma-3-12b-it/tree/9478e665381f42974aa06177b019352fb6291876) |
+| [unsloth/gemma-3-4b-it](https://huggingface.co/unsloth/gemma-3-4b-it) | `gemma3` | [`bf46152`](https://huggingface.co/unsloth/gemma-3-4b-it/tree/bf46152c47f5dd20b896357cb51abc4c03b8ee8c) |
+| [pfnet/plamo-2-1b](https://huggingface.co/pfnet/plamo-2-1b) | `plamo2` | [`92c75fd`](https://huggingface.co/pfnet/plamo-2-1b/tree/92c75fd6eea9018bcb9c33ee8921589febe071fa) |
 | [Aleph-Alpha/Bienenelfe-Mini](https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini) | `bienenelfe1` | [`4c0e8a1`](https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini/tree/4c0e8a1dcd3dbdf94ae16ec5eebb3cd19d9fc1d5) |
 | [openbmb/MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B) | `minicpm5_moe` | [`060a326`](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268) |
 | [LiquidAI/LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) | `lfm3` | [`f72dfe9`](https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5) |
@@ -409,7 +507,7 @@ of Llama 3.1.
 
 The versions with 8 and 4 bits, among them all GGUF files, were compared with the original as `llm`
 runs it. Each one read a text of about 500 tokens, and answered a question on an NVIDIA A40. All
-answers were right. Phi-4-reasoning needs the settings of its publisher for that: with a temperature
+answers were right, and the base models continued a sentence. Phi-4-reasoning needs the settings of its publisher for that: with a temperature
 of 0, it repeats its reasoning without an end. The table shows how much worse they predict the next token of the text than
 the original, as the difference of the average loss (cross-entropy):
 
@@ -419,17 +517,26 @@ the original, as the difference of the average loss (cross-entropy):
 | `q8_0` | 54 | 0.001 | 0.042 |
 | `q4_k_m` | 65 | 0.025 | 0.179 |
 
+The versions of 41 newer models were measured later in the same way:
+
+| Version | Models | Middle | Most |
+|---|---|---|---|
+| `fp8` | 8 | 0.009 | 0.013 |
+| `q8_0` | 10 | 0.002 | 0.009 |
+| `q4_k_m` | 15 | 0.047 | 0.088 |
+
 Small models lose the most. The most in 4 bits is Granite 4.0 H 350M. `q4_0` is not in the table,
 because publishers trained these versions once more, so they are not copies of the original. For
-Hunyuan, the text begins with its start token, as each chat does. Without it, Hunyuan predicts plain
-text badly, also in Transformers.
+Hunyuan and Gemma 3, the text begins with the start token, as each chat does. Without it, they predict
+plain text badly, also in Transformers. The same is true for openPangu.
 
 ## Chat templates
 
 [`templates.py`](../tests/templates.py) fills in the chat templates of 133 published models
 with Transformers 5.27: 17 chats each, with system messages, reasoning, several
 languages and unusual orders. **All 2,261 prompts are the same here,** or refused by both.
-Most of these models cannot run in `llm` yet, but their templates already work.
+Most of these models cannot run in `llm` yet, but their templates already work. 33 newer models were
+compared later with 22 chats each, now with tools as well: all 726 prompts are the same.
 
 With Qwen3-0.6B in `F32`, six whole answers were also compared, with and without
 reasoning, in English, Chinese and Russian. Reasoning, text and number of tokens are the

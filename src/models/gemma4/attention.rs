@@ -1,6 +1,6 @@
 use nn::{AttentionOptions, DType, Device, Linear, RmsNorm, Tensor, attention, rms_norm};
 
-use super::config;
+use super::config::Attention as AttentionConfig;
 use crate::{
     Result,
     config::Sizes,
@@ -10,8 +10,8 @@ use crate::{
 
 /// Attention where everything is normalized. Some layers have only queries, and use the
 /// keys and values of an earlier layer.
-pub(super) struct Attention {
-    config: config::Attention,
+pub(in crate::models) struct Attention {
+    config: AttentionConfig,
     /// Queries, keys and values, next to each other
     input: Linear,
     output: Linear,
@@ -29,7 +29,7 @@ impl Attention {
     pub fn open(
         weights: &Weights,
         name: &str,
-        (config, sizes): (config::Attention, &Sizes),
+        (config, sizes): (AttentionConfig, &Sizes),
         (index, source): (usize, usize),
     ) -> Result<Self> {
         let (hidden, head_dim) = (sizes.hidden, config.head_dim);
@@ -64,7 +64,7 @@ impl Attention {
     }
 
     pub fn forward(&self, x: &Tensor, step: &Step) -> nn::Result<Tensor> {
-        let config::Attention {
+        let AttentionConfig {
             heads,
             key_heads,
             head_dim,

@@ -94,6 +94,26 @@ fn keys_and_values(text: &str, tools: &[Tool]) -> Option<Vec<Found>> {
     Some(vec![tags::read(name, &rest, &KEY_TAGS, tools)?])
 }
 
+/// The same with other names of the tags, and with marks around each call
+fn named_keys_and_values(text: &str, tools: &[Tool]) -> Option<Vec<Found>> {
+    let calls = text.split("<ifm|tool_call>").skip(1).map(|call| {
+        let call = call.trim_end().trim_end_matches("</ifm|tool_call>");
+        let call = ["arg_key>", "arg_value>"]
+            .iter()
+            .fold(call.to_owned(), |call, tag| {
+                call.replace(&format!("<ifm|{tag}"), &format!("<{tag}"))
+                    .replace(&format!("</ifm|{tag}"), &format!("</{tag}"))
+            });
+        keys_and_values(&call, tools)
+    });
+    let calls: Vec<_> = calls
+        .collect::<Option<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    (!calls.is_empty()).then_some(calls)
+}
+
 /// Each call has marks of its own inside of those around all of them.
 fn code_blocks(text: &str, _: &[Tool]) -> Option<Vec<Found>> {
     let calls = text.split("<tool_call>").skip(1);
@@ -132,12 +152,26 @@ static FORMS: &[Form] = &[
         kind: Kind::Tags(KEY_TAGS.key[0]),
         read: keys_and_values,
     },
+    // K2 Horizon
+    Form {
+        start: "<ifm|tool_calls>",
+        end: "</ifm|tool_calls>",
+        kind: Kind::Tags("<ifm|arg_key>"),
+        read: named_keys_and_values,
+    },
     // ZAYA1
     Form {
         start: "<zyphra_tool_call>",
         end: "</zyphra_tool_call>",
         kind: Kind::Tags(FUNCTION_TAGS.key[0]),
         read: function,
+    },
+    // Aion
+    Form {
+        start: "<|tool_call|>",
+        end: "<|/tool_call|>",
+        kind: Kind::Json,
+        read: |text, _| json::read(text),
     },
     // Nemotron Nano 2
     Form {

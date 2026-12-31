@@ -35,9 +35,10 @@ models:
     type: cohere2
     parameters: 3.35B
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/CohereLabs/tiny-aya-global/tree/4694bd755a1e47bc65376ea9bc8d822d6911f4c1
     versions:
-      bf16: https://huggingface.co/CohereLabs/tiny-aya-global/tree/4694bd755a1e47bc65376ea9bc8d822d6911f4c1
+      bf16: https://huggingface.co/1-800-LLMs/tiny-aya-global/tree/6ca951521be5148dec4e679f7cab4aca5362c523
       q8_0: https://huggingface.co/CohereLabs/tiny-aya-global-GGUF/blob/a602ea7eeec3a4ad6f77a1b8cf6a53512824922b/tiny-aya-global-q8_0.gguf
       q4_k_m: https://huggingface.co/CohereLabs/tiny-aya-global-GGUF/blob/a602ea7eeec3a4ad6f77a1b8cf6a53512824922b/tiny-aya-global-q4_k_m.gguf
 

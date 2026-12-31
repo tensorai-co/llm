@@ -8,12 +8,12 @@ mod vision;
 
 use nn::{DType, RmsNorm, add};
 
-use self::{
+pub(in crate::models) use self::{
     attention::Attention,
-    config::{Config, Kind},
-    experts::Experts,
+    config::{Attention as AttentionConfig, Kind, read_kinds, source},
     extra::{AddExtra, PerLayer},
 };
+use self::{config::Config, experts::Experts};
 use super::ModelKind;
 use crate::{
     Decoder, Result,

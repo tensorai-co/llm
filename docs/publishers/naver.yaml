@@ -30,9 +30,10 @@ models:
     type: llama
     parameters: 1.59B
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-1.5B/tree/0728a47d632019a8da5f53b663db1c175dc04115
     versions:
-      bf16: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-1.5B/tree/0728a47d632019a8da5f53b663db1c175dc04115
+      bf16: https://huggingface.co/OpenLLM-Korea/HyperCLOVAX-SEED-Text-Instruct-1.5B/tree/13591b1f42b96a5834639578935f987a8b4bf6d8
 
   - name: hyperclovax-seed-text:0.5b
     added: 2025-04-22

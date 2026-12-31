@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// The settings of Ling 1 and 2. Only the newer ones have a `score_function`.
-pub(super) struct Config {
+pub(in crate::models) struct Config {
     pub sizes: Sizes,
     pub attention: AttentionConfig,
     /// Values between the two layers of the feed-forward part, without experts
@@ -26,10 +26,13 @@ impl Config {
         settings.only("use_rmsnorm", true)?;
         settings.only("norm_topk_prob", true)?;
         settings.only("num_nextn_predict_layers", 0)?;
+        // There is no `sliding_window` for it.
+        settings.ignore(&["max_window_layers"]);
         // The scores are always in this type.
         settings.ignore(&["router_dtype"]);
         // Only for training
         settings.ignore(&["embedding_dropout", "output_dropout", "pretraining_tp"]);
+        settings.ignore(&["mtp_loss_scaling_factor"]);
 
         let is_normalized = settings.optional("use_qk_norm")?.unwrap_or(false);
         let attention = AttentionConfig {
@@ -39,8 +42,11 @@ impl Config {
             ..AttentionConfig::new(&sizes, Rope::read(&mut settings, &sizes, device)?)
         };
         let inner = settings.size("moe_intermediate_size")?;
-        settings.only("moe_shared_expert_intermediate_size", inner)?;
         let shared = settings.optional("num_shared_experts")?.unwrap_or(0);
+        // For each of them, or for all together
+        if !settings.is_size("moe_shared_expert_intermediate_size", shared * inner) {
+            settings.only("moe_shared_expert_intermediate_size", inner)?;
+        }
         let shares = if settings.has("score_function") {
             settings.only("score_function", "sigmoid")?;
             settings.only("moe_router_enable_expert_bias", true)?;

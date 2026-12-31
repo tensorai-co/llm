@@ -7,10 +7,14 @@ models:
     added: 2026-02-16
     type: param2moe
     parameters: 17.2B
+    capabilities: [tools, reasoning]
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/bharatgenai/Param2-17B-A2.4B-Thinking/tree/a49618234cc317129db8c77778973d3b2bb0d6d1
+    settings: https://huggingface.co/AlphaOxO/Param2-17B-A2.4B-Thinking-4bits-mlx/tree/bab447f887b20118cdaf0a863c4de325dc2d4806
     versions:
-      bf16: https://huggingface.co/bharatgenai/Param2-17B-A2.4B-Thinking/tree/a49618234cc317129db8c77778973d3b2bb0d6d1
+      q8_0: https://huggingface.co/arunmcops/Param2-17B-A2.4B-Thinking-GGUF/blob/2245b8460a7956d2153815b7495880a804c1ae5a/Param2-17B-A2.4B-Thinking-Q8_0.gguf
+      q4_k_m: https://huggingface.co/arunmcops/Param2-17B-A2.4B-Thinking-GGUF/blob/2245b8460a7956d2153815b7495880a804c1ae5a/Param2-17B-A2.4B-Thinking-Q4_K_M.gguf
 
   - name: param1:7b
     added: 2025-12-19
@@ -32,7 +36,11 @@ models:
     added: 2025-06-01
     type: parambharatgen
     parameters: 2.86B
+    capabilities: [tools]
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/bharatgenai/Param-1-2.9B-Instruct/tree/50f1009ff96dd50a835c9123fbce07bb16bfe44c
+    settings: https://huggingface.co/nullHawk/Param-1-2.9B-Instruct-Refusal-Abliterated/tree/1836cddcc73206464982ce7c0dbb705ad0e07ae5
     versions:
-      bf16: https://huggingface.co/bharatgenai/Param-1-2.9B-Instruct/tree/50f1009ff96dd50a835c9123fbce07bb16bfe44c
+      q8_0: https://huggingface.co/arunmcops/Param-1-2.9B-Instruct-GGUF/blob/36bfaad11e8c494d982517f48e004de641def42f/Param-1-2.9B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/arunmcops/Param-1-2.9B-Instruct-GGUF/blob/36bfaad11e8c494d982517f48e004de641def42f/Param-1-2.9B-Instruct-Q4_K_M.gguf

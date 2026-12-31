@@ -8,9 +8,12 @@ models:
     type: plamo3
     parameters: 8.09B
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/pfnet/plamo-3-nict-8b-base/tree/70068110b56247cb92594e707488009b98897295
+    settings: https://huggingface.co/midorin-Linux/plamo-3-nict-8b-base-bnb-4bit/tree/47abe245d181af0b9557ee36d109db95c003d7c7
     versions:
-      bf16: https://huggingface.co/pfnet/plamo-3-nict-8b-base/tree/70068110b56247cb92594e707488009b98897295
+      q8_0: https://huggingface.co/mmnga-o/plamo-3-nict-8b-base-gguf/blob/e4b163b3a62041244c1e27f842a665fcafece191/plamo-3-nict-8b-base-Q8_0.gguf
+      q4_k_m: https://huggingface.co/mmnga-o/plamo-3-nict-8b-base-gguf/blob/e4b163b3a62041244c1e27f842a665fcafece191/plamo-3-nict-8b-base-Q4_K_M.gguf
 
   - name: plamo3-nict-base:31b
     added: 2025-10-24
@@ -35,7 +38,7 @@ models:
     type: plamo2
     parameters: 2.45B
     context: 32768
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/pfnet/plamo-2.1-2b-cpt/tree/07d01cbc359dc2748ac3fd56eb55efd9ef7f3a00
 
@@ -62,6 +65,6 @@ models:
     type: plamo2
     parameters: 1.29B
     context: 10485760
-    support: planned
+    support: compared
     versions:
       f32: https://huggingface.co/pfnet/plamo-2-1b/tree/92c75fd6eea9018bcb9c33ee8921589febe071fa

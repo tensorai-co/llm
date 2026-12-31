@@ -3,7 +3,7 @@ use nn::{Embedding, Linear, RmsNorm, Tensor, add, affine, gelu_tanh, mul};
 use crate::{Result, config::Sizes, decoder::Extra, weights::Weights};
 
 /// A second embedding, which has something of its own for each layer.
-pub(super) struct PerLayer {
+pub(in crate::models) struct PerLayer {
     embedding: Embedding,
     input: Linear,
     norm: RmsNorm,
@@ -13,12 +13,15 @@ pub(super) struct PerLayer {
 }
 
 impl PerLayer {
+    /// `size` is for each layer.
     pub fn open(weights: &Weights, sizes: &Sizes, size: usize) -> Result<Self> {
         let (layers, hidden) = (sizes.layers, sizes.hidden);
         let table = [sizes.vocabulary, layers * size];
         let input = "model.per_layer_model_projection";
         Ok(Self {
-            embedding: weights.embedding("model.embed_tokens_per_layer", table)?.0,
+            embedding: weights
+                .embedding("model.embed_tokens_per_layer", table, 0)?
+                .0,
             input: weights.linear(input, layers * size, hidden, false)?,
             norm: weights.rms_norm("model.per_layer_projection_norm", size, sizes.norm)?,
             layers,
@@ -48,7 +51,7 @@ impl Extra for PerLayer {
 }
 
 /// Adds the part for one layer.
-pub(super) struct AddExtra {
+pub(in crate::models) struct AddExtra {
     gate: Linear,
     output: Linear,
     norm: RmsNorm,
@@ -66,9 +69,14 @@ impl AddExtra {
     }
 
     pub fn forward(&self, x: &Tensor, index: usize, extra: &Tensor) -> nn::Result<Tensor> {
+        add(x, &self.of_layer(x, index, extra)?)
+    }
+
+    /// What [`forward`](Self::forward) adds.
+    pub fn of_layer(&self, x: &Tensor, index: usize, extra: &Tensor) -> nn::Result<Tensor> {
         let gate = gelu_tanh(&self.gate.forward(x)?)?;
         let extra = extra.slice(1, index..index + 1)?.reshape(gate.shape())?;
         let y = self.output.forward(&mul(&gate, &extra)?)?;
-        add(x, &self.norm.forward(&y)?)
+        self.norm.forward(&y)
     }
 }

@@ -69,7 +69,7 @@ impl GatedDeltaConfig {
 
 /// Where each part is, if every key head has a piece of each of them. First comes the
 /// first part of all heads.
-fn by_part(heads: usize, parts: &[usize]) -> Vec<Range<usize>> {
+pub(crate) fn by_part(heads: usize, parts: &[usize]) -> Vec<Range<usize>> {
     let pieces: Vec<_> = parts.iter().map(|part| part / heads).collect();
     let step: usize = pieces.iter().sum();
     let mut order = Vec::new();

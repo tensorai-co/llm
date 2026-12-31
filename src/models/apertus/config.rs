@@ -15,7 +15,12 @@ pub(super) struct Config {
 
 impl Config {
     pub fn read(mut settings: Settings, device: &Device) -> Result<Self> {
-        let sizes = Sizes::read(&mut settings)?;
+        let mut sizes = Sizes::read(&mut settings)?;
+        // The tokens after these are for pictures and sound, and it never writes them.
+        if let Some(written) = settings.optional("output_vocab_size")? {
+            sizes.unused_rows = sizes.vocabulary.saturating_sub(written);
+            sizes.vocabulary = written;
+        }
         let rope = Rope::read(&mut settings, &sizes, device)?;
         settings.only("hidden_act", "xielu")?;
         settings.only("mlp_bias", false)?;

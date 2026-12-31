@@ -82,12 +82,7 @@ impl DeltaAttention {
             exp(&scale)?
         };
         let scale = scale.reshape([1, heads, 1])?;
-        let norm = Norm {
-            eps: config.eps,
-            from_one: false,
-            centered: false,
-            unit: false,
-        };
+        let norm = Norm::rms(config.eps);
         Ok(Self {
             input,
             learning,

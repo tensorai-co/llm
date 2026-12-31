@@ -16,7 +16,9 @@ pub(crate) use answers::{Answers, Text, mark, some_space, until};
 pub(crate) use calls::{Calls, ToolUse, Writing, marks};
 pub use effort::ReasoningEffort;
 pub(crate) use effort::Thinking;
-pub(crate) use format::{Format, OpenFormat, Part, Reader, TokenReader, between, tags, think};
+pub(crate) use format::{
+    Format, OpenFormat, Part, Reader, TokenReader, between, between_any, tags, think,
+};
 pub use message::{Content, Message, Messages, Role};
 pub(crate) use stop::StopWords;
 pub(crate) use tags::Tags;

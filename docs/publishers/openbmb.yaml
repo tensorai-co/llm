@@ -46,7 +46,7 @@ models:
     parameters: 9.48B
     context: 524288
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM-SALA/tree/9180fe1db74f71fb81bc7105efe88f6b19c959b0
 
@@ -56,7 +56,7 @@ models:
     parameters: 8.19B
     context: 65536
     capabilities: [reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM4.1-8B/tree/3a8dfed9c79a45e07dbff95bcd49d792343fa1a3
       q4_k_m: https://huggingface.co/openbmb/MiniCPM4.1-8B-GGUF/blob/ebb834d0ad9acfa98bd16bc963ec51be5f7e08c1/MiniCPM4.1-8B-Q4_K_M.gguf
@@ -66,16 +66,17 @@ models:
     type: minicpm
     parameters: 8.19B
     context: 32768
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM4-8B/tree/bb2ae14cf59d4ca769c4e42ece54cc3b82a58ef7
       q4_k_m: https://huggingface.co/openbmb/MiniCPM4-8B-GGUF/blob/5e4751f57b110a0318cee65ec82109bad89c12b8/MiniCPM4-8B-Q4_K_M.gguf
 
   - name: minicpm4:0.5b
     added: 2025-06-05
+    type: minicpm
     parameters: 434M
     context: 32768
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/openbmb/MiniCPM4-0.5B/tree/5253c7fcc5e29e1cf3eacb59a58adf1ba4df8630
       q4_0: https://huggingface.co/openbmb/MiniCPM4-0.5B-QAT-Int4-GGUF/blob/4d70679dbea99c0dfa7bef0c6fa1bffc25997246/MiniCPM4-0.5B-QAT-Int4_gptq_aware_q4_0.gguf

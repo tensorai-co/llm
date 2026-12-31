@@ -25,23 +25,33 @@ const IGNORED: &[&str] = &[
     "resid_pdrop",           // only for training
     "router_aux_loss_coef",  // only for training
     "summary_first_dropout", // only for training
+    "tokenizer_class",
     "torch_dtype",
     "transformers.js_config",
     "transformers_version",
+    "unsloth_fixed", // a note about the other files
     "use_cache",
 ];
 
 /// Settings of the parts of a larger model that read pictures or listen.
 const PICTURES: &[&str] = &[
     "audio_config",
+    "audio_soft_tokens_per_image",
+    "audio_token_offset",
+    "audio_tokenizer_config",
+    "boi_token_index",
     "eoa_token_index",
+    "eoi_token_index",
     "image_token_index",
+    "image_token_offset",
+    "mm_tokens_per_image",
     "multimodal_projector_bias",
     "projector_hidden_act",
     "spatial_merge_size",
     "vision_config",
     "vision_feature_layer",
     "vision_soft_tokens_per_image",
+    "vision_tokenizer_config",
 ];
 
 /// The setting that says how the weights were made smaller
@@ -84,6 +94,12 @@ impl Settings {
         Ok(Self(values))
     }
 
+    /// Leaves out how the weights in the folder are stored, if they come from another file.
+    pub fn other_weights(&mut self) {
+        // The second one is from Apple's MLX.
+        self.ignore(&[QUANTIZATION, "quantization"]);
+    }
+
     pub fn from_map(values: Map<String, Value>) -> Self {
         Self(values)
     }
@@ -121,6 +137,14 @@ impl Settings {
         }
     }
 
+    /// Fails if the setting has any value.
+    pub fn no_value(&mut self, name: &str) -> Result<()> {
+        match self.optional::<Value>(name)? {
+            Some(_) => Err(Error::Config(format!("`{name}` is not supported"))),
+            None => Ok(()),
+        }
+    }
+
     /// For settings that have no effect because of another one.
     pub fn ignore(&mut self, names: &[&str]) {
         self.0.retain(|name, _| !names.contains(&name.as_str()));
@@ -146,6 +170,7 @@ impl Settings {
             text.0.entry("model_type").or_insert(kind);
         }
         self.ignore(PICTURES);
+        self.ignore(IGNORED);
         self.only("language_model_only", false)?;
         // Tokens that stand for pictures
         let is_token = |name: &str| name.ends_with("_token_id");
@@ -161,6 +186,15 @@ impl Settings {
     /// Whether a setting has this value.
     pub fn is(&self, name: &str, value: &str) -> bool {
         self.0.get(name).and_then(Value::as_str) == Some(value)
+    }
+
+    /// Whether a setting has this value. If it does, nobody else has to read it.
+    pub fn is_size(&mut self, name: &str, size: usize) -> bool {
+        let is_same = self.0.get(name).and_then(Value::as_u64) == Some(size as u64);
+        if is_same {
+            self.0.remove(name);
+        }
+        is_same
     }
 
     /// Sets a setting that is not there.
@@ -217,7 +251,8 @@ impl Settings {
         let mut group: Self = self.required(QUANTIZATION).map(Self)?;
         // The type of each weight in the file says whether it was converted.
         // Inputs stay in the type the model runs in, which is more exact.
-        group.ignore(&["quant_method", "modules_to_not_convert", "ignore"]);
+        group.ignore(&["quant_method", "modules_to_not_convert"]);
+        group.ignore(&["ignore", "ignored_layers"]);
         let compact = if name == "bitnet" {
             self.ignore(&["is_bitnet_config"]);
             group.only("quantization_mode", "offline")?;
@@ -279,7 +314,7 @@ impl Settings {
             let message = "`format` is another one than FP8, which is not supported";
             return Err(Error::Config(message.into()));
         }
-        self.ignore(&["ignored_layers", "kv_cache_scheme"]);
+        self.ignore(&["kv_cache_scheme"]);
         self.only("quantization_status", "compressed")?;
         self.ignore(&["global_compression_ratio", "version"]);
         for name in ["sparsity_config", "transform_config"] {
@@ -315,8 +350,8 @@ impl Settings {
             }
             weights.only("symmetric", true)?;
             weights.only("dynamic", false)?;
-            // How the scales were found
-            weights.ignore(&["actorder", "observer", "observer_kwargs"]);
+            // How the scales were found. The file itself has their type.
+            weights.ignore(&["actorder", "observer", "observer_kwargs", "scale_dtype"]);
             weights.finish()?;
             group.only("format", "float-quantized")?;
             group.ignore(&["input_activations", "targets"]);
@@ -363,12 +398,15 @@ pub(crate) enum Compact {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Norm {
     pub eps: f32,
-    /// Whether the files say how far each weight is from 1
-    pub from_one: bool,
-    /// Whether they also subtract the mean, and add a bias
+    /// Added to each weight, because the files have only the difference
+    pub offset: f32,
+    /// Whether they also subtract the mean, and add a bias if there is one
     pub centered: bool,
     /// Whether they have no weights, and give each row the length 1
     pub unit: bool,
+    /// Into how many parts of the same size they cut each row. Each part has a length of
+    /// its own.
+    pub groups: usize,
 }
 
 impl Norm {
@@ -376,9 +414,10 @@ impl Norm {
     pub const fn rms(eps: f32) -> Self {
         Self {
             eps,
-            from_one: false,
+            offset: 0.0,
             centered: false,
             unit: false,
+            groups: 1,
         }
     }
 
@@ -394,6 +433,8 @@ impl Norm {
 /// The settings that all models have.
 pub(crate) struct Sizes {
     pub vocabulary: usize,
+    /// Rows of the embedding after these, which text never needs
+    pub unused_rows: usize,
     /// The most positions the model was made for
     pub context: usize,
     pub layers: usize,
@@ -434,18 +475,14 @@ impl Sizes {
         }
         Ok(Self {
             vocabulary: settings.size("vocab_size")?,
+            unused_rows: 0,
             context: settings.size("max_position_embeddings")?,
             layers: settings.size("num_hidden_layers")?,
             hidden,
             heads,
             key_heads,
             head_dim,
-            norm: Norm {
-                eps: settings.required("rms_norm_eps")?,
-                from_one: false,
-                centered: false,
-                unit: false,
-            },
+            norm: Norm::rms(settings.required("rms_norm_eps")?),
             tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
             even_head: false,
             factors: Factors {
@@ -455,5 +492,50 @@ impl Sizes {
                 limit: None,
             },
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn compact(group: Value) -> Result<Option<Compact>> {
+        let values = [(QUANTIZATION.to_owned(), group)];
+        Settings::from_map(values.into_iter().collect()).compact()
+    }
+
+    #[test]
+    fn reads_how_fp8_is_stored() {
+        // As in Nanbeige 4.3
+        let blocks = json!({
+            "quant_method": "fp8",
+            "fmt": "e4m3",
+            "weight_block_size": [128, 128],
+            "ignored_layers": ["lm_head"],
+            "modules_to_not_convert": ["lm_head"],
+        });
+        assert_eq!(compact(blocks).unwrap(), Some(Compact::Block([128, 128])));
+        // As in Spark X2.6
+        let mut rows = json!({
+            "quant_method": "compressed-tensors",
+            "format": "float-quantized",
+            "config_groups": {"group_0": {
+                "format": "float-quantized",
+                "targets": ["Linear"],
+                "weights": {
+                    "type": "float",
+                    "num_bits": 8,
+                    "strategy": "channel",
+                    "symmetric": true,
+                    "dynamic": false,
+                    "scale_dtype": "torch.float32",
+                },
+            }},
+        });
+        assert_eq!(compact(rows.clone()).unwrap(), Some(Compact::Row));
+        rows["config_groups"]["group_0"]["weights"]["symmetric"] = json!(false);
+        assert!(compact(rows).is_err());
     }
 }

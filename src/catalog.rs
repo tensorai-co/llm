@@ -40,6 +40,9 @@ pub struct Listed {
     /// more.
     #[serde(default)]
     pub capabilities: Vec<Capability>,
+    /// The page with the settings and the tokenizer, if no version is a whole page
+    #[serde(default)]
+    pub(crate) settings: Option<String>,
     /// The original comes first, then smaller ones.
     pub versions: Vec<Version>,
 }
@@ -163,12 +166,14 @@ pub(crate) struct Files {
 impl Entry {
     /// Whether this is what the publisher released, and not a smaller version of it.
     pub fn is_original(&self) -> bool {
-        self.version.address == self.original()
+        self.version.address == self.settings()
     }
 
-    /// The page with the settings and the tokenizer, whatever the version is
-    fn original(&self) -> &'static str {
-        &self.model.versions[0].address
+    /// The page with the settings and the tokenizer, whatever the version is: that of the
+    /// original, if anybody can download it
+    fn settings(&self) -> &'static str {
+        let original = &self.model.versions[0].address;
+        self.model.settings.as_ref().unwrap_or(original)
     }
 
     /// Whether all of its files are on this computer.
@@ -184,7 +189,7 @@ impl Entry {
         let has = |file| matches!(options.cached_file(&*page, file), Ok(Some(_)));
         has(file)
             && self.version.pictures.as_deref().is_none_or(has)
-            && options.config(self.original()).is_ok()
+            && options.config(self.settings()).is_ok()
     }
 
     /// The version to open, or an error if the model has to be downloaded first. If nobody
@@ -226,7 +231,7 @@ impl Entry {
                 weights: None,
             });
         };
-        let folder = options.config(self.original())?.folder;
+        let folder = options.config(self.settings())?.folder;
         // The model finds the second one next to the first.
         let mut wanted = vec![file];
         wanted.extend(self.version.pictures.as_deref());
@@ -334,7 +339,15 @@ mod tests {
         }
         for model in models() {
             assert!(model.versions.len() <= 3, "{}", model.name);
-            assert!(model.versions[0].file().is_none(), "{}", model.name);
+            let is_page = model.versions[0].file().is_none();
+            assert_eq!(is_page, model.settings.is_none(), "{}", model.name);
+            if let Some(page) = &model.settings {
+                assert!(
+                    page.parse::<hf::Name>().unwrap().is_exact(),
+                    "{}",
+                    model.name
+                );
+            }
             let mut versions = model.versions.iter();
             assert!(
                 versions.any(|version| compared.contains(&*version.address)),
@@ -414,7 +427,7 @@ mod tests {
         let (page, file) = small.version.file().unwrap();
         put(&cache, &page, &[file]);
         assert!(here("qwen3:0.6b@q4_k_m").is_err());
-        put(&cache, small.original(), &["config.json"]);
+        put(&cache, small.settings(), &["config.json"]);
         assert_eq!(here("qwen3:0.6b").unwrap().to_string(), small.to_string());
         let files = small.files(&options).unwrap();
         assert!(files.weights.unwrap().ends_with(file));
@@ -423,7 +436,7 @@ mod tests {
 
         put(
             &cache,
-            small.original(),
+            small.settings(),
             &["config.json", "model.safetensors"],
         );
         assert_eq!(here("qwen3:0.6b").unwrap().to_string(), "qwen3:0.6b@bf16");
@@ -438,7 +451,7 @@ mod tests {
                 Some((page, file)) => put(&cache, &page, &[file]),
                 None => put(
                     &cache,
-                    entry.original(),
+                    entry.settings(),
                     &["config.json", "model.safetensors"],
                 ),
             }

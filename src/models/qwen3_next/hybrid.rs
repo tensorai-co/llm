@@ -47,7 +47,7 @@ enum Inner {
 impl Config {
     fn read(mut settings: Settings, inputs: Inputs, device: &Device) -> Result<Self> {
         let mut sizes = Sizes::read(&mut settings)?;
-        sizes.norm.from_one = true;
+        sizes.norm.offset = 1.0;
         settings.default("partial_rotary_factor", 0.25);
         let rope = Rope::read(&mut settings, &sizes, device)?;
         settings.only("hidden_act", "silu")?;

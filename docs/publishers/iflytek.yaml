@@ -10,7 +10,7 @@ models:
     context: 1048576
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/XHToken/Spark-X2.6-4B/tree/12ccdad6047e5a42fc84915b73ec854b50b6cba5
       fp8: https://huggingface.co/XHToken/Spark-X2.6-4B-FP8/tree/b0065cff38594d3a5e265a5ed12cfb552b179b7c
@@ -23,7 +23,7 @@ models:
     context: 1048576
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/XHToken/Spark-X2.6-1.7B/tree/68502687140ab16c523253f667bc9c74265da7e0
       fp8: https://huggingface.co/XHToken/Spark-X2.6-1.7B-FP8/tree/6370856b715710e3439b98f1fc74afc457c9c92f
@@ -36,7 +36,7 @@ models:
     context: 1048576
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/XHToken/Spark-X2.5-4B/tree/607bb1f124c3fa3377fdb01a636ef1b76acf7e00
       fp8: https://huggingface.co/XHToken/Spark-X2.5-4B-FP8/tree/e186ce2d5a0442e1e42cad45e0c65907b84fc34c
@@ -49,7 +49,7 @@ models:
     context: 1048576
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/XHToken/Spark-X2.5-1.7B/tree/7552f08b85980cb9fe68c29213554293cb79bc07
       fp8: https://huggingface.co/XHToken/Spark-X2.5-1.7B-FP8/tree/00dd72f9bae07f55b5aed8d7b208e58c1bd7fe72

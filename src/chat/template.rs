@@ -108,6 +108,23 @@ impl Template {
     /// token.
     pub fn render(&self, prompt: &Prompt, tokenizer: &Tokenizer) -> Result<String> {
         let messages = one_by_one(prompt.messages, prompt.style.one_by_one);
+        self.fill(prompt, &messages, tokenizer).or_else(|error| {
+            // Some templates refuse earlier answers without their reasoning. Many programs
+            // do not send it, so it is empty then.
+            let needs =
+                |message: &Message| message.role == Role::Assistant && message.reasoning.is_none();
+            if !messages.iter().any(needs) {
+                return Err(error);
+            }
+            let mut messages = messages.into_owned();
+            for message in messages.iter_mut().filter(|message| needs(message)) {
+                message.reasoning = Some(String::new());
+            }
+            self.fill(prompt, &messages, tokenizer).map_err(|_| error)
+        })
+    }
+
+    fn fill(&self, prompt: &Prompt, messages: &[Message], tokenizer: &Tokenizer) -> Result<String> {
         let messages = messages
             .iter()
             .map(|message| fields(message, prompt.messages, prompt.style, tokenizer));
@@ -479,7 +496,7 @@ mod tests {
     use minijinja::context;
 
     use super::*;
-    use crate::chat::{ToolCall, ToolUse};
+    use crate::chat::{ToolCall, ToolUse, testing};
 
     fn render(source: &str, values: Value) -> Result<String> {
         let template = Template::new(source, Vec::new())?;
@@ -528,6 +545,23 @@ mod tests {
     fn leaves_out_marks_for_training() {
         let source = "a {%- generation -%} b {%- endgeneration %} c{% if generation %}d{% endif %}";
         assert_eq!(render(source, context!()).unwrap(), "ab c");
+    }
+
+    #[test]
+    fn answers_can_have_no_reasoning() {
+        let source = "{% for m in messages %}{% if m.role == 'assistant' and m.reasoning is not \
+                      defined %}{{ raise_exception('no reasoning') }}{% endif %}\
+                      {{ m.content }}[{{ m.reasoning }}]{% endfor %}";
+        let template = Template::new(source, Vec::new()).unwrap();
+        let messages = [Message::user("Hi"), Message::assistant("Hello")];
+        let prompt = Prompt {
+            messages: &messages,
+            tools: &[],
+            arguments: &Arguments::new(),
+            style: ToolStyle::default(),
+        };
+        let text = template.render(&prompt, &testing::tokenizer(&[]));
+        assert_eq!(text.unwrap(), "Hi[]Hello[]");
     }
 
     #[test]

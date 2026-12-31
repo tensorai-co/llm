@@ -36,7 +36,7 @@ impl Rope {
         let mut base: Option<f64> = settings.optional("rope_theta")?;
         // Some models turn only the first part of each query and key.
         let mut part: Option<f64> = settings.optional(PART)?;
-        let neighbors = settings.optional("rope_interleave")?.unwrap_or(false);
+        let neighbors = settings.optional(NEIGHBORS)?.unwrap_or(false);
         let (mut scaling, mut sections) = (None, None);
         for name in ["rope_scaling", "rope_parameters"] {
             if let Some(mut group) = settings.group(name)? {
@@ -104,20 +104,30 @@ impl Rope {
     pub fn read_both(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<[Self; 2]> {
         const NAME: &str = "rope_parameters";
         let mut groups = match settings.optional::<Map<String, Value>>(NAME)? {
+            // One group for all layers. Some files have both forms, and then the groups for each
+            // kind of layer count.
+            Some(group) if !group.contains_key("full_attention") => {
+                let names = ["full_attention", "sliding_attention"];
+                let groups = names.map(|name| (name.to_owned(), group.clone().into()));
+                groups.into_iter().collect()
+            }
             Some(groups) => groups,
             None => {
-                // The older form has one group, and the same base for all layers.
+                // The older form has one group, and often the same base for all layers.
                 let base: Value = settings.required("rope_theta")?;
+                let near: Option<Value> = settings.optional("rope_local_base_freq")?;
                 let scaling: Option<Map<String, Value>> = settings.optional("rope_scaling")?;
                 let mut full = scaling.unwrap_or_default();
                 full.insert("rope_theta".into(), base.clone());
-                let near = serde_json::json!({ "rope_theta": base });
+                let near = serde_json::json!({ "rope_theta": near.unwrap_or(base) });
                 let groups = [("full_attention", full.into()), ("sliding_attention", near)];
                 let groups = groups.map(|(name, group): (&str, Value)| (name.to_owned(), group));
                 groups.into_iter().collect()
             }
         };
+        let neighbors: bool = settings.optional(NEIGHBORS)?.unwrap_or(false);
         let mut rope = |kind| {
+            settings.default(NEIGHBORS, neighbors);
             settings.default(NAME, groups.remove(kind).unwrap_or_default());
             Self::read(settings, sizes, device)
         };
@@ -224,6 +234,8 @@ impl Rope {
 }
 
 const PART: &str = "partial_rotary_factor";
+
+const NEIGHBORS: &str = "rope_interleave";
 
 /// How many values of each query and key turn.
 fn turned(head_dim: usize, part: Option<f64>) -> Result<usize> {
@@ -336,6 +348,12 @@ fn scaled(
             for (pair, frequency) in frequencies.iter_mut().enumerate() {
                 let keep = 1.0 - ((pair as f64 - first) / (last - first)).clamp(0.0, 1.0);
                 *frequency *= keep + (1.0 - keep) / factor;
+            }
+        }
+        Some("linear") => {
+            let factor: f64 = settings.required("factor")?;
+            for frequency in &mut frequencies {
+                *frequency /= factor;
             }
         }
         // Tencent calls it dynamic, but this only changes the base.

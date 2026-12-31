@@ -44,7 +44,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     format: think,
 };
 
-fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     // Layers that guess several tokens at once
     for index in 0..config.guessing {

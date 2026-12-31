@@ -8,7 +8,7 @@ use crate::{
 
 /// What the attention of a layer looks like.
 #[derive(Clone)]
-pub(super) struct Attention {
+pub(in crate::models) struct Attention {
     pub heads: usize,
     pub key_heads: usize,
     pub head_dim: usize,
@@ -27,7 +27,7 @@ pub(super) struct ExpertsConfig {
 
 /// Which attention a layer has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Kind {
+pub(in crate::models) enum Kind {
     /// To the last positions
     Sliding,
     Full,
@@ -67,14 +67,7 @@ impl Config {
             }
         }
 
-        let types = settings.layer_types(sizes.layers)?;
-        let types = types.ok_or_else(|| Error::Config("`layer_types` is missing".into()))?;
-        let kinds = types.iter().map(|kind| match kind.as_str() {
-            "sliding_attention" => Ok(Kind::Sliding),
-            "full_attention" => Ok(Kind::Full),
-            other => Err(unknown_layer(other)),
-        });
-        let kinds: Vec<_> = kinds.collect::<Result<_>>()?;
+        let (kinds, first_shared) = read_kinds(&mut settings, sizes.layers)?;
 
         let mut ropes = settings
             .required("rope_parameters")
@@ -106,13 +99,6 @@ impl Config {
         };
         ropes.finish()?;
 
-        let shared = settings.optional("num_kv_shared_layers")?.unwrap_or(0);
-        let first_shared = sizes.layers.saturating_sub(shared);
-        let is_missing = |kind| !kinds[..first_shared].contains(kind);
-        if kinds[first_shared..].iter().any(is_missing) {
-            let message = "`num_kv_shared_layers` leaves no layer to share from";
-            return Err(Error::Config(message.into()));
-        }
         let inner = settings.size("intermediate_size")?;
         let is_wide: bool = settings.optional("use_double_wide_mlp")?.unwrap_or(false);
 
@@ -147,14 +133,41 @@ impl Config {
         })
     }
 
-    /// The layer whose keys and values this one uses. Without sharing, it is the same
-    /// one.
+    /// See [`source`].
     pub fn source(&self, index: usize) -> usize {
-        if index < self.first_shared {
-            return index;
-        }
-        let mut earlier = self.kinds[..self.first_shared].iter();
-        let same = earlier.rposition(|kind| *kind == self.kinds[index]);
-        same.expect("`read` checks this")
+        source(&self.kinds, self.first_shared, index)
     }
+}
+
+/// The layer whose keys and values this one uses. Without sharing, it is the same one.
+pub(in crate::models) fn source(kinds: &[Kind], first_shared: usize, index: usize) -> usize {
+    if index < first_shared {
+        return index;
+    }
+    let mut earlier = kinds[..first_shared].iter();
+    let same = earlier.rposition(|kind| *kind == kinds[index]);
+    same.expect("the settings were checked")
+}
+
+/// What each layer is, and how many of them have their own keys and values
+pub(in crate::models) fn read_kinds(
+    settings: &mut Settings,
+    layers: usize,
+) -> Result<(Vec<Kind>, usize)> {
+    let types = settings.layer_types(layers)?;
+    let types = types.ok_or_else(|| Error::Config("`layer_types` is missing".into()))?;
+    let kinds = types.iter().map(|kind| match kind.as_str() {
+        "sliding_attention" => Ok(Kind::Sliding),
+        "full_attention" => Ok(Kind::Full),
+        other => Err(unknown_layer(other)),
+    });
+    let kinds: Vec<_> = kinds.collect::<Result<_>>()?;
+    let shared = settings.optional("num_kv_shared_layers")?.unwrap_or(0);
+    let first_shared = layers.saturating_sub(shared);
+    let is_missing = |kind| !kinds[..first_shared].contains(kind);
+    if kinds[first_shared..].iter().any(is_missing) {
+        let message = "`num_kv_shared_layers` leaves no layer to share from";
+        return Err(Error::Config(message.into()));
+    }
+    Ok((kinds, first_shared))
 }

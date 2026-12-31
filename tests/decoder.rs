@@ -417,6 +417,38 @@ fn checks_the_text_part_of_a_larger_model() {
 }
 
 #[test]
+fn finds_the_text_part_by_its_own_names() {
+    let mut copy = Copy::new("apertus1p5");
+    for (name, ..) in &mut copy.weights {
+        if let Some(rest) = name.strip_prefix("model.") {
+            *name = format!("model.language_model.{rest}");
+        }
+    }
+    copy.check("apertus1p5");
+}
+
+#[test]
+fn parts_that_are_turned_off_are_no_problem() {
+    let copy = |on: bool| Copy::new("nanbeige").set("enable_mhc", json!(on));
+    copy(false)
+        .set("mhc_sinkhorn_iterations", json!(20))
+        .set("insert_ngram_layer_idx", json!([]))
+        .check("nanbeige");
+    let error = copy(true).error();
+    assert!(error.contains("`enable_mhc`"), "{error}");
+}
+
+#[test]
+fn settings_for_kinds_of_layers_come_first() {
+    let mut copy = Copy::new("spark2_5");
+    let positions = &mut copy.config["rope_parameters"];
+    assert!(positions["full_attention"].is_object());
+    positions["rope_theta"] = json!(123.0);
+    positions["rope_type"] = json!("default");
+    copy.check("spark2_5");
+}
+
+#[test]
 fn blocks_of_fp8_cannot_be_torn_apart() {
     let mut copy = Copy::new("qwen3_next");
     let settings = &mut copy.config["quantization_config"]["weight_block_size"];

@@ -33,7 +33,7 @@ models:
     type: llama
     parameters: 4.02B
     context: 8192
-    support: planned
+    support: compared
     unknown_settings: [max_sequence_length]
     versions:
       bf16: https://huggingface.co/JetBrains/Mellum-4b-base/tree/83cce2605fbdf6a3868627e9b0a5924e0072b94d

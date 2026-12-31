@@ -40,13 +40,15 @@ OLDER = {
 
 # What the publishers' models can do, but not in `llm` yet
 NOT_YET = {
-    # Their templates leave out earlier calls or the results.
-    "tools": ["falcon-h1:*", "falcon-h1-deep:*", "granite3.2:*", "granite3.3:*", "smollm3:*",
-              "yandexgpt5-lite:*"],
+    # Their templates leave out earlier calls or the results. For Motif 2, it leaves out the tools
+    # if a chat has no system message.
+    "tools": ["falcon-h1:*", "falcon-h1-deep:*", "granite3.2:*", "granite3.3:*", "motif2:*",
+              "smollm3:*", "yandexgpt5-lite:*"],
     # `llm` cannot tell their reasoning from the answer.
-    "reasoning": ["granite3.2:*", "granite3.3:*", "apertus:*"],
-    # It has no part of its own for pictures, and reads them in both directions.
-    "image": ["gemma4:12b"],
+    "reasoning": ["granite3.2:*", "granite3.3:*", "apertus:*", "mimo-rl:*", "minicpm4.1:*"],
+    # The first has no part of its own for pictures, and reads them in both directions. The
+    # others work with text so far.
+    "image": ["gemma4:12b", "gemma3:*", "gemma3n:*", "apertus-v1.5:*"],
 }
 READS = ["text", "image"]
 # These work with every model, because the engine does them.
@@ -98,6 +100,10 @@ def describe(version, address, sees):
     return {"download": download, "memory": download - halved}
 
 
+# Pages with the settings and the tokenizer, for models with only GGUF files
+SETTINGS = {}
+
+
 def models():
     """The compared models from the lists of publishers. A test checks that they were."""
     for file in sorted((ROOT / "docs/publishers").glob("*.yaml")):
@@ -106,6 +112,8 @@ def models():
         for entry in entries:
             versions = dict(re.findall(rf"^      (\w+): ({SITE}/\S+)$", entry, re.M))
             if re.search(r"^    support: compared$", entry, re.M):
+                if settings := re.search(r"^    settings: (\S+)$", entry, re.M):
+                    SETTINGS[re.search(r"name: (\S+)", entry)[1]] = settings[1]
                 name = re.search(r"name: (\S+)", entry)[1]
                 added = re.search(r"added: (\S+)", entry)[1]
                 yield name, publisher, added, versions
@@ -132,7 +140,8 @@ def abilities():
 def is_instruct(model):
     """Whether it can chat. Base models only continue a text, but some have a template, too."""
     name, *_, versions = model
-    original, commit = re.fullmatch(ORIGINAL, next(iter(versions.values()))).groups()
+    page = SETTINGS.get(name) or next(iter(versions.values()))
+    original, commit = re.fullmatch(ORIGINAL, page).groups()
     if "base" in re.split("[-:]", name):
         return False
     if any(Path(file).name.startswith("chat_template") for file in sizes(original, commit)):
@@ -176,6 +185,7 @@ if __name__ == "__main__":
         head |= {"base": True} if name in base else {}
         head |= {"input_modalities": reads} if len(reads) > 1 else {}
         head |= {"capabilities": can + ALWAYS} if can + ALWAYS else {}
+        head |= {"settings": SETTINGS[name]} if name in SETTINGS else {}
         head = json.dumps(head)
         rows = ({"version": v, "address": a, **facts[v, a]} for v, a in versions.items())
         rows = ",\n".join("    " + json.dumps(row) for row in rows)

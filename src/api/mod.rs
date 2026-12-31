@@ -64,6 +64,10 @@ impl ModelOptions {
         let (entry, files) = catalog::files(name)?;
         let mut parts = self.open_parts(&files.folder, files.weights.as_deref())?;
         parts.name.clone_from(&entry.model.name);
+        if entry.model.is_base {
+            // A few have a template, but they were not trained to chat.
+            parts.template = None;
+        }
         let can_call = parts.tool_use.is_some();
         parts.capabilities.clone_from(&entry.model.capabilities);
         parts
@@ -208,7 +212,7 @@ impl Model {
         &self.0.engine
     }
 
-    /// Whether it has a chat template. Without one, [`chat`](Self::chat) is an error, and only
+    /// Whether it was trained to chat, and has a template for that. If not, [`chat`](Self::chat) is an error, and only
     /// [`complete`](Self::complete) works.
     pub fn can_chat(&self) -> bool {
         self.0.template.is_some()

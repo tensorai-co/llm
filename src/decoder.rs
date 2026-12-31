@@ -2,12 +2,12 @@ use std::{cell::RefCell, path::Path};
 
 use nn::{
     DType, Device, Embedding, LayerNorm, Linear, Pages, RmsNorm, Tensor, add, add_rms_norm, affine,
-    tanh,
+    mul, rms_norm, tanh,
 };
 
 use crate::{
     Error, Result, catalog,
-    config::{Factors, Sizes},
+    config::{Factors, Norm, Sizes},
     image::{Cut, Patches},
     models,
     weights::Weights,
@@ -71,10 +71,30 @@ impl Sum {
     }
 }
 
-/// One of the two kinds of norms that models have
+/// One of the kinds of norms that models have
 pub(crate) enum AnyNorm {
     Rms(RmsNorm),
     Layer(LayerNorm),
+    Groups(GroupNorm),
+}
+
+/// The same as [`RmsNorm`] for each of several parts of a row
+pub(crate) struct GroupNorm {
+    pub weight: Tensor,
+    pub groups: usize,
+    pub eps: f32,
+}
+
+impl GroupNorm {
+    fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
+        let shape = x.shape().to_vec();
+        let size = self.weight.len() / self.groups;
+        let parts = x.reshape([x.len() / size, size])?;
+        mul(
+            &rms_norm(&parts, None, self.eps)?.reshape(shape)?,
+            &self.weight,
+        )
+    }
 }
 
 impl AnyNorm {
@@ -82,16 +102,17 @@ impl AnyNorm {
         match self {
             Self::Rms(norm) => norm.forward(x),
             Self::Layer(norm) => norm.forward(x),
+            Self::Groups(norm) => norm.forward(x),
         }
     }
 
     /// See [`Sum::normalized`].
-    fn sum(&self, x: Sum) -> nn::Result<(Tensor, Tensor)> {
+    pub fn sum(&self, x: Sum) -> nn::Result<(Tensor, Tensor)> {
         match self {
             Self::Rms(norm) => x.normalized(norm),
-            Self::Layer(norm) => {
+            Self::Layer(_) | Self::Groups(_) => {
                 let x = x.tensor()?;
-                let y = norm.forward(&x)?;
+                let y = self.forward(&x)?;
                 Ok((x, y))
             }
         }
@@ -188,18 +209,41 @@ impl Common {
         norms: &[NormNames; 2],
         (mixer, feed_forward): Parts,
     ) -> Result<Self> {
-        let norm = |part| weights.norm(&format!("{name}.{part}"), sizes.hidden, sizes.norm);
-        let open = |names: NormNames| -> Result<_> {
+        Self::open_with(
+            weights,
+            name,
+            sizes,
+            norms,
+            [sizes.norm; 2],
+            (mixer, feed_forward),
+        )
+    }
+
+    /// The same for models where the norms after each part differ from the others. `after`
+    /// has their settings.
+    pub fn open_with(
+        weights: &Weights,
+        name: &str,
+        sizes: &Sizes,
+        norms: &[NormNames; 2],
+        after: [Norm; 2],
+        (mixer, feed_forward): Parts,
+    ) -> Result<Self> {
+        let open = |part: usize| -> Result<_> {
+            let one = |name_of: Option<&str>, norm| {
+                let norm = |part| weights.norm(&format!("{name}.{part}"), sizes.hidden, norm);
+                name_of.map(norm).transpose()
+            };
             Ok(Norms {
-                before: names.before.map(norm).transpose()?,
-                after: names.after.map(norm).transpose()?,
+                before: one(norms[part].before, sizes.norm)?,
+                after: one(norms[part].after, after[part])?,
             })
         };
         Ok(Self {
             mixer,
-            mixer_norms: open(norms[0])?,
+            mixer_norms: open(0)?,
             feed_forward,
-            feed_forward_norms: open(norms[1])?,
+            feed_forward_norms: open(1)?,
             factor: sizes.factors.residual,
         })
     }
@@ -434,9 +478,13 @@ impl Decoder {
         weights: &Weights,
         layer: impl Fn(usize, &str) -> Result<Box<dyn Layer>>,
     ) -> Result<Self> {
-        let (vocabulary, hidden) = (sizes.vocabulary, sizes.hidden);
+        const TABLE: &str = "model.embed_tokens";
+        let hidden = sizes.hidden;
+        // GGUF files can have fewer rows, without those for pictures.
+        let rows = weights.rows_of_gguf(TABLE);
+        let vocabulary = rows.map_or(sizes.vocabulary, |rows| rows.min(sizes.vocabulary));
         let table = [vocabulary, hidden];
-        let (embedding, same) = weights.embedding("model.embed_tokens", table)?;
+        let (embedding, same) = weights.embedding(TABLE, table, sizes.unused_rows)?;
         let head = if sizes.tied {
             // Some files have a second copy.
             weights.ignore("lm_head.weight");
@@ -456,7 +504,7 @@ impl Decoder {
             head,
             factors: sizes.factors,
             device: weights.device().clone(),
-            vocabulary: sizes.vocabulary,
+            vocabulary,
             context: sizes.context,
             vision: None,
         })

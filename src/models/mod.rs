@@ -17,12 +17,16 @@ use crate::{
 };
 
 mod afmoe;
+mod aion_instruct;
 mod apertus;
+mod apertus1p5;
 mod arcee;
 mod bailing_hybrid;
 mod bailing_moe;
+mod bailing_moe_linear;
 mod bienenelfe1;
 mod bitnet;
+mod cohere2;
 mod deepseek_v3;
 mod dory;
 mod ernie4_5;
@@ -30,6 +34,8 @@ mod exaone;
 mod exaone4;
 mod falcon_h1;
 mod flex_olmo;
+mod gemma3;
+mod gemma3n;
 mod gemma4;
 mod gemma4_unified;
 mod glm4;
@@ -38,26 +44,40 @@ mod granite;
 mod granite_swa;
 mod granitemoe_swa;
 mod granitemoehybrid;
+mod gravity_moe;
 mod hunyuan_v1_dense;
 mod hyperclovax;
 mod internlm3;
 mod jamba;
+mod k2_horizon;
+mod kanana2_tiny;
 mod lfm2;
 mod lfm2_moe;
 mod lfm3;
 mod llama;
 mod mellum;
+mod mimo;
+mod minicpm;
 mod minicpm5_moe;
+mod minicpm_sala;
 mod ministral3;
 mod mistral;
 mod mixtral;
+mod motif;
+mod nanbeige;
 mod nemotron_h;
+mod olmicro;
 mod olmo2;
 mod olmo3;
 mod olmo_hybrid;
 mod olmoe;
+mod pangu_embedded;
+mod param2moe;
+mod parambharatgen;
 mod phi3;
 mod phimoe;
+mod plamo2;
+mod plamo3;
 mod qwen2;
 mod qwen3;
 mod qwen3_5;
@@ -65,6 +85,7 @@ mod qwen3_5_moe;
 mod qwen3_moe;
 mod qwen3_next;
 mod smollm3;
+mod spark2_5;
 mod youtu;
 mod zaya;
 
@@ -181,19 +202,25 @@ pub struct ModelKind {
 /// All kinds of models that `llm` can open.
 pub const MODELS: &[ModelKind] = &[
     afmoe::MODEL,
+    aion_instruct::MODEL,
     apertus::MODEL,
+    apertus1p5::MODEL,
     arcee::MODEL,
     bailing_hybrid::MODEL,
     bailing_moe::MODEL,
+    bailing_moe_linear::MODEL,
     bienenelfe1::MODEL,
     bitnet::MODEL,
+    cohere2::MODEL,
     deepseek_v3::MODEL,
-    ernie4_5::MODEL,
     dory::MODEL,
-    exaone4::MODEL,
+    ernie4_5::MODEL,
     exaone::MODEL,
+    exaone4::MODEL,
     falcon_h1::MODEL,
     flex_olmo::MODEL,
+    gemma3::MODEL,
+    gemma3n::MODEL,
     gemma4::MODEL,
     gemma4_unified::MODEL,
     glm4::MODEL,
@@ -202,26 +229,40 @@ pub const MODELS: &[ModelKind] = &[
     granite_swa::MODEL,
     granitemoe_swa::MODEL,
     granitemoehybrid::MODEL,
+    gravity_moe::MODEL,
     hunyuan_v1_dense::MODEL,
     hyperclovax::MODEL,
     internlm3::MODEL,
     jamba::MODEL,
+    k2_horizon::MODEL,
+    kanana2_tiny::MODEL,
     lfm2::MODEL,
     lfm2_moe::MODEL,
     lfm3::MODEL,
     llama::MODEL,
     mellum::MODEL,
+    mimo::MODEL,
+    minicpm::MODEL,
     minicpm5_moe::MODEL,
+    minicpm_sala::MODEL,
     ministral3::MODEL,
     mistral::MODEL,
     mixtral::MODEL,
+    motif::MODEL,
+    nanbeige::MODEL,
     nemotron_h::MODEL,
+    olmicro::MODEL,
     olmo2::MODEL,
     olmo3::MODEL,
     olmo_hybrid::MODEL,
     olmoe::MODEL,
+    pangu_embedded::MODEL,
+    param2moe::MODEL,
+    parambharatgen::MODEL,
     phi3::MODEL,
     phimoe::MODEL,
+    plamo2::MODEL,
+    plamo3::MODEL,
     qwen2::MODEL,
     qwen3::MODEL,
     qwen3_5::MODEL,
@@ -229,12 +270,19 @@ pub const MODELS: &[ModelKind] = &[
     qwen3_moe::MODEL,
     qwen3_next::MODEL,
     smollm3::MODEL,
+    spark2_5::MODEL,
     youtu::MODEL,
     zaya::MODEL,
 ];
 
 /// Finds the code for a model.
 fn find(settings: &mut Settings) -> Result<&'static ModelKind> {
+    // Some files only have the name of the class, such as `MiniCPMForCausalLM`.
+    let class: Option<Vec<String>> = settings.optional("architectures")?;
+    let class = class.unwrap_or_default().into_iter().next();
+    if let Some(name) = class.as_ref().and_then(|c| c.strip_suffix("ForCausalLM")) {
+        settings.default("model_type", name.to_lowercase());
+    }
     let name: String = settings.required("model_type")?;
     let name = name.strip_suffix("_text").unwrap_or(&name);
     let model = MODELS.iter().find(|model| model.model_type == name);
@@ -260,6 +308,9 @@ pub(crate) fn open(
 ) -> Result<Decoder> {
     let mut settings = Settings::open(folder)?.text()?;
     let model = find(&mut settings)?;
+    if file.is_some() {
+        settings.other_weights();
+    }
     // This is about the weights in the folder.
     let compact = settings.compact()?;
     let weights = match (file, &model.gguf) {

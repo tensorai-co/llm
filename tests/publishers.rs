@@ -43,10 +43,15 @@ impl Model {
         &self.facts["support"]
     }
 
-    /// The link of the original, or of the page if `llm` cannot read its files
+    /// The link of the original
     fn original(&self) -> &str {
         let first = self.versions.first().map(|(_, link)| link.as_str());
-        first.or(self.get("page")).expect("no link")
+        self.get("page").or(first).expect("no link")
+    }
+
+    /// Whether the versions are from others, because the publisher's need a login
+    fn is_copied(&self) -> bool {
+        self.get("page").is_some() && !self.versions.is_empty()
     }
 }
 
@@ -266,6 +271,7 @@ const KEYS: &[&str] = &[
     "support",
     "unknown_settings",
     "page",
+    "settings",
 ];
 
 /// Splits `https://huggingface.co/account/repo/tree/commit`, or the same with `blob`
@@ -300,9 +306,22 @@ fn every_model_and_version_is_there_once() {
             );
             assert!(file.is_none(), "{ours}: the original is a whole repo");
             assert!(
-                model.versions.is_empty() == model.facts.contains_key("page"),
-                "{ours}: either `versions` or `page`"
+                !model.versions.is_empty() || model.facts.contains_key("page"),
+                "{ours}: neither `versions` nor `page`"
             );
+            let is_copied = model.is_copied();
+            assert!(
+                !is_copied || model.get("gated").is_some(),
+                "{ours}: anybody can download the original"
+            );
+            // Models with only GGUF files need the rest from somewhere else.
+            let first = model.versions.first().map(|(_, link)| split_link(link).2);
+            let is_file = first.is_some_and(|file| file.is_some());
+            assert_eq!(is_file, model.get("settings").is_some(), "{ours}");
+            assert!(is_copied || !is_file, "{ours}: the original comes first");
+            if let Some(link) = model.get("settings") {
+                assert!(split_link(link).2.is_none(), "{ours}: {link}");
+            }
 
             let mut above = u8::MAX;
             for (i, (version, link)) in model.versions.iter().enumerate() {
@@ -314,13 +333,18 @@ fn every_model_and_version_is_there_once() {
                     "{ours}: one version of each size, large to small"
                 );
                 above = *bits;
-                assert!(i == 0 || SMALLER.contains(&&**version), "{ours}: {version}");
+                let is_first = i == 0 && !is_file;
+                assert!(
+                    is_first || SMALLER.contains(&&**version),
+                    "{ours}: {version}"
+                );
 
                 let (account, _, file) = split_link(link);
                 let is_gguf = version.starts_with('q');
                 assert_eq!(is_gguf, file.is_some(), "{ours}: {link}");
                 assert!(file.is_none_or(|file| file.ends_with(".gguf")), "{link}");
-                assert!(is_own(account) || is_gguf && account == OTHER, "{link}");
+                let is_known = is_own(account) || is_gguf && account == OTHER;
+                assert!(is_known || is_copied, "{link}");
             }
         }
     }
@@ -397,12 +421,15 @@ fn the_overview_is_up_to_date() {
 
 /// The versions of a model as links, with the compared ones in bold
 fn links(model: &Model) -> String {
+    let own = split_link(model.original()).0;
     let links = model.versions.iter().map(|(version, link)| {
         let bold = if is_compared(link) { "**" } else { "" };
-        let from = if split_link(link).0 == OTHER {
-            " (unsloth)"
+        let account = split_link(link).0;
+        let is_other = account == OTHER || model.is_copied() && account != own;
+        let from = if is_other {
+            format!(" ({account})")
         } else {
-            ""
+            String::new()
         };
         format!("{bold}[`{version}`]({link}){bold}{from}")
     });

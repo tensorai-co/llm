@@ -21,6 +21,7 @@ impl Config {
         settings.only("mlp_bias", false)?;
         // Splits the calculation, which gives the same result.
         settings.ignore(&["pretraining_tp"]);
+        settings.only("max_sequence_length", sizes.context)?;
         let bias = settings.optional("attention_bias")?.unwrap_or(false);
         let config = Self {
             attention: AttentionConfig {

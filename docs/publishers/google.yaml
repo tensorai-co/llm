@@ -88,9 +88,10 @@ models:
     type: gemma3
     parameters: 268M
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/google/gemma-3-270m-it/tree/ac82b4e820549b854eebf28ce6dedaf9fdfa17b3
     versions:
-      bf16: https://huggingface.co/google/gemma-3-270m-it/tree/ac82b4e820549b854eebf28ce6dedaf9fdfa17b3
+      bf16: https://huggingface.co/unsloth/gemma-3-270m-it/tree/23cf460f6bb16954176b3ddcc8d4f250501458a9
       q8_0: https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/blob/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q8_0.gguf
       q4_k_m: https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/blob/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf
 
@@ -100,9 +101,10 @@ models:
     parameters: 5.44B
     input_modalities: [text, image, video, audio]
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/google/gemma-3n-E2B-it/tree/5e092ebca197cdcd8d8b195040accf22693501bc
     versions:
-      bf16: https://huggingface.co/google/gemma-3n-E2B-it/tree/5e092ebca197cdcd8d8b195040accf22693501bc
+      bf16: https://huggingface.co/unsloth/gemma-3n-E2B-it/tree/c4291af6285b4f90d88bdf6f9a634a8d2f262cc8
       q8_0: https://huggingface.co/unsloth/gemma-3n-E2B-it-GGUF/blob/d7bd20d510eff26f3f95260c50f032fee8931a35/gemma-3n-E2B-it-Q8_0.gguf
       q4_k_m: https://huggingface.co/unsloth/gemma-3n-E2B-it-GGUF/blob/d7bd20d510eff26f3f95260c50f032fee8931a35/gemma-3n-E2B-it-Q4_K_M.gguf
 
@@ -112,9 +114,10 @@ models:
     parameters: 7.85B
     input_modalities: [text, image, video, audio]
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/google/gemma-3n-E4B-it/tree/c1221e9c62e34a43ab7ffacd1be0ea71f126ef10
     versions:
-      bf16: https://huggingface.co/google/gemma-3n-E4B-it/tree/c1221e9c62e34a43ab7ffacd1be0ea71f126ef10
+      bf16: https://huggingface.co/unsloth/gemma-3n-E4B-it/tree/45e9fb1dd0e34db5ff9db1f43a49ac5d8e8b8778
       q8_0: https://huggingface.co/unsloth/gemma-3n-E4B-it-GGUF/blob/90fa8b0e431faeae50c305828bc260d6f71720e1/gemma-3n-E4B-it-Q8_0.gguf
       q4_k_m: https://huggingface.co/unsloth/gemma-3n-E4B-it-GGUF/blob/90fa8b0e431faeae50c305828bc260d6f71720e1/gemma-3n-E4B-it-Q4_K_M.gguf
 
@@ -123,11 +126,12 @@ models:
     type: gemma3
     parameters: 1000M
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/google/gemma-3-1b-it/tree/dcc83ea841ab6100d6b47a070329e1ba4cf78752
     versions:
-      bf16: https://huggingface.co/google/gemma-3-1b-it/tree/dcc83ea841ab6100d6b47a070329e1ba4cf78752
+      bf16: https://huggingface.co/unsloth/gemma-3-1b-it/tree/5b11413a10db4e486ef16a20101fd028f8f2499c
       q8_0: https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/blob/f0b45be0aac41bd6a100a4b5734cad5f67255bfb/gemma-3-1b-it-Q8_0.gguf
-      q4_0: https://huggingface.co/google/gemma-3-1b-it-qat-q4_0-gguf/blob/d1be121d36172a4b0b964657e2ee859d61138593/gemma-3-1b-it-q4_0.gguf
+      q4_0: https://huggingface.co/ggml-org/gemma-3-1b-it-qat-GGUF/blob/c2531de7eec944fecd05bb2c23804c50d5a915c4/gemma-3-1b-it-qat-Q4_0.gguf
 
   - name: gemma3:27b
     added: 2025-03-01
@@ -147,11 +151,12 @@ models:
     parameters: 12.2B
     input_modalities: [text, image]
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/google/gemma-3-12b-it/tree/96b6f1eccf38110c56df3a15bffe176da04bfd80
     versions:
-      bf16: https://huggingface.co/google/gemma-3-12b-it/tree/96b6f1eccf38110c56df3a15bffe176da04bfd80
+      bf16: https://huggingface.co/unsloth/gemma-3-12b-it/tree/9478e665381f42974aa06177b019352fb6291876
       q8_0: https://huggingface.co/unsloth/gemma-3-12b-it-GGUF/blob/d15e4c7dc21dc55d56bf8549db57a71ad8a2a35d/gemma-3-12b-it-Q8_0.gguf
-      q4_0: https://huggingface.co/google/gemma-3-12b-it-qat-q4_0-gguf/blob/7929e34ac7c459bbfd1f38d7358e6839f204578b/gemma-3-12b-it-q4_0.gguf
+      q4_0: https://huggingface.co/unsloth/gemma-3-12b-it-qat-GGUF/blob/858acec7ec0541a46c39985c95d3b52d8f3ab183/gemma-3-12b-it-qat-Q4_0.gguf
 
   - name: gemma3:4b
     added: 2025-02-20
@@ -159,8 +164,9 @@ models:
     parameters: 4.3B
     input_modalities: [text, image]
     gated: true
-    support: planned
+    support: compared
+    page: https://huggingface.co/google/gemma-3-4b-it/tree/093f9f388b31de276ce2de164bdc2081324b9767
     versions:
-      bf16: https://huggingface.co/google/gemma-3-4b-it/tree/093f9f388b31de276ce2de164bdc2081324b9767
+      bf16: https://huggingface.co/unsloth/gemma-3-4b-it/tree/bf46152c47f5dd20b896357cb51abc4c03b8ee8c
       q8_0: https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/blob/5a3566e716d80f709ed7b79817eaf7733d2a1fce/gemma-3-4b-it-Q8_0.gguf
-      q4_0: https://huggingface.co/google/gemma-3-4b-it-qat-q4_0-gguf/blob/15f73f5eee9c28f53afefef5723e29680c2fc78a/gemma-3-4b-it-q4_0.gguf
+      q4_0: https://huggingface.co/unsloth/gemma-3-4b-it-qat-GGUF/blob/165f274ab15d1c7c8fa8ba7336e64666f4d4151c/gemma-3-4b-it-qat-Q4_0.gguf

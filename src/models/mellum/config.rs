@@ -3,7 +3,7 @@ use nn::Device;
 use crate::{
     Error, Result,
     config::{Settings, Sizes, unknown_layer},
-    layers::{AttentionConfig, ExpertsConfig, Rope},
+    layers::{AttentionConfig, ExpertsConfig},
 };
 
 pub(super) struct Config {
@@ -21,35 +21,17 @@ impl Config {
     pub fn read(mut settings: Settings, device: &Device) -> Result<Self> {
         let sizes = Sizes::read(&mut settings)?;
         settings.only("hidden_act", "silu")?;
-        // `layer_types` says the same.
-        settings.ignore(&["max_window_layers", "use_sliding_window"]);
         settings.ignore_parts("mtp_");
         settings.ignore(&["num_mtp_layers"]);
 
         let bias = settings.optional("attention_bias")?.unwrap_or(false);
-        let [full, near] = Rope::read_both(&mut settings, &sizes, device)?;
-        let full = AttentionConfig {
+        let change = |attention| AttentionConfig {
             bias,
             output_bias: bias,
             norm: Some(sizes.norm),
-            ..AttentionConfig::new(&sizes, full)
+            ..attention
         };
-        let near = AttentionConfig {
-            rope: Some(near),
-            window: settings.optional("sliding_window")?,
-            ..full.clone()
-        };
-        let attention = match settings.layer_types(sizes.layers)? {
-            None => vec![full; sizes.layers],
-            Some(types) => {
-                let kinds = types.iter().map(|kind| match kind.as_str() {
-                    "full_attention" => Ok(full.clone()),
-                    "sliding_attention" => Ok(near.clone()),
-                    other => Err(unknown_layer(other)),
-                });
-                kinds.collect::<Result<_>>()?
-            }
-        };
+        let attention = AttentionConfig::of_layers(&mut settings, &sizes, device, change)?;
         let types: Option<Vec<String>> = settings.optional("mlp_layer_types")?;
         let has_experts = match types {
             None => vec![true; sizes.layers],
