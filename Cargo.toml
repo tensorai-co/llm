@@ -2,7 +2,7 @@
 name = "tensorai-llm"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.95"
 license = "MIT"
 description = "Run large language models in Rust"
 repository = "https://github.com/tensorai-co/llm"
@@ -18,17 +18,17 @@ name = "llm"
 cuda = ["nn/cuda"]
 # Download NVIDIA's compiler when no CUDA toolkit is installed
 fetch = ["nn/fetch"]
-# Download models from Hugging Face
-hf = ["dep:hf"]
 
 [dependencies]
-hf = { package = "tensorai-hf", git = "https://github.com/tensorai-co/hf", optional = true }
+gguf = { package = "tensorai-gguf", git = "https://github.com/tensorai-co/gguf", default-features = false }
+half = "2"
+hf = { package = "tensorai-hf", git = "https://github.com/tensorai-co/hf" }
 jiff = "1"
 minijinja = { version = "3", features = ["loop_controls", "preserve_order", "serde"] }
 minijinja-contrib = { version = "3", features = ["pycompat"] }
 nn = { package = "tensorai-nn", git = "https://github.com/tensorai-co/nn" }
 safetensors = { package = "tensorai-safetensors", git = "https://github.com/tensorai-co/safetensors", default-features = false }
-serde = "1"
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tokenizer = { package = "tensorai-tokenizer", git = "https://github.com/tensorai-co/tokenizer" }
 

@@ -3,6 +3,7 @@
 use super::{ModelKind, lfm2};
 use crate::chat::think;
 
+use crate::weights::Names;
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "lfm2_moe",
     compared: &[
@@ -11,5 +12,10 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/LiquidAI/LFM2-8B-A1B/tree/7ed1404fdf502a5446c1b67d4fe1533158d6f2ad",
     ],
     build: lfm2::build,
+    gguf: Some(Names {
+        arch: &["lfm2moe"],
+        parts: super::lfm2::PARTS,
+        is_turned: false,
+    }),
     format: think,
 };

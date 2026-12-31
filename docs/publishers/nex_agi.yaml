@@ -1,15 +1,15 @@
 publisher: Nex AGI
 accounts: [nex-agi]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Nex-N3-266B
-    page: nex-agi/Nex-N3-266B-Base
+  - name: nex-n3-base:266b
     added: 2026-12-06
     type: nex_n3
     parameters: 265B
     context: 1048576
     experts: 256
     layers: [compressed_sparse_attention, heavily_compressed_attention, sliding_attention]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/nex-agi/Nex-N3-266B-Base/tree/03b51933c6900411d5457013624b04a74a75a56c

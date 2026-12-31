@@ -9,13 +9,18 @@ use crate::{
     chat::between,
     config::Settings,
     layers::{Attention, Gated},
-    weights::Weights,
+    weights::{Names, Weights},
 };
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "mistral",
     compared: &[],
     build,
+    gguf: Some(Names {
+        arch: &["llama", "mistral3"],
+        parts: &[],
+        is_turned: true,
+    }),
     format: |tokenizer| between(tokenizer, ["[THINK]", "[/THINK]"], false),
 };
 

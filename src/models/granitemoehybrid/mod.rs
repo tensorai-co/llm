@@ -4,6 +4,28 @@
 use super::{ModelKind, granite};
 use crate::chat::think;
 
+use crate::weights::Names;
+/// Parts of a layer in GGUF files and here
+const PARTS: &[(&str, &str)] = &[
+    ("ffn_gate", "shared_mlp.gate_proj"),
+    ("ffn_up", "shared_mlp.up_proj"),
+    ("ffn_down", "shared_mlp.down_proj"),
+    ("ffn_gate_shexp", "shared_mlp.gate_proj"),
+    ("ffn_up_shexp", "shared_mlp.up_proj"),
+    ("ffn_down_shexp", "shared_mlp.down_proj"),
+    ("ffn_gate_exps", "block_sparse_moe.experts.{}.gate_proj"),
+    ("ffn_up_exps", "block_sparse_moe.experts.{}.up_proj"),
+    ("ffn_down_exps", "block_sparse_moe.experts.{}.down_proj"),
+    ("ffn_gate_inp", "block_sparse_moe.router"),
+    ("ssm_in", "mamba.in_proj"),
+    ("ssm_conv1d", "mamba.conv1d"),
+    ("ssm_dt.bias", "mamba.dt_bias"),
+    ("ssm_a", "mamba.A_log"),
+    ("ssm_d", "mamba.D"),
+    ("ssm_norm", "mamba.norm"),
+    ("ssm_out", "mamba.out_proj"),
+];
+
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "granitemoehybrid",
     compared: &[
@@ -17,5 +39,10 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/ibm-granite/granite-4.0-h-micro/tree/d5f01a3ea75f088947be3aae039f4ad52837dfde",
     ],
     build: |settings, weights| granite::build(settings, weights, false),
+    gguf: Some(Names {
+        arch: &["granite", "granitehybrid"],
+        parts: PARTS,
+        is_turned: true,
+    }),
     format: think,
 };

@@ -1,36 +1,39 @@
 publisher: JetBrains
 accounts: [JetBrains]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Mellum2.1-12B-A2.5B
-    page: JetBrains/Mellum2.1-12B-A2.5B-Thinking
+  - name: mellum2.1-thinking:12b
     added: 2026-09-20
     type: mellum
     parameters: 12.1B
     context: 131072
     experts: 64
     layers: [full_attention, sliding_attention]
-    weights: [BF16, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/tree/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4
+      q8_0: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF/blob/42f68c5f53975b7b88bd6dca61161ae88dc3c149/Mellum2.1-12B-A2.5B-Thinking-Q8_0.gguf
+      q4_k_m: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF/blob/42f68c5f53975b7b88bd6dca61161ae88dc3c149/Mellum2.1-12B-A2.5B-Thinking-Q4_K_M.gguf
 
-  - name: Mellum2-12B-A2.5B
-    page: JetBrains/Mellum2-12B-A2.5B-Base
+  - name: mellum2-base:12b
     added: 2026-05-26
     type: mellum
     parameters: 12.1B
     context: 131072
     experts: 64
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/JetBrains/Mellum2-12B-A2.5B-Base/tree/271755e48ab6b2ed0ef224eaaabe2d25275fb8ee
 
-  - name: Mellum-4b
-    page: JetBrains/Mellum-4b-base
+  - name: mellum-base:4b
     added: 2025-04-28
     type: llama
     parameters: 4.02B
     context: 8192
-    weights: [BF16, GGUF]
     support: planned
     unknown_settings: [max_sequence_length]
+    versions:
+      bf16: https://huggingface.co/JetBrains/Mellum-4b-base/tree/83cce2605fbdf6a3868627e9b0a5924e0072b94d
+      q8_0: https://huggingface.co/JetBrains/Mellum-4b-base-gguf/blob/7000183cb129702bb2b66485c11f6141771dd6a8/mellum-4b-base.Q8_0.gguf

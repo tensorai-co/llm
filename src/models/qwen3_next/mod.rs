@@ -11,6 +11,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "qwen3_next",
     compared: &[],
     build,
+    gguf: None,
     format: think,
 };
 

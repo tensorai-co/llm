@@ -32,6 +32,8 @@ pub(crate) struct Sampling {
     /// How many tokens to choose from. 0 means all
     pub top_k: usize,
     pub top_p: f32,
+    /// What the scores of earlier tokens are divided by. 1 changes nothing
+    pub repetition_penalty: f32,
     pub seed: u64,
 }
 
@@ -46,6 +48,7 @@ impl Request {
                 temperature: 0.0,
                 top_k: 0,
                 top_p: 1.0,
+                repetition_penalty: 1.0,
                 seed: RandomState::new().build_hasher().finish(),
             },
         }
@@ -89,6 +92,13 @@ impl Request {
         self
     }
 
+    /// Above 1, tokens that are already in the prompt or the result become less
+    /// likely. 1 changes nothing.
+    pub fn repetition_penalty(mut self, penalty: f32) -> Self {
+        self.sampling.repetition_penalty = penalty;
+        self
+    }
+
     /// Makes the choices repeatable. The other requests that run at the same time
     /// can still change the scores a little, and so the result.
     pub fn seed(mut self, seed: u64) -> Self {
@@ -105,7 +115,10 @@ impl Sampling {
     /// Says what is wrong, if something is.
     pub fn check(&self) -> Result<(), String> {
         let Self {
-            temperature, top_p, ..
+            temperature,
+            top_p,
+            repetition_penalty: penalty,
+            ..
         } = *self;
         if !(temperature.is_finite() && temperature >= 0.0) {
             return Err(format!("the temperature cannot be {temperature}"));
@@ -113,6 +126,11 @@ impl Sampling {
         if !(top_p > 0.0 && top_p <= 1.0) {
             return Err(format!(
                 "top_p has to be above 0 and at most 1, not {top_p}"
+            ));
+        }
+        if !(penalty.is_finite() && penalty > 0.0) {
+            return Err(format!(
+                "the repetition penalty has to be above 0, not {penalty}"
             ));
         }
         Ok(())

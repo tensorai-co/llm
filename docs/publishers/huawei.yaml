@@ -1,62 +1,62 @@
 publisher: Huawei
 accounts: [openpangu]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: openPangu-2.0-Pro
-    page: openpangu/openPangu-2.0-Pro
+  - name: openpangu2.0-pro:541b
     added: 2026-07-30
     type: openpangu_v2
     parameters: 541B
     context: 524288
     experts: 384
-    weights: [BF16, INT8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/openpangu/openPangu-2.0-Pro/tree/18b06889fc71815aca1b0da9df61287d7424516f
 
-  - name: openPangu-2.0-Flash
-    page: openpangu/openPangu-2.0-Flash
+  - name: openpangu2.0-flash:100b
     added: 2026-06-30
     type: openpangu_v2
     parameters: 100B
     context: 524288
     experts: 256
-    weights: [BF16, INT8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/openpangu/openPangu-2.0-Flash/tree/9ab8f4632b4abe7036ae91eb5bfb6d711dbdfdee
 
-  - name: openPangu-Ultra-MoE-718B-V1.1
-    page: openpangu/openPangu-Ultra-MoE-718B-V1.1
+  - name: openpangu-ultra-moe-v1.1:718b
     added: 2026-03-30
     type: pangu_ultra_moe
     parameters: 734B
     context: 131072
     experts: 256
-    weights: [BF16, INT8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/openpangu/openPangu-Ultra-MoE-718B-V1.1/tree/b3e5fba6891763d810174ab96263ae7d3cb8ac9f
 
-  - name: openPangu-R-72B
-    page: openpangu/openPangu-R-72B-2512
+  - name: openpangu-r:72b
     added: 2026-03-28
     type: PanguProMoE
     parameters: 76.8B
     context: 131072
     experts: 80
-    weights: [BF16, INT8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/openpangu/openPangu-R-72B-2512/tree/852816e897213c9f55c5715cd9bf75d0d0791560
 
-  - name: openPangu-Embedded-7B-V1.1
-    page: openpangu/openPangu-Embedded-7B-V1.1
+  - name: openpangu-embedded-v1.1:7b
     added: 2026-03-28
     type: PanguEmbedded
     parameters: 8.03B
     context: 32768
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/openpangu/openPangu-Embedded-7B-V1.1/tree/fc8600e96bf5d81467f7d19210dca41b377560da
 
-  - name: openPangu-Embedded-1B-V1.1
-    page: openpangu/openPangu-Embedded-1B-V1.1
+  - name: openpangu-embedded-v1.1:1b
     added: 2026-03-28
     type: PanguEmbedded
     parameters: 1.39B
     context: 32768
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/openpangu/openPangu-Embedded-1B-V1.1/tree/15303183d77bc735f5f5cceb317d4d904d716cad

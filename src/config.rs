@@ -156,6 +156,11 @@ impl Settings {
         self.0.contains_key(name)
     }
 
+    /// Whether a setting has this value.
+    pub fn is(&self, name: &str, value: &str) -> bool {
+        self.0.get(name).and_then(Value::as_str) == Some(value)
+    }
+
     /// Sets a setting that is not there.
     pub fn default(&mut self, name: &str, value: impl Into<Value>) {
         self.0.entry(name).or_insert(value.into());
@@ -246,7 +251,16 @@ impl Settings {
 
     /// Fails if these weights are not in FP8, or not all in the same way.
     fn compressed_tensors(&mut self) -> Result<Fp8> {
-        self.only("format", "float-quantized")?;
+        // The other name is for files where all of this is only written down later.
+        let format: Option<String> = self.optional("format")?;
+        if !matches!(
+            format.as_deref(),
+            None | Some("float-quantized" | "naive-quantized")
+        ) {
+            let message = "`format` is another one than FP8, which is not supported";
+            return Err(Error::Config(message.into()));
+        }
+        self.ignore(&["ignored_layers", "kv_cache_scheme"]);
         self.only("quantization_status", "compressed")?;
         self.ignore(&["global_compression_ratio", "version"]);
         for name in ["sparsity_config", "transform_config"] {
@@ -266,6 +280,10 @@ impl Settings {
                 Some(block) => {
                     weights.only("strategy", "block")?;
                     Fp8::Block(block)
+                }
+                None if weights.is("strategy", "tensor") => {
+                    weights.ignore(&["strategy"]);
+                    Fp8::Matrix
                 }
                 None => {
                     weights.only("strategy", "channel")?;

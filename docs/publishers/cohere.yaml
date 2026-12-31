@@ -1,44 +1,50 @@
 publisher: Cohere
 accounts: [CohereLabs]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: North-Mini-Code-1.0
-    page: CohereLabs/North-Mini-Code-1.0
+  - name: north-mini-code1.0:30b
     added: 2026-06-05
     type: cohere2_moe
     parameters: 30.5B
     context: 500000
     experts: 128
     layers: [full_attention, sliding_attention]
-    weights: [BF16, INT4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/CohereLabs/North-Mini-Code-1.0/tree/d11e61a842617a22dc328552fa5bb86231ee4f37
+      fp8: https://huggingface.co/CohereLabs/North-Mini-Code-1.0-fp8/tree/736dde3c255d7726551e6e12af59967f08a20eb6
 
-  - name: command-a-plus
-    page: CohereLabs/command-a-plus-05-2026-bf16
+  - name: command-a-plus:219b
     added: 2026-05-11
     type: cohere2_moe
     parameters: 219B
     context: 200000
     experts: 128
     layers: [full_attention, sliding_attention]
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/CohereLabs/command-a-plus-05-2026-bf16/tree/5fb6fde5fd12ff89356aae552e11883bc49f069b
+      fp8: https://huggingface.co/CohereLabs/command-a-plus-05-2026-fp8/tree/b2773839a95560b2bf0443865b118d6debe2d1b5
 
-  - name: tiny-aya
-    page: CohereLabs/tiny-aya-global
+  - name: tiny-aya-global:3.4b
     added: 2026-02-13
     type: cohere2
     parameters: 3.35B
-    weights: [BF16, GGUF]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/CohereLabs/tiny-aya-global/tree/4694bd755a1e47bc65376ea9bc8d822d6911f4c1
+      q8_0: https://huggingface.co/CohereLabs/tiny-aya-global-GGUF/blob/a602ea7eeec3a4ad6f77a1b8cf6a53512824922b/tiny-aya-global-q8_0.gguf
+      q4_k_m: https://huggingface.co/CohereLabs/tiny-aya-global-GGUF/blob/a602ea7eeec3a4ad6f77a1b8cf6a53512824922b/tiny-aya-global-q4_k_m.gguf
 
-  - name: command-a
-    page: CohereLabs/c4ai-command-a-03-2025
+  - name: c4ai-command-a:111b
     added: 2025-03-11
     type: cohere2
     parameters: 111B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/CohereLabs/c4ai-command-a-03-2025/tree/066daaa11d57404b07cc650d1068936d31431979
+      q8_0: https://huggingface.co/unsloth/c4ai-command-a-03-2025-GGUF/blob/5ca94ecdf2f60896faaf110a93902bcb1eaefd22/Q8_0/c4ai-command-a-03-2025-Q8_0-00001-of-00003.gguf
+      q4_k_m: https://huggingface.co/unsloth/c4ai-command-a-03-2025-GGUF/blob/5ca94ecdf2f60896faaf110a93902bcb1eaefd22/Q4_K_M/c4ai-command-a-03-2025-Q4_K_M-00001-of-00002.gguf

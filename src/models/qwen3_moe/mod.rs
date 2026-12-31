@@ -10,7 +10,7 @@ use crate::{
     config::Settings,
     decoder::FeedForward,
     layers::{Attention, Experts, Gated},
-    weights::Weights,
+    weights::{Names, Weights},
 };
 
 pub(super) const MODEL: ModelKind = ModelKind {
@@ -20,6 +20,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8/tree/d206ba732169f29bb77fbf80fc2c4b81d4d30782",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["qwen3moe"],
+        parts: &[],
+        is_turned: false,
+    }),
     format: think,
 };
 

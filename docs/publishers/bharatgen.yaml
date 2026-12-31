@@ -1,38 +1,38 @@
 publisher: BharatGen
 accounts: [bharatgenai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Param2-17B-A2.4B
-    page: bharatgenai/Param2-17B-A2.4B-Thinking
+  - name: param2-thinking:17b
     added: 2026-02-16
     type: param2moe
     parameters: 17.2B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/bharatgenai/Param2-17B-A2.4B-Thinking/tree/a49618234cc317129db8c77778973d3b2bb0d6d1
 
-  - name: Param-1-7B
-    page: bharatgenai/Param-1-7B
+  - name: param1:7b
     added: 2025-12-19
     type: param1MoE
     parameters: 6.67B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/bharatgenai/Param-1-7B/tree/a7da1cceb2e9f591c31b3a3a9be37fe63bc5e454
 
-  - name: Param-1-5B
-    page: bharatgenai/Param-1-5B
+  - name: param1:5b
     added: 2025-12-19
     type: parambharatgen
     gated: true
     support: planned
+    page: https://huggingface.co/bharatgenai/Param-1-5B/tree/ca59d7bcafe37f59f6dc66c0650036f1d2e7a6cc
 
-  - name: Param-1-2.9B
-    page: bharatgenai/Param-1-2.9B-Instruct
+  - name: param1:2.9b
     added: 2025-06-01
     type: parambharatgen
     parameters: 2.86B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/bharatgenai/Param-1-2.9B-Instruct/tree/50f1009ff96dd50a835c9123fbce07bb16bfe44c

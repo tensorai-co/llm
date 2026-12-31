@@ -1,7 +1,13 @@
 //! Qwen3.5 to Qwen3.8 from Alibaba, without experts.
 
 use super::{ModelKind, qwen3_next::hybrid};
-use crate::{Decoder, Result, chat::think, config::Settings, layers::Inputs, weights::Weights};
+use crate::{
+    Decoder, Result,
+    chat::think,
+    config::Settings,
+    layers::Inputs,
+    weights::{Names, Weights},
+};
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "qwen3_5",
@@ -15,6 +21,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/Qwen/Qwen3.5-27B-FP8/tree/97f5941bf617e31c5e237364a8602ce3f03a551a",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["qwen35"],
+        parts: super::qwen3_next::hybrid::PARTS,
+        is_turned: false,
+    }),
     format: think,
 };
 

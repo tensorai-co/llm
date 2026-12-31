@@ -95,7 +95,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     for dtype in [DType::F32, DType::BF16] {
         let start = Instant::now();
         let options = Decoder::options().device(&device).dtype(dtype);
-        let decoder = match options.open(folder) {
+        let decoder = match options.open_files(folder, None) {
             Err(llm::Error::Nn(nn::Error::OutOfMemory { .. })) if dtype == DType::F32 => {
                 println!("{dtype}: larger than the memory");
                 continue;

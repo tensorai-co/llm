@@ -31,6 +31,17 @@ impl Draw {
 /// More candidates than this are not worth a table of their own.
 const FEW: usize = 1024;
 
+/// Makes the tokens `seen` less likely in `scores`, which is one row. A token that is there
+/// several times counts once.
+pub fn penalize(scores: &Tensor, seen: &Tensor, penalty: f32) -> nn::Result<()> {
+    let count = seen.len();
+    let values = gather(scores, &seen.reshape([1, count])?)?;
+    // Both make a score smaller: dividing what is above 0, and multiplying the rest.
+    let above = affine(&clamp(&values, 0.0, f32::INFINITY)?, 1.0 / penalty, 0.0)?;
+    let below = affine(&clamp(&values, f32::NEG_INFINITY, 0.0)?, penalty, 0.0)?;
+    scores.index_copy(1, seen, &add(&above, &below)?)
+}
+
 /// The chosen token for each row of `scores`, as `I32`.
 pub fn sample(scores: &Tensor, draws: &[Draw]) -> nn::Result<Tensor> {
     let vocabulary = scores.shape()[1];
@@ -161,6 +172,7 @@ mod tests {
             temperature,
             top_k,
             top_p,
+            repetition_penalty: 1.0,
             seed,
         };
         Draw { sampling, number }
@@ -252,6 +264,18 @@ mod tests {
                     assert_eq!(one, expected[row..=row], "{vocabulary} on {device}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn repeats_less() {
+        for device in devices() {
+            let scores = [2.0f32, -2.0, 1.0, 0.0, 4.0, -1.0, 3.0, 5.0];
+            let scores = Tensor::from_slice(&scores, [2, 4], &device).unwrap();
+            let seen = Tensor::from_slice(&[1, 0, 3, 0], [4], &device).unwrap();
+            penalize(&scores.slice(0, 0..1).unwrap(), &seen, 2.0).unwrap();
+            let expected = [1.0, -4.0, 1.0, 0.0, 4.0, -1.0, 3.0, 5.0];
+            assert_eq!(scores.to_vec::<f32>().unwrap(), expected, "{device}");
         }
     }
 

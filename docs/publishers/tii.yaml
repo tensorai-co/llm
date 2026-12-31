@@ -1,85 +1,99 @@
 publisher: TII
 accounts: [tiiuae]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Falcon-H1-Tiny-90M
-    page: tiiuae/Falcon-H1-Tiny-90M-Instruct
+  - name: falcon-h1-tiny:90m
     added: 2026-01-12
     type: falcon_h1
     parameters: 91M
     context: 262144
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/tree/e6389502a0b12cd8da894b395ba5bf7436873b16
+      q8_0: https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct-GGUF/blob/578d134817c19bc48991ccff9a14709d664261cc/Falcon-H1-Tiny-90M-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct-GGUF/blob/578d134817c19bc48991ccff9a14709d664261cc/Falcon-H1-Tiny-90M-Instruct-Q4_K_M.gguf
 
-  - name: Falcon-H1-7B
-    page: tiiuae/Falcon-H1-7B-Instruct
+  - name: falcon-h1:7b
     added: 2025-05-01
     type: falcon_h1
     parameters: 7.59B
     context: 262144
-    weights: [BF16, GGUF, GPTQ]
     support: compared
+    versions:
+      bf16: https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct/tree/41e72f27effbab80cd45b6e884688452253a3686
+      q8_0: https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct-GGUF/blob/058c8c8f08e57da131ba5f070f9ff1280d141c39/Falcon-H1-7B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct-GGUF/blob/058c8c8f08e57da131ba5f070f9ff1280d141c39/Falcon-H1-7B-Instruct-Q4_K_M.gguf
 
-  - name: Falcon-H1-3B
-    page: tiiuae/Falcon-H1-3B-Instruct
+  - name: falcon-h1:3b
     added: 2025-05-01
     type: falcon_h1
     parameters: 3.15B
     context: 131072
-    weights: [BF16, GGUF, GPTQ]
     support: compared
+    versions:
+      bf16: https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct/tree/01087ec4c132d7f186908716b3530ea187f062a1
+      q8_0: https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct-GGUF/blob/18cc9812739f6040f795ddf9d92c9da9a8551572/Falcon-H1-3B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct-GGUF/blob/18cc9812739f6040f795ddf9d92c9da9a8551572/Falcon-H1-3B-Instruct-Q4_K_M.gguf
 
-  - name: Falcon-H1-34B
-    page: tiiuae/Falcon-H1-34B-Instruct
+  - name: falcon-h1:34b
     added: 2025-05-01
     type: falcon_h1
     parameters: 33.6B
     context: 262144
-    weights: [BF16, GGUF, GPTQ]
     support: untested
+    versions:
+      bf16: https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct/tree/6e6890e26cba1f58b1e6ee70d654ddf054f9fce8
+      q8_0: https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct-GGUF/blob/ceb29e9c241944eb64c44325972c4e9470271d92/Falcon-H1-34B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct-GGUF/blob/ceb29e9c241944eb64c44325972c4e9470271d92/Falcon-H1-34B-Instruct-Q4_K_M.gguf
 
-  - name: Falcon-H1-1.5B-Deep
-    page: tiiuae/Falcon-H1-1.5B-Deep-Instruct
+  - name: falcon-h1-deep:1.5b
     added: 2025-05-01
     type: falcon_h1
     parameters: 1.55B
     context: 131072
-    weights: [BF16, GGUF, GPTQ]
     support: compared
+    versions:
+      bf16: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct/tree/b6648636ddc906688974282de6e7a243395f5423
+      q8_0: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct-GGUF/blob/57eee8dc2cd146d663e0031fbd39df97144f03bc/Falcon-H1-1.5B-Deep-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct-GGUF/blob/57eee8dc2cd146d663e0031fbd39df97144f03bc/Falcon-H1-1.5B-Deep-Instruct-Q4_K_M.gguf
 
-  - name: Falcon-H1-1.5B
-    page: tiiuae/Falcon-H1-1.5B-Instruct
+  - name: falcon-h1:1.5b
     added: 2025-05-01
     type: falcon_h1
     parameters: 1.55B
     context: 131072
-    weights: [BF16, GGUF, GPTQ]
     support: compared
+    versions:
+      bf16: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct/tree/80ebc50d7799a440b96c93bb6686a3924a09b0cb
+      q8_0: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct-GGUF/blob/0d3a6cfe25fb4eeab0153fb8623aac5b69d6bd0a/Falcon-H1-1.5B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct-GGUF/blob/0d3a6cfe25fb4eeab0153fb8623aac5b69d6bd0a/Falcon-H1-1.5B-Instruct-Q4_K_M.gguf
 
-  - name: Falcon-H1-0.5B
-    page: tiiuae/Falcon-H1-0.5B-Instruct
+  - name: falcon-h1:0.5b
     added: 2025-05-01
     type: falcon_h1
     parameters: 521M
     context: 16384
-    weights: [BF16, GGUF, GPTQ]
     support: compared
+    versions:
+      bf16: https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct/tree/8f2587ca06bff78d8fa1adfccbe8c24d5f86b368
+      q8_0: https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct-GGUF/blob/9bf0c2d4391cf4850aa62bfee1d8fe71afba8be2/Falcon-H1-0.5B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct-GGUF/blob/9bf0c2d4391cf4850aa62bfee1d8fe71afba8be2/Falcon-H1-0.5B-Instruct-Q4_K_M.gguf
 
-  - name: Falcon-E-3B
-    page: tiiuae/Falcon-E-3B-Instruct
+  - name: falcon-e:3b
     added: 2025-04-16
     type: llama
     context: 32768
-    weights: [BitNet, GGUF]
     support: planned
     unknown_settings: [quantization_config, is_bitnet_config]
+    versions:
+      bitnet: https://huggingface.co/tiiuae/Falcon-E-3B-Instruct/tree/deeb1e557f4eee27f0ebb2389604b8a67c56a74b
 
-  - name: Falcon-E-1B
-    page: tiiuae/Falcon-E-1B-Instruct
+  - name: falcon-e:1b
     added: 2025-04-16
     type: llama
     context: 32768
-    weights: [BitNet, GGUF]
     support: planned
     unknown_settings: [quantization_config, is_bitnet_config]
+    versions:
+      bitnet: https://huggingface.co/tiiuae/Falcon-E-1B-Instruct/tree/d20167318084c330b205e221eceed19354197bdc

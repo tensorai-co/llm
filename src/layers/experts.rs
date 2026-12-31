@@ -84,24 +84,15 @@ impl Experts {
             ..
         } = *config;
         let joined = format!("{name}.experts.gate_up_proj");
-        let (gate_up, down) = if weights.has(&joined) {
+        let layers = if weights.has(&joined) {
             let down = format!("{name}.experts.down_proj");
-            (
-                weights.whole_stack(&joined, [count, 2 * inner, hidden])?,
-                weights.whole_stack(&down, [count, hidden, inner])?,
-            )
+            TwoLayers {
+                first: weights.whole_stack(&joined, [count, 2 * inner, hidden])?,
+                second: weights.whole_stack(&down, [count, hidden, inner])?,
+                biases: None,
+            }
         } else {
-            let part = |expert, part| format!("{name}.experts.{expert}.{part}");
-            let both = |expert| [part(expert, "gate_proj"), part(expert, "up_proj")];
-            let gate_up: Vec<_> = (0..count)
-                .flat_map(both)
-                .map(|name| (name, inner))
-                .collect();
-            let down: Vec<_> = (0..count).map(|expert| part(expert, "down_proj")).collect();
-            (
-                weights.stack_joined(&gate_up, count, hidden)?,
-                weights.stack(&down, hidden, inner)?,
-            )
+            separate(weights, name, config)?
         };
         let shared = |inner| -> Result<_> {
             let plain = format!("{name}.shared_experts");
@@ -127,11 +118,7 @@ impl Experts {
         };
         Ok(Self {
             choice,
-            layers: TwoLayers {
-                first: gate_up,
-                second: down,
-                biases: None,
-            },
+            layers,
             shared: config.shared.map(shared).transpose()?,
         })
     }
@@ -149,25 +136,46 @@ impl Experts {
             inner,
             ..
         } = *config;
-        let name = |part: &str| format!("{name}.{part}");
-        let [router, gate_up, down] = if weights.has(&name("router.layer.weight")) {
+        let part = |part: &str| format!("{name}.{part}");
+        let [router, gate_up, down] = if weights.has(&part("router.layer.weight")) {
             ["router.layer", "input_linear", "output_linear"]
         } else {
             ["router", "experts.gate_up_proj", "experts.down_proj"]
         };
-        let gate_up = weights.whole_stack(&name(gate_up), [count, 2 * inner, hidden])?;
-        let down = weights.whole_stack(&name(down), [count, hidden, inner])?;
-        let router = weights.linear(&name(router), count, hidden, false)?;
+        let layers = if weights.is_gguf() {
+            separate(weights, name, config)?
+        } else {
+            TwoLayers {
+                first: weights.whole_stack(&part(gate_up), [count, 2 * inner, hidden])?,
+                second: weights.whole_stack(&part(down), [count, hidden, inner])?,
+                biases: None,
+            }
+        };
+        let router = weights.linear(&part(router), count, hidden, false)?;
         Ok(Self {
             choice: Choice::Chosen(router, config.per_token),
-            layers: TwoLayers {
-                first: gate_up,
-                second: down,
-                biases: None,
-            },
+            layers,
             shared: shared.map(|shared| (shared, None)),
         })
     }
+}
+
+/// The layers of all experts, from files with three matrices for each one
+fn separate(weights: &Weights, name: &str, config: &ExpertsConfig) -> Result<TwoLayers> {
+    let part = |expert, part| format!("{name}.experts.{expert}.{part}");
+    let both = |expert| [part(expert, "gate_proj"), part(expert, "up_proj")];
+    let experts = 0..config.count;
+    let gate_up: Vec<_> = experts
+        .clone()
+        .flat_map(both)
+        .map(|name| (name, config.inner))
+        .collect();
+    let down: Vec<_> = experts.map(|expert| part(expert, "down_proj")).collect();
+    Ok(TwoLayers {
+        first: weights.stack_joined(&gate_up, config.count, config.hidden)?,
+        second: weights.stack(&down, config.hidden, config.inner)?,
+        biases: None,
+    })
 }
 
 impl FeedForward for Experts {

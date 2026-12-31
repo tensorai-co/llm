@@ -61,6 +61,9 @@ pub struct Step {
     pub follow: Vec<(usize, usize)>,
     /// Which sequences get a new token
     pub choices: Vec<Choice>,
+    /// Which of `choices` have a repetition penalty, and all tokens before them that
+    /// are known. The last one in `tokens` may be missing.
+    pub penalties: Vec<(usize, Vec<u32>)>,
 }
 
 /// A token that has to be chosen.
@@ -263,6 +266,10 @@ impl Step {
                 number: end - active.prompt,
             };
             let row = self.tokens.len() - 1;
+            if draw.sampling.repetition_penalty != 1.0 {
+                let known = active.request.tokens.clone();
+                self.penalties.push((self.choices.len(), known));
+            }
             self.choices.push(Choice { id, row, draw });
             active.pending += 1;
         }

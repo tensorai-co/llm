@@ -1,13 +1,13 @@
 use tokenizer::{DecodeStream, Tokenizer};
 
-use super::{Part, Reader, stop::StopWords};
+use super::{Part, Reader, StopWords};
 use crate::Result;
 
 /// Turns the tokens of an answer into the text of its parts.
 pub(crate) struct Answer {
     tokenizer: Tokenizer,
     /// Without it, everything is text.
-    reader: Option<Box<dyn Reader>>,
+    reader: Option<Reader>,
     stop: StopWords,
     decoder: DecodeStream,
     part: Option<Part>,
@@ -26,7 +26,7 @@ pub(crate) type Piece = (Part, String);
 
 impl Answer {
     /// An answer in a chat.
-    pub fn new(tokenizer: &Tokenizer, reader: Box<dyn Reader>, stop: StopWords) -> Self {
+    pub fn new(tokenizer: &Tokenizer, reader: Reader, stop: StopWords) -> Self {
         Self {
             tokenizer: tokenizer.clone(),
             reader: Some(reader),
@@ -63,13 +63,21 @@ impl Answer {
     /// Adds a token. Returns whether a stop word was found, and nothing may follow.
     pub fn push(&mut self, token: u32, pieces: &mut Vec<Piece>) -> bool {
         let part = match &mut self.reader {
-            Some(reader) => reader.read(token),
+            Some(Reader::Tokens(reader)) => reader.read(token),
+            Some(Reader::Text(tags)) => {
+                let Ok(Some(text)) = self.decoder.push(token) else {
+                    return false;
+                };
+                let found = tags.push(&text);
+                return self.add_all(found, pieces);
+            }
             None => Some(Part::Text),
         };
         if part != self.part {
             if self.close(pieces) {
                 return true;
             }
+            self.decoder = self.tokenizer.decode_stream();
             if let Some(part) = part {
                 self.open(part);
             }
@@ -81,14 +89,38 @@ impl Answer {
         }
     }
 
+    /// Adds parts that were found in the text.
+    fn add_all(&mut self, found: Vec<Piece>, pieces: &mut Vec<Piece>) -> bool {
+        found.into_iter().any(|(part, text)| {
+            if text.is_empty() {
+                return false;
+            }
+            if self.part != Some(part) {
+                // Its last text is already here.
+                self.end(pieces);
+                self.open(part);
+            }
+            self.add(part, &text, pieces)
+        })
+    }
+
     /// Ends the answer. Returns whether a stop word was found.
     pub fn finish(&mut self, pieces: &mut Vec<Piece>) -> bool {
-        self.close(pieces)
+        let Some(Reader::Text(tags)) = &mut self.reader else {
+            return self.close(pieces);
+        };
+        let decoder = std::mem::replace(&mut self.decoder, self.tokenizer.decode_stream());
+        let mut found = tags.push(&decoder.finish());
+        found.push(tags.finish());
+        let is_end = self.add_all(found, pieces);
+        if !is_end {
+            self.end(pieces);
+        }
+        is_end
     }
 
     fn open(&mut self, part: Part) {
         self.part = Some(part);
-        self.decoder = self.tokenizer.decode_stream();
         // The line breaks around reasoning are not part of anything.
         self.trim = std::mem::replace(&mut self.is_open, true) || part == Part::Reasoning;
         if self.seen.contains(&part) {
@@ -97,16 +129,26 @@ impl Answer {
     }
 
     fn close(&mut self, pieces: &mut Vec<Piece>) -> bool {
-        let Some(part) = self.part.take() else {
+        let Some(part) = self.part else {
             return false;
         };
         let decoder = std::mem::replace(&mut self.decoder, self.tokenizer.decode_stream());
         let is_end = self.add(part, &decoder.finish(), pieces);
-        self.spaces.clear();
-        if part == Part::Text && !is_end {
-            emit(part, self.stop.finish(), pieces);
+        if is_end {
+            self.part = None;
+            self.spaces.clear();
+        } else {
+            self.end(pieces);
         }
         is_end
+    }
+
+    /// Ends the part, without anything else.
+    fn end(&mut self, pieces: &mut Vec<Piece>) {
+        self.spaces.clear();
+        if self.part.take() == Some(Part::Text) {
+            emit(Part::Text, self.stop.finish(), pieces);
+        }
     }
 
     fn add(&mut self, part: Part, text: &str, pieces: &mut Vec<Piece>) -> bool {

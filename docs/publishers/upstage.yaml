@@ -1,24 +1,24 @@
 publisher: Upstage
 accounts: [upstage]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Solar-Open2-250B
-    page: upstage/Solar-Open2-250B
+  - name: solar-open2:250b
     added: 2026-07-22
     type: solar_open2
     parameters: 250B
     context: 1048576
     experts: 320
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/upstage/Solar-Open2-250B/tree/9190fbe63a2ad8e17fc766ccceb36de7c66f004b
 
-  - name: Solar-Open-100B
-    page: upstage/Solar-Open-100B
+  - name: solar-open:100b
     added: 2025-12-10
     type: solar_open
     parameters: 103B
     context: 131072
     experts: 128
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/upstage/Solar-Open-100B/tree/1f591439b14055004d1a5d1a975608953a022fea

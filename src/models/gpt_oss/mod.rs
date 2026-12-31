@@ -20,6 +20,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee",
     ],
     build,
+    gguf: None,
     format: chat::open,
 };
 

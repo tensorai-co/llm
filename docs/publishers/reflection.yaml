@@ -1,15 +1,16 @@
 publisher: Reflection
 accounts: [reflection]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Beam-1.0-501B-A23B
-    page: reflection/Beam-1.0-501B-A23B
+  - name: beam1.0:501b
     added: 2026-10-07
     type: beam
     parameters: 501B
     context: 1048576
     experts: 256
     layers: [full_attention, sliding_attention]
-    weights: [BF16, FP8, NVFP4]
     support: planned
+    versions:
+      bf16: https://huggingface.co/reflection/Beam-1.0-501B-A23B/tree/26ffcbfd40e0167180348f80658bc36f33fe9b10
+      fp8: https://huggingface.co/reflection/Beam-1.0-501B-A23B-FP8/tree/a94a81409022ec1bc1e3f5c85adc3eee61ba7867

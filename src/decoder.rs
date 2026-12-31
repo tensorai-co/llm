@@ -5,7 +5,7 @@ use nn::{
 };
 
 use crate::{
-    Error, Result,
+    Error, Result, catalog,
     config::{Factors, Sizes},
     models,
     weights::Weights,
@@ -104,6 +104,18 @@ pub(crate) const BEFORE: [NormNames; 2] = [
     NormNames {
         before: Some("post_attention_layernorm"),
         after: None,
+    },
+];
+
+/// The names of models that normalize what each part gives
+pub(crate) const AFTER: [NormNames; 2] = [
+    NormNames {
+        before: None,
+        after: Some("post_attention_layernorm"),
+    },
+    NormNames {
+        before: None,
+        after: Some("post_feedforward_layernorm"),
     },
 ];
 
@@ -287,8 +299,6 @@ fn block(bytes: usize) -> usize {
 pub struct Options {
     device: Device,
     dtype: DType,
-    #[cfg(feature = "hf")]
-    hf: hf::Options,
 }
 
 impl Options {
@@ -305,36 +315,18 @@ impl Options {
         self
     }
 
-    /// Settings for downloads, such as the folder of the cache.
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
-    pub fn hf(mut self, options: hf::Options) -> Self {
-        self.hf = options;
-        self
+    /// See [`Decoder::open`].
+    pub fn open(&self, name: &str) -> Result<Decoder> {
+        let files = catalog::files(name)?;
+        self.open_files(files.folder, files.weights.as_deref())
     }
 
-    /// Opens a folder with `config.json` and safetensors files.
-    pub fn open(&self, folder: impl AsRef<Path>) -> Result<Decoder> {
+    /// Opens a folder with `config.json` and safetensors files. The weights can also come
+    /// from a GGUF file. This is for tests, and for models that are not in the list yet.
+    #[doc(hidden)]
+    pub fn open_files(&self, folder: impl AsRef<Path>, weights: Option<&Path>) -> Result<Decoder> {
         self.check()?;
-        models::open(folder.as_ref(), self.dtype, &self.device)
-    }
-
-    /// See [`Decoder::from_hf`].
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
-    pub fn from_hf(&self, name: &str) -> Result<Decoder> {
-        self.open(self.fetch(name)?)
-    }
-
-    /// Downloads a model if necessary, and returns its folder. [`open`](Self::open) can
-    /// open it later.
-    ///
-    /// Before it gets the weights, it checks that there is code for the model.
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
-    pub fn fetch(&self, name: &str) -> Result<std::path::PathBuf> {
-        self.check()?;
-        models::fetch(name, &self.hf)
+        models::open(folder.as_ref(), weights, self.dtype, &self.device)
     }
 
     fn check(&self) -> Result<()> {
@@ -363,23 +355,10 @@ pub struct Decoder {
 }
 
 impl Decoder {
-    /// Opens a model on the best device.
-    pub fn open(folder: impl AsRef<Path>) -> Result<Self> {
-        Self::options().open(folder)
-    }
-
-    /// Opens a model from Hugging Face, such as `Qwen/Qwen3-0.6B`. It is
-    /// downloaded if it is not in the cache.
-    ///
-    /// Without a version, a model in [`MODELS`](crate::MODELS) is opened exactly
-    /// as it was compared, and any other model in its newest version. `@` chooses
-    /// another version, such as `Qwen/Qwen3-0.6B@main`.
-    ///
-    /// Before it gets the weights, it checks that there is code for the model.
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
-    pub fn from_hf(name: &str) -> Result<Self> {
-        Self::options().from_hf(name)
+    /// Opens a model by its name in the [list](crate::catalog), such as `qwen3.5:4b`. It has
+    /// to be on this computer: [`llm::download`](crate::download) gets it.
+    pub fn open(name: &str) -> Result<Self> {
+        Self::options().open(name)
     }
 
     /// Chooses a device or a type before opening.
@@ -387,8 +366,6 @@ impl Decoder {
         Options {
             device: Device::best(),
             dtype: DType::BF16,
-            #[cfg(feature = "hf")]
-            hf: hf::options(),
         }
     }
 
@@ -413,22 +390,23 @@ impl Decoder {
         weights: &Weights,
         layer: impl Fn(usize, &str) -> Result<Box<dyn Layer>>,
     ) -> Result<Self> {
-        let table = [sizes.vocabulary, sizes.hidden];
-        let embedding = weights.tensor("model.embed_tokens.weight", &table)?;
+        let (vocabulary, hidden) = (sizes.vocabulary, sizes.hidden);
+        let table = [vocabulary, hidden];
+        let (embedding, same) = weights.embedding("model.embed_tokens", table)?;
         let head = if sizes.tied {
             // Some files have a second copy.
             weights.ignore("lm_head.weight");
-            embedding.clone()
+            same
         } else {
-            weights.tensor("lm_head.weight", &table)?
+            weights.linear("lm_head", vocabulary, hidden, false)?
         };
         let layer = |index| layer(index, &format!("model.layers.{index}"));
         Ok(Self {
-            embedding: Embedding::new(embedding),
+            embedding,
             extra: None,
             layers: (0..sizes.layers).map(layer).collect::<Result<_>>()?,
             norm: weights.rms_norm("model.norm", sizes.hidden, sizes.norm)?,
-            head: Linear::new(head, None),
+            head,
             factors: sizes.factors,
             device: weights.device().clone(),
             vocabulary: sizes.vocabulary,

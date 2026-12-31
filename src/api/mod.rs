@@ -11,7 +11,7 @@ use tokenizer::Tokenizer;
 
 use self::settings::Settings;
 use crate::{
-    Decoder, Engine, EngineOptions, Error, Options, Result,
+    Decoder, Engine, EngineOptions, Error, Options, Result, catalog,
     chat::{Format, Messages, Template},
     models,
 };
@@ -53,16 +53,15 @@ impl ModelOptions {
         self
     }
 
-    /// Settings for downloads, such as the folder of the cache.
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
-    pub fn hf(mut self, options: hf::Options) -> Self {
-        self.decoder = self.decoder.hf(options);
-        self
+    /// See [`Model::open`].
+    pub fn open(&self, name: &str) -> Result<Model> {
+        let files = catalog::files(name)?;
+        self.open_files(files.folder, files.weights.as_deref())
     }
 
-    /// Opens a model folder, as published on Hugging Face.
-    pub fn open(&self, folder: impl AsRef<Path>) -> Result<Model> {
+    /// See [`Options::open_files`].
+    #[doc(hidden)]
+    pub fn open_files(&self, folder: impl AsRef<Path>, weights: Option<&Path>) -> Result<Model> {
         let folder = folder.as_ref();
         // The weights take the longest, so mistakes in small files show up before.
         let kind = models::kind(folder)?;
@@ -70,7 +69,9 @@ impl ModelOptions {
         let template = Template::open(folder)?;
         let tokenizer = Tokenizer::open(folder)?;
         let format = (kind.format)(&tokenizer);
-        let engine = self.engine.start(self.decoder.open(folder)?)?;
+        let engine = self
+            .engine
+            .start(self.decoder.open_files(folder, weights)?)?;
         Ok(Model(Arc::new(Parts {
             engine,
             tokenizer,
@@ -78,13 +79,6 @@ impl ModelOptions {
             format,
             settings,
         })))
-    }
-
-    /// See [`Model::from_hf`].
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
-    pub fn from_hf(&self, name: &str) -> Result<Model> {
-        self.open(self.decoder.fetch(name)?)
     }
 }
 
@@ -94,7 +88,7 @@ impl ModelOptions {
 /// use llm::Model;
 ///
 /// # fn main() -> llm::Result<()> {
-/// let model = Model::open("models/Qwen3-0.6B")?;
+/// let model = Model::open("qwen3.5:4b")?;
 /// let reply = model.chat("Why is the sky blue?").wait()?;
 /// println!("{}", reply.text());
 /// # Ok(())
@@ -115,18 +109,12 @@ struct Parts {
 }
 
 impl Model {
-    /// Opens a model folder, as published on Hugging Face. It runs on the first GPU,
-    /// or else on the CPU.
-    pub fn open(folder: impl AsRef<Path>) -> Result<Self> {
-        Self::options().open(folder)
-    }
-
-    /// Opens a model by its name on Hugging Face, and downloads it the first time. See
-    /// [`Decoder::from_hf`].
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
-    pub fn from_hf(name: &str) -> Result<Self> {
-        Self::options().from_hf(name)
+    /// Opens a model by its name in the [list](crate::catalog), such as `qwen3.5:4b`. It runs
+    /// on the first GPU, or else on the CPU.
+    ///
+    /// The model has to be on this computer. [`llm::download`](crate::download) gets it.
+    pub fn open(name: &str) -> Result<Self> {
+        Self::options().open(name)
     }
 
     /// Chooses the device, the memory and other settings before opening.
@@ -159,6 +147,12 @@ impl Model {
     /// Runs requests with token numbers instead of text.
     pub fn engine(&self) -> &Engine {
         &self.0.engine
+    }
+
+    /// Whether it has a chat template. Without one, [`chat`](Self::chat) is an error, and only
+    /// [`complete`](Self::complete) works.
+    pub fn can_chat(&self) -> bool {
+        self.0.template.is_some()
     }
 
     fn template(&self) -> Result<&Template> {

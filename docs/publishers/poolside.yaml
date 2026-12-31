@@ -1,47 +1,53 @@
 publisher: Poolside
 accounts: [poolside]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Laguna-S-2.1
-    page: poolside/Laguna-S-2.1
+  - name: laguna-s2.1:118b
     added: 2026-07-13
     type: laguna
     parameters: 118B
     context: 1048576
     experts: 256
     layers: [full_attention, sliding_attention]
-    weights: [BF16, GGUF, INT4, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/poolside/Laguna-S-2.1/tree/0f573140834b11cfac0c2af97a101a7a69a13e22
+      fp8: https://huggingface.co/poolside/Laguna-S-2.1-FP8/tree/06d71e91db70a11b08ee6a09c3c4818c85a61953
+      q4_k_m: https://huggingface.co/poolside/Laguna-S-2.1-GGUF/blob/19036076775e9ba6758595f78af99cb976ef8ff0/laguna-s-2.1-Q4_K_M.gguf
 
-  - name: Laguna-XS-2.1
-    page: poolside/Laguna-XS-2.1
+  - name: laguna-xs2.1:33b
     added: 2026-06-20
     type: laguna
     parameters: 33.4B
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
-    weights: [BF16, GGUF, INT4, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/poolside/Laguna-XS-2.1/tree/c5f36269bbdbd3f27fddc9a9f9dbae0cf2cf57db
+      fp8: https://huggingface.co/poolside/Laguna-XS-2.1-FP8/tree/3fd8184a5b76f8788b525c1ac6c820f7314c456e
+      q4_k_m: https://huggingface.co/poolside/Laguna-XS-2.1-GGUF/blob/1a37c0a5fb8c7a18e6106decb6be6327d1b63fa6/Laguna-XS-2.1-Q4_K_M.gguf
 
-  - name: Laguna-M.1
-    page: poolside/Laguna-M.1
+  - name: laguna-m.1:226b
     added: 2026-06-15
     type: laguna
     parameters: 226B
     context: 262144
     experts: 256
-    weights: [BF16, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/poolside/Laguna-M.1/tree/2bf8a4ab6d2e8e1e0d92a41318532a0fee1640d6
+      fp8: https://huggingface.co/poolside/Laguna-M.1-FP8/tree/3732a656e6f0bf09f90250518d8de9c8e5c54f12
 
-  - name: Laguna-XS.2
-    page: poolside/Laguna-XS.2
+  - name: laguna-xs.2:33b
     added: 2026-04-23
     type: laguna
     parameters: 33.4B
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
-    weights: [BF16, INT4, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/poolside/Laguna-XS.2/tree/a397bde04501591d0ac3d74a5d9d0a4ec298ffb8
+      fp8: https://huggingface.co/poolside/Laguna-XS.2-FP8/tree/4120e635b8268cef2ef5102b8929cbd0ee6d5ee1

@@ -9,9 +9,18 @@ The lists try to be complete. A model is in them if it
 - is an **original** from the publisher, not a changed model of somebody else, and
 - writes **text,** one token after the other. It may also read pictures or sound.
 
-There is **one entry for each model and size.** The base model, the chat model, later
-updates with only a new date, and compressed copies are the same entry. Not in the lists
-are models for one special purpose, such as medicine or safety, and small experiments.
+There is **one entry for each model and size.** Later updates with only a new date are the
+same model. Smaller copies are its versions. Not in the lists are models for one special
+purpose, such as medicine or safety, and small experiments.
+
+**Instruct models come first.** Most models are released in two forms:
+
+- A **base** model, also called pretrained, only continues a text.
+- An **instruct** model was trained further to follow instructions and to chat. Names also say
+  `it` or `chat`.
+
+The list has the instruct model. A base model is there only if its publisher has no instruct
+model of it. Instruct models that somebody else made from it are other models.
 
 The lists are a map, not a promise. [MODELS.md](../MODELS.md) shows how close the results
 of the compared models are.
@@ -19,260 +28,317 @@ of the compared models are.
 ## What the files say
 
 ```yaml
-  - name: Qwen3.5-9B
-    page: Qwen/Qwen3.5-9B        # on Hugging Face
-    added: 2026-02-27            # when the page appeared
-    type: qwen3_5                # the name of its folder in src/models
-    parameters: 9.65B            # in the files, with parts for pictures and sound
-    context: 262144              # the most tokens, as in config.json
-    layers: [full_attention, linear_attention]
-    weights: [BF16, FP8]         # formats from the publisher
-    support: planned
+  - name: qwen3:8b               # our name
+    added: 2025-04-27            # when its page appeared on Hugging Face
+    type: qwen3                  # the name of its folder in src/models
+    parameters: 8.19B            # in the files, with parts for pictures and sound
+    context: 40960               # the most tokens, as in config.json
+    support: compared
+    versions:                    # the original first, each with an exact commit
+      bf16: https://huggingface.co/Qwen/Qwen3-8B/tree/b968826d9c46dd6066d109eabc6255188de91218
+      fp8: https://huggingface.co/Qwen/Qwen3-8B-FP8/tree/220b46e3b2180893580a4454f21f22d3ebb187d3
+      q4_k_m: https://huggingface.co/Qwen/Qwen3-8B-GGUF/blob/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q4_K_M.gguf
 ```
 
 | Support | Meaning |
 |---|---|
-| `compared` | Gives the same results as Transformers |
+| `compared` | At least one version gives the same results as Transformers |
 | `untested` | `llm` knows its type and all of its settings, but nobody has compared it |
 | `planned` | Does not open yet |
 
-Some entries have more: `experts` is their number in each layer, `gated` means that
-Hugging Face asks you to accept terms before a download, and `unknown_settings` are the
-reason why `llm` refuses a model although it has code for the type.
+Some entries have more: `experts` is their number in each layer, `layers` are the kinds of
+layers, `gated` means that Hugging Face asks you to accept terms before a download, and
+`unknown_settings` are the reason why `llm` refuses a model although it has code for the
+type. `page` is there instead of `versions` if the weights are only in files that can run
+code, such as `.bin`. `llm` does not read those.
 
-**Everything comes from the publisher's own files.** What they don't say is left out:
-`layers` is only there if `config.json` lists them. So a model without it can still have
-unusual layers.
+**Facts come from the publisher's own files.** What they don't say is left out: `layers` is
+only there if `config.json` lists them. So a model without it can still have unusual layers.
+
+## Names
+
+A model is `name:size`, and one version of it is `name:size@version`, such as
+`qwen3:8b@fp8`. The name follows from the official one:
+
+1. Leave out the account, use small letters, and split the rest at each `-`.
+2. Drop the words that do not tell models apart:
+   - `instruct`, `it`, `chat`, `sft`, `pt` and `nvidia`,
+   - dates, such as `2512` or `03-2025`,
+   - versions, such as `fp8`,
+   - the active size and the number of experts, such as `a3b`, or `17b-16e`.
+3. Take out the size. If there are several, it is the one closest to the number of
+   parameters. If there is none, it is that number: whole from 10 up, else with one decimal.
+4. Join a number to the word before it: `granite-4.2` is `granite4.2`.
+
+| Official | Ours |
+|---|---|
+| `Qwen/Qwen3.5-35B-A3B` | `qwen3.5:35b` |
+| `mistralai/Ministral-3-8B-Instruct-2512` | `ministral3:8b` |
+| `google/gemma-4-E2B-it` | `gemma4:e2b` |
+| `ibm-granite/granite-4.0-h-small` | `granite4.0-h-small:32b` |
+
+**No two models have the same name.** The tests check that, and that each name follows the rule.
+
+## Versions
+
+A model has at most three, one of each size:
+
+| Size | Version |
+|---|---|
+| Original | The largest from the publisher. Mostly `bf16`, sometimes `f32`, `fp8`, `mxfp4` or another one |
+| 8 bits | `fp8` from the publisher, else `q8_0` |
+| 4 bits | `q4_0` if the publisher trained the model for it, else `q4_k_m` |
+
+An original with 8 or 4 bits is also the version of that size. `q8_0`, `q4_0` and `q4_k_m` are GGUF
+files. They come from the publisher, or from unsloth if the publisher has none. Other formats
+are left out, because they repeat one of these sizes.
 
 ## Add a model
 
 ```sh
-python docs/publishers/facts.py Qwen/Qwen3.5-9B    # prints its entry
-UPDATE_DOCS=1 cargo test --test publishers          # checks the files, writes the overview
+python docs/publishers/facts.py Qwen/Qwen3-8B    # prints its entry
+UPDATE_DOCS=1 cargo test --test publishers        # checks the files, writes the overview
 ```
 
 <!-- written by tests/publishers.rs -->
 
-**354 models from 59 publishers:** 83 compared, 35 untested, 236 planned.
+**354 models from 59 publishers, in 725 versions:** 98 models compared, 37 untested, 219 planned.
 
 ## With code
 
-| Model | Type | Support |
-|---|---|---|
-| [Olmo-Hybrid-7B](https://huggingface.co/allenai/Olmo-Hybrid-Instruct-SFT-7B) | `olmo_hybrid` | compared |
-| [Olmo-3-7B](https://huggingface.co/allenai/Olmo-3-7B-Instruct) | `olmo3` | compared |
-| [OLMo-2-0425-1B](https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct) | `olmo2` | compared |
-| [OLMoE-1B-7B-0125](https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct) | `olmoe` | compared |
-| [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | `qwen3_5` | compared |
-| [Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B) | `qwen3_5` | compared |
-| [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) | `qwen3_5_moe` | compared |
-| [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | `qwen3_5` | compared |
-| [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) | `qwen3_5` | compared |
-| [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) | `qwen3_5` | compared |
-| [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | `qwen3_5` | compared |
-| [Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) | `qwen3_5_moe` | compared |
-| [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) | `qwen3_5` | compared |
-| [Qwen3-Coder-30B-A3B](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct) | `qwen3_moe` | compared |
-| [Qwen3-30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8) | `qwen3_moe` | compared |
-| [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B) | `qwen3` | compared |
-| [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B) | `qwen3` | compared |
-| [Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B) | `qwen3` | compared |
-| [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) | `qwen3` | compared |
-| [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) | `qwen3` | compared |
-| [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) | `qwen3` | compared |
-| [Seed-Coder-8B](https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct) | `llama` | compared |
-| [academic-ds-9B](https://huggingface.co/ByteDance-Seed/academic-ds-9B) | `deepseek_v3` | compared |
-| [gemma-4-E4B](https://huggingface.co/google/gemma-4-E4B-it) | `gemma4` | compared |
-| [gemma-4-E2B](https://huggingface.co/google/gemma-4-E2B-it) | `gemma4` | compared |
-| [granite-4.2-8b](https://huggingface.co/ibm-granite/granite-4.2-8b) | `granite` | compared |
-| [granite-4.2-3b](https://huggingface.co/ibm-granite/granite-4.2-3b) | `granite` | compared |
-| [granite-4.2-30b](https://huggingface.co/ibm-granite/granite-4.2-30b) | `granite` | compared |
-| [granite-swash-3b-a600m](https://huggingface.co/ibm-granite/granite-swash-3b-a600m) | `granitemoe_swa` | compared |
-| [granite-swash-2b](https://huggingface.co/ibm-granite/granite-swash-2b) | `granite_swa` | compared |
-| [granite-4.1-8b](https://huggingface.co/ibm-granite/granite-4.1-8b) | `granite` | compared |
-| [granite-4.1-3b](https://huggingface.co/ibm-granite/granite-4.1-3b) | `granite` | compared |
-| [granite-4.1-30b](https://huggingface.co/ibm-granite/granite-4.1-30b) | `granite` | compared |
-| [granite-4.0-h-350m](https://huggingface.co/ibm-granite/granite-4.0-h-350m) | `granitemoehybrid` | compared |
-| [granite-4.0-h-1b](https://huggingface.co/ibm-granite/granite-4.0-h-1b) | `granitemoehybrid` | compared |
-| [granite-4.0-350m](https://huggingface.co/ibm-granite/granite-4.0-350m) | `granitemoehybrid` | compared |
-| [granite-4.0-1b](https://huggingface.co/ibm-granite/granite-4.0-1b) | `granitemoehybrid` | compared |
-| [granite-4.0-micro](https://huggingface.co/ibm-granite/granite-4.0-micro) | `granitemoehybrid` | compared |
-| [granite-4.0-h-tiny](https://huggingface.co/ibm-granite/granite-4.0-h-tiny) | `granitemoehybrid` | compared |
-| [granite-4.0-h-small](https://huggingface.co/ibm-granite/granite-4.0-h-small) | `granitemoehybrid` | compared |
-| [granite-4.0-h-micro](https://huggingface.co/ibm-granite/granite-4.0-h-micro) | `granitemoehybrid` | compared |
-| [granite-3.3-8b](https://huggingface.co/ibm-granite/granite-3.3-8b-instruct) | `granite` | compared |
-| [granite-3.3-2b](https://huggingface.co/ibm-granite/granite-3.3-2b-instruct) | `granite` | compared |
-| [granite-3.2-8b](https://huggingface.co/ibm-granite/granite-3.2-8b-instruct) | `granite` | compared |
-| [granite-3.2-2b](https://huggingface.co/ibm-granite/granite-3.2-2b-instruct) | `granite` | compared |
-| [kanana-2-3b](https://huggingface.co/kakaocorp/kanana-2-3b-instruct) | `qwen3` | compared |
-| [kanana-1.5-8b](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505) | `llama` | compared |
-| [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) | `lfm3` | compared |
-| [LFM2.5-24B-A2B](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B) | `lfm2_moe` | compared |
-| [LFM2.5-2.6B](https://huggingface.co/LiquidAI/LFM2.5-2.6B) | `lfm2` | compared |
-| [LFM2.5-230M](https://huggingface.co/LiquidAI/LFM2.5-230M) | `lfm2` | compared |
-| [LFM2.5-8B-A1B](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B) | `lfm2_moe` | compared |
-| [LFM2.5-350M](https://huggingface.co/LiquidAI/LFM2.5-350M) | `lfm2` | compared |
-| [LFM2.5-1.2B](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct) | `lfm2` | compared |
-| [LFM2-8B-A1B](https://huggingface.co/LiquidAI/LFM2-8B-A1B) | `lfm2_moe` | compared |
-| [LFM2-2.6B](https://huggingface.co/LiquidAI/LFM2-2.6B) | `lfm2` | compared |
-| [LFM2-700M](https://huggingface.co/LiquidAI/LFM2-700M) | `lfm2` | compared |
-| [LFM2-350M](https://huggingface.co/LiquidAI/LFM2-350M) | `lfm2` | compared |
-| [LFM2-1.2B](https://huggingface.co/LiquidAI/LFM2-1.2B) | `lfm2` | compared |
-| [Devstral-Small-2-24B](https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512) | `ministral3` | compared |
-| [Ministral-3-8B](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512) | `ministral3` | compared |
-| [Ministral-3-3B](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512) | `ministral3` | compared |
-| [Ministral-3-14B](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512) | `ministral3` | compared |
-| [Nanbeige4.1-3B](https://huggingface.co/Nanbeige/Nanbeige4.1-3B) | `llama` | compared |
-| [Nanbeige4-3B](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511) | `llama` | compared |
-| [Nemotron-3-Nano-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16) | `nemotron_h` | compared |
-| [Nemotron-3-Nano-30B-A3B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16) | `nemotron_h` | compared |
-| [Nemotron-Nano-9B-v2](https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2) | `nemotron_h` | compared |
-| [gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) | `gpt_oss` | compared |
-| [MiniCPM5-2B](https://huggingface.co/openbmb/MiniCPM5-2B) | `llama` | compared |
-| [MiniCPM5-1B](https://huggingface.co/openbmb/MiniCPM5-1B) | `llama` | compared |
-| [GigaChat3.1-10B-A1.8B](https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-bf16) | `deepseek_v3` | compared |
-| [A.X-3.1-Light](https://huggingface.co/skt/A.X-3.1-Light) | `llama` | compared |
-| [Falcon-H1-Tiny-90M](https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct) | `falcon_h1` | compared |
-| [Falcon-H1-7B](https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct) | `falcon_h1` | compared |
-| [Falcon-H1-3B](https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct) | `falcon_h1` | compared |
-| [Falcon-H1-1.5B-Deep](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct) | `falcon_h1` | compared |
-| [Falcon-H1-1.5B](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct) | `falcon_h1` | compared |
-| [Falcon-H1-0.5B](https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct) | `falcon_h1` | compared |
-| [Tri-7B](https://huggingface.co/trillionlabs/Tri-7B) | `llama` | compared |
-| [Tri-1.9B](https://huggingface.co/trillionlabs/Tri-1.9B-Base) | `llama` | compared |
-| [Tri-0.5B](https://huggingface.co/trillionlabs/Tri-0.5B-Base) | `llama` | compared |
-| [YandexGPT-5-Lite-8B](https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct) | `llama` | compared |
-| [Olmo-3.1-32B](https://huggingface.co/allenai/Olmo-3.1-32B-Instruct) | `olmo3` | untested |
-| [FlexOlmo-7x7B-1T](https://huggingface.co/allenai/FlexOlmo-7x7B-1T) | `flex_olmo` | untested |
-| [OLMo-2-0325-32B](https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct) | `olmo2` | untested |
-| [Qwen3.8-2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B) | `qwen3_5_moe` | untested |
-| [Qwen3.5-122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B) | `qwen3_5_moe` | untested |
-| [Qwen3.5-397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B) | `qwen3_5_moe` | untested |
-| [Qwen3-Coder-Next](https://huggingface.co/Qwen/Qwen3-Coder-Next) | `qwen3_next` | untested |
-| [Qwen3-Next-80B-A3B](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct) | `qwen3_next` | untested |
-| [Qwen3-Coder-480B-A35B](https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct) | `qwen3_moe` | untested |
-| [Qwen3-235B-A22B](https://huggingface.co/Qwen/Qwen3-235B-A22B) | `qwen3_moe` | untested |
-| [QwQ-32B](https://huggingface.co/Qwen/QwQ-32B) | `qwen2` | untested |
-| [DeepSeek-V3.1](https://huggingface.co/deepseek-ai/DeepSeek-V3.1) | `deepseek_v3` | untested |
-| [DeepSeek-V3-0324](https://huggingface.co/deepseek-ai/DeepSeek-V3-0324) | `deepseek_v3` | untested |
-| [DeepSeek-R1](https://huggingface.co/deepseek-ai/DeepSeek-R1) | `deepseek_v3` | untested |
-| [gemma-4-12B](https://huggingface.co/google/gemma-4-12B-it) | `gemma4_unified` | untested |
-| [gemma-4-31B](https://huggingface.co/google/gemma-4-31B-it) | `gemma4` | untested |
-| [gemma-4-26B-A4B](https://huggingface.co/google/gemma-4-26B-A4B-it) | `gemma4` | untested |
-| [K2-V2](https://huggingface.co/IFM/K2-V2-Instruct) | `llama` | untested |
-| [kanana-2-30b-a3b](https://huggingface.co/kakaocorp/kanana-2-30b-a3b-instruct-2601) | `deepseek_v3` | untested |
-| [kanana-1.5-2.1b](https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505) | `llama` | untested |
-| [LFM2-24B-A2B](https://huggingface.co/LiquidAI/LFM2-24B-A2B) | `lfm2_moe` | untested |
-| [Mistral-Medium-3.5-128B](https://huggingface.co/mistralai/Mistral-Medium-3.5-128B) | `ministral3` | untested |
-| [Devstral-2-123B](https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512) | `ministral3` | untested |
-| [Magistral-Small](https://huggingface.co/mistralai/Magistral-Small-2509) | `mistral` | untested |
-| [Mistral-Small-3.2-24B](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506) | `mistral` | untested |
-| [Mistral-Small-3.1-24B](https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503) | `mistral` | untested |
-| [Mistral-Small-3-24B](https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501) | `mistral` | untested |
-| [Moonlight-16B-A3B](https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct) | `deepseek_v3` | untested |
-| [Nemotron-3.5-Lightning-30B-A3B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16) | `nemotron_h` | untested |
-| [Nemotron-3-Ultra-550B-A55B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16) | `nemotron_h` | untested |
-| [Nemotron-3-Super-120B-A12B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16) | `nemotron_h` | untested |
-| [gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b) | `gpt_oss` | untested |
-| [GigaChat3.1-702B-A36B](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-bf16) | `deepseek_v3` | untested |
-| [A.X-3.1](https://huggingface.co/skt/A.X-3.1) | `llama` | untested |
-| [Falcon-H1-34B](https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct) | `falcon_h1` | untested |
+The versions in bold were compared. The others were only checked with a short question, or not at all.
+
+| Model | Versions | Type | Support |
+|---|---|---|---|
+| `olmo-hybrid:7b` | **[`bf16`](https://huggingface.co/allenai/Olmo-Hybrid-Instruct-SFT-7B/tree/15ec262d91de5a2729e445a1c190c17573239a8a)** | `olmo_hybrid` | compared |
+| `olmo3:7b` | **[`bf16`](https://huggingface.co/allenai/Olmo-3-7B-Instruct/tree/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc)**, [`q8_0`](https://huggingface.co/unsloth/Olmo-3-7B-Instruct-GGUF/blob/a2a9ae53f5a95087616b3f45ca96e9d2631344ee/Olmo-3-7B-Instruct-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Olmo-3-7B-Instruct-GGUF/blob/a2a9ae53f5a95087616b3f45ca96e9d2631344ee/Olmo-3-7B-Instruct-Q4_K_M.gguf) (unsloth) | `olmo3` | compared |
+| `olmo2:1b` | **[`bf16`](https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct/tree/48d788eca847d4d7548f375ad03d3c9312f6139e)**, [`q8_0`](https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct-GGUF/blob/62f8c199538474c3e33ed5d7e0580abd66686a27/OLMo-2-0425-1B-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct-GGUF/blob/62f8c199538474c3e33ed5d7e0580abd66686a27/OLMo-2-0425-1B-Instruct-Q4_K_M.gguf) | `olmo2` | compared |
+| `olmoe:7b` | **[`bf16`](https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct/tree/b89a7c4bc24fb9e55ce2543c9458ce0ca5c4650e)**, [`q8_0`](https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct-GGUF/blob/2ac1d27317927518c9ef7bd99f91f3f1e4ee288d/OLMoE-1B-7B-0125-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/allenai/OLMoE-1B-7B-0125-Instruct-GGUF/blob/2ac1d27317927518c9ef7bd99f91f3f1e4ee288d/OLMoE-1B-7B-0125-Instruct-Q4_K_M.gguf) | `olmoe` | compared |
+| `qwen3.8:27b` | [`bf16`](https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0), **[`fp8`](https://huggingface.co/Qwen/Qwen3.8-27B-FP8/tree/c3a462cc3d38cf351f3b26cbd763469eeb74ef81)** | `qwen3_5` | compared |
+| `qwen3.6:27b` | [`bf16`](https://huggingface.co/Qwen/Qwen3.6-27B/tree/1cda14dd71a3f47115850eb790f416f165da1cb5), **[`fp8`](https://huggingface.co/Qwen/Qwen3.6-27B-FP8/tree/a56219b8202864dc6d3e565be5ff1eea01f54cb4)**, [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/blob/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q4_K_M.gguf) (unsloth) | `qwen3_5` | compared |
+| `qwen3.6:35b` | [`bf16`](https://huggingface.co/Qwen/Qwen3.6-35B-A3B/tree/345d467b117d1fd5eda9b879a5988de9ae5f47a7), **[`fp8`](https://huggingface.co/Qwen/Qwen3.6-35B-A3B-FP8/tree/c653bba46dfa06e9658dcc0b0dc87fe4685f14a2)** | `qwen3_5_moe` | compared |
+| `qwen3.5:2b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc)**, [`q8_0`](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/blob/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf) (unsloth) | `qwen3_5` | compared |
+| `qwen3.5:0.8b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17)**, [`q8_0`](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/blob/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/blob/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf) (unsloth) | `qwen3_5` | compared |
+| `qwen3.5:9b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a)**, [`q8_0`](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/blob/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/blob/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf) (unsloth) | `qwen3_5` | compared |
+| `qwen3.5:4b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3.5-4B/tree/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)**, [`q8_0`](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf) (unsloth) | `qwen3_5` | compared |
+| `qwen3.5:35b` | [`bf16`](https://huggingface.co/Qwen/Qwen3.5-35B-A3B/tree/2508b2437e382c605eb0fc52b83f5545960f6b4a), **[`fp8`](https://huggingface.co/Qwen/Qwen3.5-35B-A3B-FP8/tree/9d1823d2dee688a6b25e77009dc727688c44936e)**, [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-35B-A3B-GGUF/blob/bc014a17be43adabd7066b7a86075ff935c6a4e2/Qwen3.5-35B-A3B-Q4_K_M.gguf) (unsloth) | `qwen3_5_moe` | compared |
+| `qwen3.5:27b` | [`bf16`](https://huggingface.co/Qwen/Qwen3.5-27B/tree/81a287ca484a5e71148f5beb7f367bb5286d70f9), **[`fp8`](https://huggingface.co/Qwen/Qwen3.5-27B-FP8/tree/97f5941bf617e31c5e237364a8602ce3f03a551a)**, [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/3221f178a6b842d04f1fb42f1c413534adcc0a6a/Qwen3.5-27B-Q4_K_M.gguf) (unsloth) | `qwen3_5` | compared |
+| `qwen3-coder:30b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/tree/b2cff646eb4bb1d68355c01b18ae02e7cf42d120), **[`fp8`](https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8/tree/dcaee4d4dfc5ee71ad501f01f530e5652438fde0)**, [`q4_k_m`](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF/blob/b17cb02dd882d5b6ab62fc777ad2995f19668350/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf) (unsloth) | `qwen3_moe` | compared |
+| `qwen3:30b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-30B-A3B/tree/ad44e777bcd18fa416d9da3bd8f70d33ebb85d39), **[`fp8`](https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8/tree/d206ba732169f29bb77fbf80fc2c4b81d4d30782)**, [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-30B-A3B-GGUF/blob/e4d4bafdfb96a411a163846265362aceb0b9c63a/Qwen3-30B-A3B-Q4_K_M.gguf) | `qwen3_moe` | compared |
+| `qwen3:8b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3-8B/tree/b968826d9c46dd6066d109eabc6255188de91218)**, [`fp8`](https://huggingface.co/Qwen/Qwen3-8B-FP8/tree/220b46e3b2180893580a4454f21f22d3ebb187d3), [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-8B-GGUF/blob/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q4_K_M.gguf) | `qwen3` | compared |
+| `qwen3:4b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3-4B/tree/1cfa9a7208912126459214e8b04321603b3df60c)**, [`fp8`](https://huggingface.co/Qwen/Qwen3-4B-FP8/tree/96b30dc13593a244a5e59e84687309f53c375cfa), [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf) | `qwen3` | compared |
+| `qwen3:32b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-32B/tree/9216db5781bf21249d130ec9da846c4624c16137), **[`fp8`](https://huggingface.co/Qwen/Qwen3-32B-FP8/tree/aa55da1ecc13d006e8b8e4f54579b1ea8c3db2df)**, [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-32B-GGUF/blob/938a7432affaec9157f883a87164e2646ae17555/Qwen3-32B-Q4_K_M.gguf) | `qwen3` | compared |
+| `qwen3:14b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-14B/tree/40c069824f4251a91eefaf281ebe4c544efd3e18), **[`fp8`](https://huggingface.co/Qwen/Qwen3-14B-FP8/tree/9a283b4a5efbc09ce247e0ae5b02b744739e525a)**, [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-14B-GGUF/blob/530227a7d994db8eca5ab5ced2fb692b614357fd/Qwen3-14B-Q4_K_M.gguf) | `qwen3` | compared |
+| `qwen3:1.7b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e)**, [`fp8`](https://huggingface.co/Qwen/Qwen3-1.7B-FP8/tree/1641e6c1b620b7ed7e8711b443990429a23b1b99), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/blob/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf) (unsloth) | `qwen3` | compared |
+| `qwen3:0.6b` | **[`bf16`](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca)**, [`fp8`](https://huggingface.co/Qwen/Qwen3-0.6B-FP8/tree/e5be08033360965ceca7b0ffd72d521a51331ce0), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/blob/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf) (unsloth) | `qwen3` | compared |
+| `afm:4.5b` | **[`bf16`](https://huggingface.co/arcee-ai/AFM-4.5B/tree/e84d19711eca5817c1608cb344d931bf05c966dd)**, [`q8_0`](https://huggingface.co/arcee-ai/AFM-4.5B-GGUF/blob/741fded55739927f94be7934a174c2bcfc751969/AFM-4.5B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/arcee-ai/AFM-4.5B-GGUF/blob/741fded55739927f94be7934a174c2bcfc751969/AFM-4.5B-Q4_K_M.gguf) | `arcee` | compared |
+| `ernie4.5:0.3b` | **[`bf16`](https://huggingface.co/baidu/ERNIE-4.5-0.3B-PT/tree/b565cf6caebdb7a1eadf00100857b1ed5e044f12)**, [`q8_0`](https://huggingface.co/unsloth/ERNIE-4.5-0.3B-PT-GGUF/blob/32b9743ef4cb56af53d71a6ab4b822d191ccb4fc/ERNIE-4.5-0.3B-PT-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/ERNIE-4.5-0.3B-PT-GGUF/blob/32b9743ef4cb56af53d71a6ab4b822d191ccb4fc/ERNIE-4.5-0.3B-PT-Q4_K_M.gguf) (unsloth) | `ernie4_5` | compared |
+| `seed-coder:8b` | **[`bf16`](https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct/tree/1c5af72afa21c22c9272a0b60a3a404195e88fcd)**, [`q8_0`](https://huggingface.co/unsloth/Seed-Coder-8B-Instruct-GGUF/blob/d94c768a507fc138c3b792b7a65a4db8938a0f15/Seed-Coder-8B-Instruct-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Seed-Coder-8B-Instruct-GGUF/blob/d94c768a507fc138c3b792b7a65a4db8938a0f15/Seed-Coder-8B-Instruct-Q4_K_M.gguf) (unsloth) | `llama` | compared |
+| `academic-ds:9b` | **[`bf16`](https://huggingface.co/ByteDance-Seed/academic-ds-9B/tree/2a205727f616995ad4aba57806f8e2d0d2f28743)** | `deepseek_v3` | compared |
+| `gemma4:e4b` | **[`bf16`](https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c)**, [`q8_0`](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/blob/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q8_0.gguf) (unsloth), [`q4_0`](https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/blob/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf) | `gemma4` | compared |
+| `gemma4:e2b` | **[`bf16`](https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37)**, [`q8_0`](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q8_0.gguf) (unsloth), [`q4_0`](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/blob/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf) | `gemma4` | compared |
+| `smollm3:3b` | **[`bf16`](https://huggingface.co/HuggingFaceTB/SmolLM3-3B/tree/fcdab600285a1a9288ed2b08a38e2499bb9cca79)**, [`q8_0`](https://huggingface.co/unsloth/SmolLM3-3B-GGUF/blob/a7bc17204c8a326d6bd6e466e076959eddae2025/SmolLM3-3B-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/SmolLM3-3B-GGUF/blob/a7bc17204c8a326d6bd6e466e076959eddae2025/SmolLM3-3B-Q4_K_M.gguf) (unsloth) | `smollm3` | compared |
+| `granite4.2:8b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.2-8b/tree/a7042144125ce5ae64f89610e8289647fc000b9a)**, [`fp8`](https://huggingface.co/ibm-granite/granite-4.2-8b-fp8/tree/6eb3735036ce2010f4ec8319820172a1c06508d7), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.2-8b-GGUF/blob/40810e10af3567962da08f06a982d795f4238bd5/granite-4.2-8b-Q4_K_M.gguf) | `granite` | compared |
+| `granite4.2:3b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.2-3b/tree/4e9c275e232f10211ec88644d106a1f6a1b60e06)**, [`fp8`](https://huggingface.co/ibm-granite/granite-4.2-3b-fp8/tree/579eab44700093cf415d70534060b653dc4d6b45), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF/blob/c40945d71cd90f249a56985e8155551a9188dc30/granite-4.2-3b-Q4_K_M.gguf) | `granite` | compared |
+| `granite4.2:30b` | [`bf16`](https://huggingface.co/ibm-granite/granite-4.2-30b/tree/9e668ce1c538387ef24d3644e9b0606647762636), **[`fp8`](https://huggingface.co/ibm-granite/granite-4.2-30b-fp8/tree/bee6d7463fd7064455f59ac480a3fcdcae5cb801)**, [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.2-30b-GGUF/blob/b9528693a048ec5dd5a93a5ffd08595e71aa66b7/granite-4.2-30b-Q4_K_M.gguf) | `granite` | compared |
+| `granite-swash:3b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-swash-3b-a600m/tree/568a94fcfeff42a8cab9ee2ffea89fde12071282)** | `granitemoe_swa` | compared |
+| `granite-swash:2b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-swash-2b/tree/af1e3227100b61088eead48389ab5409b5d0e39c)** | `granite_swa` | compared |
+| `granite4.1:8b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.1-8b/tree/1504002f650e656a0a3789d99574df12e3e94ed0)**, [`fp8`](https://huggingface.co/ibm-granite/granite-4.1-8b-fp8/tree/070021b3608433b6107a00733d561c9779b9937e), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.1-8b-GGUF/blob/865b82c2e7970d82e3731278c88c57ae7138359c/granite-4.1-8b-Q4_K_M.gguf) | `granite` | compared |
+| `granite4.1:3b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.1-3b/tree/c0650403e44e78ec0262dab1c90914c65b196c4e)**, [`fp8`](https://huggingface.co/ibm-granite/granite-4.1-3b-fp8/tree/cb2c6e010b2ab22a6f02b36a2751ca1ee6fc05f5), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.1-3b-GGUF/blob/ab4701481089b58a082ef63cc1cee738887293ff/granite-4.1-3b-Q4_K_M.gguf) | `granite` | compared |
+| `granite4.1:30b` | [`bf16`](https://huggingface.co/ibm-granite/granite-4.1-30b/tree/4fae6278f7132abf5e971f9de49ebbad09c54cce), **[`fp8`](https://huggingface.co/ibm-granite/granite-4.1-30b-fp8/tree/aa99937ea2b8acf605601a0789ad2daea26b4c7e)**, [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.1-30b-GGUF/blob/26a44ffe9923eea39af3ad811b56c9b0071e4347/granite-4.1-30b-Q4_K_M.gguf) | `granite` | compared |
+| `granite4.0-h:350m` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.0-h-350m/tree/3b17b717b8f2f5d305b0a92c1491e239aeda19c8)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-4.0-h-350m-GGUF/blob/ddc201ef6faff3b04a26f28055fe61cba9a8f9e7/granite-4.0-h-350m-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-h-350m-GGUF/blob/ddc201ef6faff3b04a26f28055fe61cba9a8f9e7/granite-4.0-h-350m-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite4.0-h:1b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.0-h-1b/tree/d18cca4c121edb87d022116d281ce212c9136f57)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-4.0-h-1b-GGUF/blob/408580999f394d67b425c1e99ae9fe4a540c9672/granite-4.0-h-1b-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-h-1b-GGUF/blob/408580999f394d67b425c1e99ae9fe4a540c9672/granite-4.0-h-1b-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite4.0:350m` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.0-350m/tree/bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/blob/e9eb7109c8415b16669bb0a2207c151babc4d18a/granite-4.0-350m-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/blob/e9eb7109c8415b16669bb0a2207c151babc4d18a/granite-4.0-350m-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite4.0:1b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.0-1b/tree/6a7381ba1f54d684ff508d991aeb7dc580157103)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/blob/638f3dd95f5183fadecdc7b57064b5f7eb6f8b87/granite-4.0-1b-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/blob/638f3dd95f5183fadecdc7b57064b5f7eb6f8b87/granite-4.0-1b-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite4.0-micro:3.4b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.0-micro/tree/56111ae135df9c53a78c99028e7bc24035a9e979)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF/blob/55cded3dcb8ab9f0fdd5373f4e960ffb7fda1c61/granite-4.0-micro-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF/blob/55cded3dcb8ab9f0fdd5373f4e960ffb7fda1c61/granite-4.0-micro-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite4.0-h-tiny:6.9b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.0-h-tiny/tree/791e0d3d28c86e106c9b6e0b4cecdee0375b6124)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-4.0-h-tiny-GGUF/blob/240a43d5efe7bdcfa4205b0019bb95e4cc6e5315/granite-4.0-h-tiny-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-h-tiny-GGUF/blob/240a43d5efe7bdcfa4205b0019bb95e4cc6e5315/granite-4.0-h-tiny-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite4.0-h-small:32b` | [`bf16`](https://huggingface.co/ibm-granite/granite-4.0-h-small/tree/b8c0982bab7fde4eb48110f5a069527c008fab39), **[`fp8`](https://huggingface.co/ibm-granite/granite-4.0-h-small-FP8/tree/9e3273d970f0dfb1425b755c12378d937762a3c2)**, [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-h-small-GGUF/blob/6522095069a86fc3186b8632850e4373dd850cac/granite-4.0-h-small-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite4.0-h-micro:3.2b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-4.0-h-micro/tree/d5f01a3ea75f088947be3aae039f4ad52837dfde)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-4.0-h-micro-GGUF/blob/4a3531463f3d8d2294ee6f629e2f691f15f8f5c3/granite-4.0-h-micro-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-4.0-h-micro-GGUF/blob/4a3531463f3d8d2294ee6f629e2f691f15f8f5c3/granite-4.0-h-micro-Q4_K_M.gguf) | `granitemoehybrid` | compared |
+| `granite3.3:8b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-3.3-8b-instruct/tree/51dd4bc2ade4059a6bd87649d68aa11e4fb2529b)**, [`fp8`](https://huggingface.co/ibm-granite/granite-3.3-8b-instruct-FP8/tree/4b5990b8d402a75febe0086abbf1e490af494e3d), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-3.3-8b-instruct-GGUF/blob/e40e9dd739c7be00fa965c16ce167088190ce114/granite-3.3-8b-instruct-Q4_K_M.gguf) | `granite` | compared |
+| `granite3.3:2b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-3.3-2b-instruct/tree/707f574c62054322f6b5b04b6d075f0a8f05e0f0)**, [`q8_0`](https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF/blob/7cdf86ccd1f1bb3491c9b7017b033f2e51367397/granite-3.3-2b-instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF/blob/7cdf86ccd1f1bb3491c9b7017b033f2e51367397/granite-3.3-2b-instruct-Q4_K_M.gguf) | `granite` | compared |
+| `granite3.2:8b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-3.2-8b-instruct/tree/610d8c6ee9c84ce51f6dfd7bc5c0215d95d49695)** | `granite` | compared |
+| `granite3.2:2b` | **[`bf16`](https://huggingface.co/ibm-granite/granite-3.2-2b-instruct/tree/641593c3b25bec0b1efe9f0f7d7a67f7243f86a3)** | `granite` | compared |
+| `kanana2:3b` | **[`bf16`](https://huggingface.co/kakaocorp/kanana-2-3b-instruct/tree/6a5d7889964c4c590299d16e309eabab1f73f8a9)** | `qwen3` | compared |
+| `kanana1.5:8b` | **[`bf16`](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505/tree/c963a5f4f6496c749f94064a20b33028b0db9f19)** | `llama` | compared |
+| `exaone4.0:1.2b` | **[`bf16`](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B/tree/3abf2810673c7c0778df64a73c2d52eab32d91c4)**, [`fp8`](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B-FP8/tree/7a81ddc21b34a54777679de80f2e159c588be076), [`q4_k_m`](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B-GGUF/blob/162446400ea4596377a3ce1d3ddffa32971af0a6/EXAONE-4.0-1.2B-Q4_K_M.gguf) | `exaone4` | compared |
+| `lfm3:1.7b` | **[`bf16`](https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5)**, [`fp8`](https://huggingface.co/LiquidAI/LFM3-1.7B-FP8/tree/874fec9c845b0cdcc06adf38ad3ec2bb910b9e13), [`q4_0`](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/blob/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf) | `lfm3` | compared |
+| `lfm2.5:24b` | [`bf16`](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/tree/4d5edc994e9146ba9c02985c126b1c5c10be758e), **[`fp8`](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-FP8/tree/f54bf39547fd5b7955abb9fe8d1b151e31fbbddb)**, [`q4_0`](https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/blob/d790f111166905bfb36a81e12a403701ac23a1ca/LFM2.5-24B-A2B-QAD-Q4_0.gguf) | `lfm2_moe` | compared |
+| `lfm2.5:2.6b` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2.5-2.6B/tree/3048f2902ed66200b45e63a9610e026785fc3607)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF/blob/e7caca5d835a3901a8e0d63e94009429bafafdfc/LFM2.5-2.6B-Q8_0.gguf), [`q4_0`](https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF/blob/e7caca5d835a3901a8e0d63e94009429bafafdfc/LFM2.5-2.6B-QAD-Q4_0.gguf) | `lfm2` | compared |
+| `lfm2.5:230m` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2.5-230M/tree/40cb2ad3b3044d5a41eee083a6103c8b523afa45)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF/blob/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-Q8_0.gguf), [`q4_0`](https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF/blob/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-QAD-Q4_0.gguf) | `lfm2` | compared |
+| `lfm2.5:8b` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B/tree/dd83f5cb02aa2938b66bba9a9998d38d0517c1f3)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/blob/49c14831707011e64d70b2ebd8462ba08d608434/LFM2.5-8B-A1B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/blob/49c14831707011e64d70b2ebd8462ba08d608434/LFM2.5-8B-A1B-Q4_K_M.gguf) | `lfm2_moe` | compared |
+| `lfm2.5:350m` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2.5-350M/tree/9921cd4d82c0e3986887aa4b376f9446729ef8a3)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q8_0.gguf), [`q4_0`](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf) | `lfm2` | compared |
+| `lfm2.5:1.2b` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q8_0.gguf), [`q4_0`](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf) | `lfm2` | compared |
+| `lfm2:8b` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2-8B-A1B/tree/7ed1404fdf502a5446c1b67d4fe1533158d6f2ad)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2-8B-A1B-GGUF/blob/145e98524a2ed11d35a45e0080febcee063749b6/LFM2-8B-A1B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/LiquidAI/LFM2-8B-A1B-GGUF/blob/145e98524a2ed11d35a45e0080febcee063749b6/LFM2-8B-A1B-Q4_K_M.gguf) | `lfm2_moe` | compared |
+| `lfm2:2.6b` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2-2.6B/tree/36ed799f7024ef169ba92ffe184821835e15cc66)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2-2.6B-GGUF/blob/a759abdc5955d4ca97763e5cb7ff3940589ba898/LFM2-2.6B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/LiquidAI/LFM2-2.6B-GGUF/blob/a759abdc5955d4ca97763e5cb7ff3940589ba898/LFM2-2.6B-Q4_K_M.gguf) | `lfm2` | compared |
+| `lfm2:700m` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2-700M/tree/86f49fc9a3800c3a325b7320bde179c318062583)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2-700M-GGUF/blob/fd39e80d7a5ac61494ffff577e61bbbfddbd0d02/LFM2-700M-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/LiquidAI/LFM2-700M-GGUF/blob/fd39e80d7a5ac61494ffff577e61bbbfddbd0d02/LFM2-700M-Q4_K_M.gguf) | `lfm2` | compared |
+| `lfm2:350m` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2-350M/tree/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2-350M-GGUF/blob/8fdc9d526b7ed346b19257551b05816c7912ecc2/LFM2-350M-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/LiquidAI/LFM2-350M-GGUF/blob/8fdc9d526b7ed346b19257551b05816c7912ecc2/LFM2-350M-Q4_K_M.gguf) | `lfm2` | compared |
+| `lfm2:1.2b` | **[`bf16`](https://huggingface.co/LiquidAI/LFM2-1.2B/tree/40f3da0d0164913923aee9462c23077868b816a3)**, [`q8_0`](https://huggingface.co/LiquidAI/LFM2-1.2B-GGUF/blob/5399e76c648f4eb8c053feb1ab747277dea5bf8b/LFM2-1.2B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/LiquidAI/LFM2-1.2B-GGUF/blob/5399e76c648f4eb8c053feb1ab747277dea5bf8b/LFM2-1.2B-Q4_K_M.gguf) | `lfm2` | compared |
+| `phi4-reasoning:15b` | **[`bf16`](https://huggingface.co/microsoft/Phi-4-reasoning/tree/1de18ec97600877ce63dbf60c73b998da99f0195)**, [`q8_0`](https://huggingface.co/unsloth/Phi-4-reasoning-GGUF/blob/4c494568ce4da7215fc0318e624210000c0b9604/phi-4-reasoning-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Phi-4-reasoning-GGUF/blob/4c494568ce4da7215fc0318e624210000c0b9604/phi-4-reasoning-Q4_K_M.gguf) (unsloth) | `phi3` | compared |
+| `phi4-mini:3.8b` | **[`bf16`](https://huggingface.co/microsoft/Phi-4-mini-instruct/tree/cfbefacb99257ffa30c83adab238a50856ac3083)**, [`q8_0`](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/blob/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct.Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/blob/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct-Q4_K_M.gguf) (unsloth) | `phi3` | compared |
+| `devstral-small2:24b` | **[`fp8`](https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/tree/d9ff3a2e073c5593f4d4fef4513eb067e862839f)**, [`q4_k_m`](https://huggingface.co/unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF/blob/6e458b8add42681bfd023de5eab93637694aaf82/Devstral-Small-2-24B-Instruct-2512-Q4_K_M.gguf) (unsloth) | `ministral3` | compared |
+| `ministral3:8b` | **[`bf16`](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16/tree/fb3313d27dd71163eb24636a1845883489b542f2)**, [`fp8`](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512/tree/d2ff65a33fc5f72d77a65a2bc366feefd44ca320), [`q4_k_m`](https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/blob/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf) | `ministral3` | compared |
+| `ministral3:3b` | **[`bf16`](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16/tree/ef287ce8b4b5f858eaf679e9d6402265beb8624f)**, [`fp8`](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512/tree/d07744a1b69c36ce86636d90ac03c7ca710d40d4), [`q4_k_m`](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/blob/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf) | `ministral3` | compared |
+| `ministral3:14b` | [`bf16`](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16/tree/e4cc03482199411cf0051723b3303e2c6a93c8b6), **[`fp8`](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512/tree/d5c22c88d8d86ab6a1eb7a0a804720a111810dee)**, [`q4_k_m`](https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/blob/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf) | `ministral3` | compared |
+| `nanbeige4.1:3b` | **[`bf16`](https://huggingface.co/Nanbeige/Nanbeige4.1-3B/tree/9c4555c37921c0982af8fffeee1e0a6e6b953c4f)** | `llama` | compared |
+| `nanbeige4-thinking:3b` | **[`bf16`](https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2511/tree/396a1fb7a5e1a87941b321b4da85bc510b424d00)** | `llama` | compared |
+| `nemotron3-nano:4b` | **[`bf16`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16/tree/dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f)**, [`fp8`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-FP8/tree/3fe6dab75665a93884214ad4b1b95cf02717d081), [`q4_k_m`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF/blob/ba223d14e45525f7fae81db77ea8cabeb2fc6c25/NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf) | `nemotron_h` | compared |
+| `nemotron3-nano:30b` | [`bf16`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/tree/bf77c3174f68ad409e1c2aa60daeb46e32d1c606), **[`fp8`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8/tree/9bee19446c0dfd01f356e10979d225b2a6621944)**, [`q4_k_m`](https://huggingface.co/unsloth/Nemotron-3-Nano-30B-A3B-GGUF/blob/9ad8b366c308f931b2a96b9306f0b41aef9cd405/Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf) (unsloth) | `nemotron_h` | compared |
+| `nemotron-nano-v2:9b` | **[`bf16`](https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2/tree/6533e8de2c68e4536bf7c411d7a3ce5734111476)**, [`fp8`](https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8/tree/8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0) | `nemotron_h` | compared |
+| `gpt-oss:20b` | **[`mxfp4`](https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee)** | `gpt_oss` | compared |
+| `minicpm5:2b` | **[`bf16`](https://huggingface.co/openbmb/MiniCPM5-2B/tree/d51d4c66ed6602a87bb6db31e61f0517e04cac22)**, [`q8_0`](https://huggingface.co/openbmb/MiniCPM5-2B-GGUF/blob/8ad02b786ab81e33d465e1c80562640c55ab2877/MiniCPM5-2B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/openbmb/MiniCPM5-2B-GGUF/blob/8ad02b786ab81e33d465e1c80562640c55ab2877/MiniCPM5-2B-Q4_K_M.gguf) | `llama` | compared |
+| `minicpm5:1b` | **[`bf16`](https://huggingface.co/openbmb/MiniCPM5-1B/tree/ac83f813ba7da263c51a9f3ec37c2072597e54af)**, [`q8_0`](https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/blob/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/blob/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q4_K_M.gguf) | `llama` | compared |
+| `gigachat3.1:10b` | **[`bf16`](https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-bf16/tree/189fff27a1dee68473960c3d5bca53e0e07a3191)**, **[`fp8`](https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B/tree/99ef74e635fb6bf2509ff52760818ea10e8f72c8)**, [`q4_k_m`](https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-GGUF/blob/97045b260251cfa86f5ad25638fa2dd074153446/GigaChat3.1-10B-A1.8B-q4_K_M.gguf) | `deepseek_v3` | compared |
+| `a.x3.1-light:7.3b` | **[`bf16`](https://huggingface.co/skt/A.X-3.1-Light/tree/9b41bb2406472634d8812c0b8931fa40fa9a6c3a)** | `llama` | compared |
+| `apertus-v1.1:1.5b` | **[`bf16`](https://huggingface.co/swiss-ai/Apertus-v1.1-1.5B-Instruct/tree/9e9d01154446a645d30f04174cf1515a38058be7)** | `apertus` | compared |
+| `apertus-v1.1:4b` | **[`bf16`](https://huggingface.co/swiss-ai/Apertus-v1.1-4B-Instruct/tree/0d004ae50a03fda815ff7a091a89ab0baec94f3d)** | `apertus` | compared |
+| `apertus-v1.1:0.5b` | **[`bf16`](https://huggingface.co/swiss-ai/Apertus-v1.1-0.5B-Instruct/tree/a140fd61fb57422c36a26301caea17edee799874)** | `apertus` | compared |
+| `apertus:8b` | **[`bf16`](https://huggingface.co/swiss-ai/Apertus-8B-Instruct-2509/tree/b946d40447b2b597999b9c86d44bee0b452c919f)**, [`q8_0`](https://huggingface.co/unsloth/Apertus-8B-Instruct-2509-GGUF/blob/61c32783830424ac7a6d0fd80d4166e29dbaee06/Apertus-8B-Instruct-2509-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Apertus-8B-Instruct-2509-GGUF/blob/61c32783830424ac7a6d0fd80d4166e29dbaee06/Apertus-8B-Instruct-2509-Q4_K_M.gguf) (unsloth) | `apertus` | compared |
+| `hunyuan:7b` | **[`bf16`](https://huggingface.co/tencent/Hunyuan-7B-Instruct/tree/6fd6ecb05e76589bc43b79f49e3619445c6b4593)**, [`fp8`](https://huggingface.co/tencent/Hunyuan-7B-Instruct-FP8/tree/812f642094151c8d7ce8812cff98e01c39586172) | `hunyuan_v1_dense` | compared |
+| `hunyuan:4b` | **[`bf16`](https://huggingface.co/tencent/Hunyuan-4B-Instruct/tree/167d1128f3f49ab2b644afe494428526309f12cb)**, [`fp8`](https://huggingface.co/tencent/Hunyuan-4B-Instruct-FP8/tree/6a0dc63464084dacf7604af64f66933da8149bad) | `hunyuan_v1_dense` | compared |
+| `hunyuan:1.8b` | **[`bf16`](https://huggingface.co/tencent/Hunyuan-1.8B-Instruct/tree/de940610ab5d45b4fedbd37e08444d0dc502837c)**, [`fp8`](https://huggingface.co/tencent/Hunyuan-1.8B-Instruct-FP8/tree/b5ee80f9b3dbb471af578b0573b21359a65933eb) | `hunyuan_v1_dense` | compared |
+| `hunyuan:0.5b` | **[`bf16`](https://huggingface.co/tencent/Hunyuan-0.5B-Instruct/tree/2359fb220c010e9d6d62c62d466f0eda179c2cf3)**, [`fp8`](https://huggingface.co/tencent/Hunyuan-0.5B-Instruct-FP8/tree/5735d418a5cea3ba75ac9e92ff22325f9fc3cb80) | `hunyuan_v1_dense` | compared |
+| `falcon-h1-tiny:90m` | **[`bf16`](https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct/tree/e6389502a0b12cd8da894b395ba5bf7436873b16)**, [`q8_0`](https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct-GGUF/blob/578d134817c19bc48991ccff9a14709d664261cc/Falcon-H1-Tiny-90M-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/tiiuae/Falcon-H1-Tiny-90M-Instruct-GGUF/blob/578d134817c19bc48991ccff9a14709d664261cc/Falcon-H1-Tiny-90M-Instruct-Q4_K_M.gguf) | `falcon_h1` | compared |
+| `falcon-h1:7b` | **[`bf16`](https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct/tree/41e72f27effbab80cd45b6e884688452253a3686)**, [`q8_0`](https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct-GGUF/blob/058c8c8f08e57da131ba5f070f9ff1280d141c39/Falcon-H1-7B-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/tiiuae/Falcon-H1-7B-Instruct-GGUF/blob/058c8c8f08e57da131ba5f070f9ff1280d141c39/Falcon-H1-7B-Instruct-Q4_K_M.gguf) | `falcon_h1` | compared |
+| `falcon-h1:3b` | **[`bf16`](https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct/tree/01087ec4c132d7f186908716b3530ea187f062a1)**, [`q8_0`](https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct-GGUF/blob/18cc9812739f6040f795ddf9d92c9da9a8551572/Falcon-H1-3B-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/tiiuae/Falcon-H1-3B-Instruct-GGUF/blob/18cc9812739f6040f795ddf9d92c9da9a8551572/Falcon-H1-3B-Instruct-Q4_K_M.gguf) | `falcon_h1` | compared |
+| `falcon-h1-deep:1.5b` | **[`bf16`](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct/tree/b6648636ddc906688974282de6e7a243395f5423)**, [`q8_0`](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct-GGUF/blob/57eee8dc2cd146d663e0031fbd39df97144f03bc/Falcon-H1-1.5B-Deep-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Deep-Instruct-GGUF/blob/57eee8dc2cd146d663e0031fbd39df97144f03bc/Falcon-H1-1.5B-Deep-Instruct-Q4_K_M.gguf) | `falcon_h1` | compared |
+| `falcon-h1:1.5b` | **[`bf16`](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct/tree/80ebc50d7799a440b96c93bb6686a3924a09b0cb)**, [`q8_0`](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct-GGUF/blob/0d3a6cfe25fb4eeab0153fb8623aac5b69d6bd0a/Falcon-H1-1.5B-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct-GGUF/blob/0d3a6cfe25fb4eeab0153fb8623aac5b69d6bd0a/Falcon-H1-1.5B-Instruct-Q4_K_M.gguf) | `falcon_h1` | compared |
+| `falcon-h1:0.5b` | **[`bf16`](https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct/tree/8f2587ca06bff78d8fa1adfccbe8c24d5f86b368)**, [`q8_0`](https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct-GGUF/blob/9bf0c2d4391cf4850aa62bfee1d8fe71afba8be2/Falcon-H1-0.5B-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct-GGUF/blob/9bf0c2d4391cf4850aa62bfee1d8fe71afba8be2/Falcon-H1-0.5B-Instruct-Q4_K_M.gguf) | `falcon_h1` | compared |
+| `tri:7b` | **[`f32`](https://huggingface.co/trillionlabs/Tri-7B/tree/94e2cc881102428ab9be3df2366a09ac928c2c82)** | `llama` | compared |
+| `tri-base:1.9b` | **[`bf16`](https://huggingface.co/trillionlabs/Tri-1.9B-Base/tree/08598ff6e3f2a00bd7fc7cd48eb3aa3d68424e4f)** | `llama` | compared |
+| `tri-base:0.5b` | **[`bf16`](https://huggingface.co/trillionlabs/Tri-0.5B-Base/tree/48b5dbae69295173c78089588f0d0e869ea0927e)** | `llama` | compared |
+| `yandexgpt5-lite:8b` | **[`f16`](https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct/tree/b556811768376b46c69caab60c4d1b69df9faaa1)**, [`q4_k_m`](https://huggingface.co/yandex/YandexGPT-5-Lite-8B-instruct-GGUF/blob/9fe287d2f512503046bb008aed350f2b4bbb903d/YandexGPT-5-Lite-8B-instruct-Q4_K_M.gguf) | `llama` | compared |
+| `glm4:9b` | **[`bf16`](https://huggingface.co/zai-org/GLM-4-9B-0414/tree/645b8482494e31b6b752272bf7f7f273ef0f3caf)**, [`q8_0`](https://huggingface.co/unsloth/GLM-4-9B-0414-GGUF/blob/40a17a0c8f24664ddd851dafd03935553c25a57e/GLM-4-9B-0414-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/GLM-4-9B-0414-GGUF/blob/40a17a0c8f24664ddd851dafd03935553c25a57e/GLM-4-9B-0414-Q4_K_M.gguf) (unsloth) | `glm4` | compared |
+| `olmo3.1:32b` | [`bf16`](https://huggingface.co/allenai/Olmo-3.1-32B-Instruct/tree/ac0587e4a7744a551c059d8cd17ba220bc940dae), [`q8_0`](https://huggingface.co/unsloth/Olmo-3.1-32B-Instruct-GGUF/blob/8560671d3678feb9071a684b7110b2df87b49473/Olmo-3.1-32B-Instruct-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Olmo-3.1-32B-Instruct-GGUF/blob/8560671d3678feb9071a684b7110b2df87b49473/Olmo-3.1-32B-Instruct-Q4_K_M.gguf) (unsloth) | `olmo3` | untested |
+| `flexolmo:7x7b` | [`f32`](https://huggingface.co/allenai/FlexOlmo-7x7B-1T/tree/0dabfa2e5fd7d8c4bec7e3d3b1a05608255fb096) | `flex_olmo` | untested |
+| `olmo2:32b` | [`bf16`](https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct/tree/6be039a1d9a088cf7f1b835cf1f570d0eac956f8), [`q8_0`](https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct-GGUF/blob/66b39389b9c7839798fb4c9b85c849f194ad8c67/OLMo-2-0325-32B-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/unsloth/OLMo-2-0325-32B-Instruct-GGUF/blob/c10a156f8a43b8f175c306dc5e341281eb2f7cf0/OLMo-2-0325-32B-Instruct-Q4_K_M.gguf) (unsloth) | `olmo2` | untested |
+| `qwen3.8:2.4t` | [`bf16`](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B/tree/4f885e51d6bbfee5866446d56d3f96f336c39723), [`fp8`](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B-FP8/tree/20eb193648df645e73f4572dbf53df50cb4d9fdd) | `qwen3_5_moe` | untested |
+| `qwen3.5:122b` | [`bf16`](https://huggingface.co/Qwen/Qwen3.5-122B-A10B/tree/dc4d348443bc740c68e2d77492492c11606384d5), [`fp8`](https://huggingface.co/Qwen/Qwen3.5-122B-A10B-FP8/tree/a099dee70ccfcd8d5dda56aaa0b60cb8ecadabc9), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-122B-A10B-GGUF/blob/51eab4d59d53f573fb9206cb3ce613f1d0aa392b/Q4_K_M/Qwen3.5-122B-A10B-Q4_K_M-00001-of-00003.gguf) (unsloth) | `qwen3_5_moe` | untested |
+| `qwen3.5:397b` | [`bf16`](https://huggingface.co/Qwen/Qwen3.5-397B-A17B/tree/8472618112abcbd45acbcdc58436aff4233c23f7), [`fp8`](https://huggingface.co/Qwen/Qwen3.5-397B-A17B-FP8/tree/ea5b4f81096f3901c91dea97f81324302495781d), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3.5-397B-A17B-GGUF/blob/da33c16fa4440f831149fcf53b98a22bc07785e5/Q4_K_M/Qwen3.5-397B-A17B-Q4_K_M-00001-of-00006.gguf) (unsloth) | `qwen3_5_moe` | untested |
+| `qwen3-coder-next:80b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-Coder-Next/tree/a7fbcb5c0e12d62a448eaa0e260346bf5dcc0feb), [`fp8`](https://huggingface.co/Qwen/Qwen3-Coder-Next-FP8/tree/da6e2ed27304dd39abadd9c82ef50e8de67bdd4c), [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-Coder-Next-GGUF/blob/b82fb7382639d97b38fa7672e526c760c2fb358e/Qwen3-Coder-Next-Q4_K_M/Qwen3-Coder-Next-Q4_K_M-00001-of-00004.gguf) | `qwen3_next` | untested |
+| `qwen3-next:80b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/tree/9c7f2fbe84465e40164a94cc16cd30b6999b0cc7), [`fp8`](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct-FP8/tree/c5f5f263bdd5cc134092897864e8905d8fe7b928), [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct-GGUF/blob/4c8630cf7af926a9c5095cb4bbbbc65d36e20f77/Qwen3-Next-80B-A3B-Instruct-Q4_K_M.gguf) | `qwen3_next` | untested |
+| `qwen3-coder:480b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct/tree/9d90cf8fca1bf7b7acca42d3fc9ae694a2194069), [`fp8`](https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8/tree/003f183a92fbe5b9a8325aaa8b2ae797c91dd90f), [`q4_k_m`](https://huggingface.co/unsloth/Qwen3-Coder-480B-A35B-Instruct-GGUF/blob/b86deeefd82f1a3374c5536dfc1dd0ce27ac092d/Q4_K_M/Qwen3-Coder-480B-A35B-Instruct-Q4_K_M-00001-of-00006.gguf) (unsloth) | `qwen3_moe` | untested |
+| `qwen3:235b` | [`bf16`](https://huggingface.co/Qwen/Qwen3-235B-A22B/tree/8efa61729e24bd65b1d152b5ab5409052aa80e65), [`fp8`](https://huggingface.co/Qwen/Qwen3-235B-A22B-FP8/tree/39eb2b067ea6b8e3e1dd97d3cd0c7ffeaf3e1a35), [`q4_k_m`](https://huggingface.co/Qwen/Qwen3-235B-A22B-GGUF/blob/211e807ecd6d37446a747409108783e39a04e80f/Q4_K_M/Qwen3-235B-A22B-Q4_K_M-00001-of-00005.gguf) | `qwen3_moe` | untested |
+| `qwq:32b` | [`bf16`](https://huggingface.co/Qwen/QwQ-32B/tree/976055f8c83f394f35dbd3ab09a285a984907bd0), [`q8_0`](https://huggingface.co/Qwen/QwQ-32B-GGUF/blob/8728e66249190b78dee8404869827328527f6b3b/qwq-32b-q8_0.gguf), [`q4_k_m`](https://huggingface.co/Qwen/QwQ-32B-GGUF/blob/8728e66249190b78dee8404869827328527f6b3b/qwq-32b-q4_k_m.gguf) | `qwen2` | untested |
+| `deepseek-v3.1:684b` | [`fp8`](https://huggingface.co/deepseek-ai/DeepSeek-V3.1/tree/c0781d039fb7a1ba2abc4add0bdc293e92d2b8db), [`q4_k_m`](https://huggingface.co/unsloth/DeepSeek-V3.1-GGUF/blob/feb73effeee56ec0e5733a38c825d8fec1d76314/Q4_K_M/DeepSeek-V3.1-Q4_K_M-00001-of-00009.gguf) (unsloth) | `deepseek_v3` | untested |
+| `deepseek-v3:684b` | [`fp8`](https://huggingface.co/deepseek-ai/DeepSeek-V3-0324/tree/e9b33add76883f293d6bf61f6bd89b497e80e335), [`q4_k_m`](https://huggingface.co/unsloth/DeepSeek-V3-0324-GGUF/blob/522a005de381512eeb3e22aff4232335431f7303/Q4_K_M/DeepSeek-V3-0324-Q4_K_M-00001-of-00009.gguf) (unsloth) | `deepseek_v3` | untested |
+| `deepseek-r1:684b` | [`fp8`](https://huggingface.co/deepseek-ai/DeepSeek-R1/tree/56d4cbbb4d29f4355bab4b9a39ccb717a14ad5ad), [`q4_k_m`](https://huggingface.co/unsloth/DeepSeek-R1-GGUF/blob/4dab99fdb3fea560e5a402b49c6ef11e025321a8/DeepSeek-R1-Q4_K_M/DeepSeek-R1-Q4_K_M-00001-of-00009.gguf) (unsloth) | `deepseek_v3` | untested |
+| `gemma4:12b` | [`bf16`](https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b231474fa7212dbb48a762566c2b255d), [`q8_0`](https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/blob/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q8_0.gguf) (unsloth), [`q4_0`](https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/blob/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf) | `gemma4_unified` | untested |
+| `gemma4:31b` | [`bf16`](https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475), [`q8_0`](https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/blob/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q8_0.gguf) (unsloth), [`q4_0`](https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf/blob/59dde24573e7e61570dba08b18a2e1fe246955ed/gemma-4-31B_q4_0-it.gguf) | `gemma4` | untested |
+| `gemma4:26b` | [`bf16`](https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52), [`q8_0`](https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/blob/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-Q8_0.gguf) (unsloth), [`q4_0`](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/blob/d1c082be9cf3c8a514acf63b8761f4b41935842e/gemma-4-26B_q4_0-it.gguf) | `gemma4` | untested |
+| `kanana2:30b` | [`bf16`](https://huggingface.co/kakaocorp/kanana-2-30b-a3b-instruct-2601/tree/4a781fe5027da4af8d8208cb21bc5108b913bb62) | `deepseek_v3` | untested |
+| `kanana1.5:2.1b` | [`bf16`](https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505/tree/7df4bc35ccd610e451809d7106e1c3cf82bfd44c) | `llama` | untested |
+| `exaone4.0:32b` | [`bf16`](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B/tree/a1d54d1c148c30881ed27e035b650da489b51b92), [`fp8`](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B-FP8/tree/6a5e41ceba603b47b593cffa1dae8b70947bc819), [`q4_k_m`](https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B-GGUF/blob/b390c77d8be64849356ff7bc6213c8049b5a34b2/EXAONE-4.0-32B-Q4_K_M.gguf) | `exaone4` | untested |
+| `lfm2:24b` | [`bf16`](https://huggingface.co/LiquidAI/LFM2-24B-A2B/tree/20052c41d2a7ccca3d5325331dd54de0c4d9021e), [`q8_0`](https://huggingface.co/LiquidAI/LFM2-24B-A2B-GGUF/blob/6247d03b87c27c05a258feb5acdfb4d5efbf0bd8/LFM2-24B-A2B-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/LiquidAI/LFM2-24B-A2B-GGUF/blob/6247d03b87c27c05a258feb5acdfb4d5efbf0bd8/LFM2-24B-A2B-Q4_K_M.gguf) | `lfm2_moe` | untested |
+| `mistral-medium3.5:128b` | [`fp8`](https://huggingface.co/mistralai/Mistral-Medium-3.5-128B/tree/ff62230e1c990bdf05bbf6efa1c73fefe094ebf4), [`q4_k_m`](https://huggingface.co/unsloth/Mistral-Medium-3.5-128B-GGUF/blob/c8f5b1477e1b22cd2d819157d450f001f7047298/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00001-of-00003.gguf) (unsloth) | `ministral3` | untested |
+| `devstral2:123b` | [`fp8`](https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512/tree/9e1ea36ef022e0eeee598f0edbd27a54b8e09334), [`q4_k_m`](https://huggingface.co/unsloth/Devstral-2-123B-Instruct-2512-GGUF/blob/1f2bfbe35f7f9071d9b318374bf5eeffefab4459/Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00001-of-00002.gguf) (unsloth) | `ministral3` | untested |
+| `magistral-small:24b` | [`bf16`](https://huggingface.co/mistralai/Magistral-Small-2509/tree/a31cc96ab10cf19bc42c628fedf1e359e0853c49), [`q8_0`](https://huggingface.co/mistralai/Magistral-Small-2509-GGUF/blob/429b90d8a8f0037241db6fab46a20b0f90859b03/Magistral-Small-2509-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/mistralai/Magistral-Small-2509-GGUF/blob/429b90d8a8f0037241db6fab46a20b0f90859b03/Magistral-Small-2509-Q4_K_M.gguf) | `mistral` | untested |
+| `mistral-small3.2:24b` | [`bf16`](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/tree/95a6d26c4bfb886c58daf9d3f7332c857cb27b43), [`q8_0`](https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF/blob/b750ec2299225e492f1bd27cab88a0a595fa848f/Mistral-Small-3.2-24B-Instruct-2506-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF/blob/b750ec2299225e492f1bd27cab88a0a595fa848f/Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf) (unsloth) | `mistral` | untested |
+| `mistral-small3.1:24b` | [`bf16`](https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/tree/6422280d08bb8453a133c022ef110d6fdef41559), [`q8_0`](https://huggingface.co/unsloth/Mistral-Small-3.1-24B-Instruct-2503-GGUF/blob/d63ca9416f5db4f54a78145fb9a025317a57289f/Mistral-Small-3.1-24B-Instruct-2503-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Mistral-Small-3.1-24B-Instruct-2503-GGUF/blob/d63ca9416f5db4f54a78145fb9a025317a57289f/Mistral-Small-3.1-24B-Instruct-2503-Q4_K_M.gguf) (unsloth) | `mistral` | untested |
+| `mistral-small:24b` | [`bf16`](https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/tree/8f4e4ef338fcc155464a42e15580e27a3bc91dd9), [`q8_0`](https://huggingface.co/unsloth/Mistral-Small-24B-Instruct-2501-GGUF/blob/9a9c399702e1e73a0870a355894aec5e4734a30b/Mistral-Small-24B-Instruct-2501.Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Mistral-Small-24B-Instruct-2501-GGUF/blob/9a9c399702e1e73a0870a355894aec5e4734a30b/Mistral-Small-24B-Instruct-2501-Q4_K_M.gguf) (unsloth) | `mistral` | untested |
+| `moonlight:16b` | [`bf16`](https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct/tree/4e735b07a89f73647dfab71ab91b840f362ede5b) | `deepseek_v3` | untested |
+| `nemotron3.5-lightning:30b` | [`bf16`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9), [`q8_0`](https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF/blob/f2d3fe3694501008786e81e5f20360cbf715496a/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf) (unsloth) | `nemotron_h` | untested |
+| `nemotron3-ultra:550b` | [`bf16`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16/tree/77df655d5e9f8362164ed14dd8b48f8bce657498), [`q8_0`](https://huggingface.co/unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF/blob/2fb7d5b3f4eae7aedb18b4839b6a6300111e46f6/Q8_0/NVIDIA-Nemotron-3-Ultra-550B-A55B-Q8_0-00001-of-00014.gguf) (unsloth) | `nemotron_h` | untested |
+| `nemotron3-super:120b` | [`bf16`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/tree/2dc98e2afe4face0e4ce40972a915c45368bd34a), [`fp8`](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8/tree/744b1880a37996c5d56bf454ae164dfd74d77c4e) | `nemotron_h` | untested |
+| `gpt-oss:120b` | [`mxfp4`](https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a) | `gpt_oss` | untested |
+| `gigachat3.1:702b` | [`bf16`](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-bf16/tree/39c64e29a521c9feb29001d9134f551d160e0820), [`fp8`](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B/tree/50bb0c401d86395c45e0ac79bb1f3d751eadefa6), [`q4_k_m`](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-GGUF/blob/da1ffd776aa84fb1422feba51dbbe8795bf857cd/GigaChat3.1-702B-A36B-q4_K_M/GigaChat3.1-702B-A36B-q4_K_M-00001-of-00009.gguf) | `deepseek_v3` | untested |
+| `a.x3.1:35b` | [`bf16`](https://huggingface.co/skt/A.X-3.1/tree/1d994491339bc7087a7735796bb1dda40c2b0826) | `llama` | untested |
+| `apertus:70b` | [`bf16`](https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509/tree/0f2767662a013c0fb631079cea883155252bc3b6), [`q8_0`](https://huggingface.co/unsloth/Apertus-70B-Instruct-2509-GGUF/blob/aff98136df0e7c01a23a2e706deb489895b86879/Q8_0/Apertus-70B-Instruct-2509-Q8_0-00001-of-00002.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Apertus-70B-Instruct-2509-GGUF/blob/aff98136df0e7c01a23a2e706deb489895b86879/Apertus-70B-Instruct-2509-Q4_K_M.gguf) (unsloth) | `apertus` | untested |
+| `falcon-h1:34b` | [`bf16`](https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct/tree/6e6890e26cba1f58b1e6ee70d654ddf054f9fce8), [`q8_0`](https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct-GGUF/blob/ceb29e9c241944eb64c44325972c4e9470271d92/Falcon-H1-34B-Instruct-Q8_0.gguf), [`q4_k_m`](https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct-GGUF/blob/ceb29e9c241944eb64c44325972c4e9470271d92/Falcon-H1-34B-Instruct-Q4_K_M.gguf) | `falcon_h1` | untested |
+| `glm4:32b` | [`bf16`](https://huggingface.co/zai-org/GLM-4-32B-0414/tree/077b5c2f5c43bd3239fd605a0600229e8facbd4a), [`q8_0`](https://huggingface.co/unsloth/GLM-4-32B-0414-GGUF/blob/13abb7e80567c1c28bbea7f04eb386b7bf10f99b/GLM-4-32B-0414-Q8_0.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/GLM-4-32B-0414-GGUF/blob/13abb7e80567c1c28bbea7f04eb386b7bf10f99b/GLM-4-32B-0414-Q4_K_M.gguf) (unsloth) | `glm4` | untested |
 
 ## Refused because of a setting
 
 `llm` has code for the type, but does not know these settings:
 
-| Model | Type | Settings |
-|---|---|---|
-| [Mellum-4b](https://huggingface.co/JetBrains/Mellum-4b-base) | `llama` | `max_sequence_length` |
-| [Nanbeige4.3-33B](https://huggingface.co/Nanbeige/Nanbeige4.3-33B) | `llama` | `ffn_hidden_size`, `rotary_base`, `seq_length`, `num_query_groups`, `kv_channels` |
-| [HyperCLOVAX-SEED-Text-Instruct-0.5B](https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B) | `llama` | `end_token_id` |
-| [Falcon-E-3B](https://huggingface.co/tiiuae/Falcon-E-3B-Instruct) | `llama` | `quantization_config`, `is_bitnet_config` |
-| [Falcon-E-1B](https://huggingface.co/tiiuae/Falcon-E-1B-Instruct) | `llama` | `quantization_config`, `is_bitnet_config` |
+| Model | Versions | Type | Settings |
+|---|---|---|---|
+| `mellum-base:4b` | [`bf16`](https://huggingface.co/JetBrains/Mellum-4b-base/tree/83cce2605fbdf6a3868627e9b0a5924e0072b94d), [`q8_0`](https://huggingface.co/JetBrains/Mellum-4b-base-gguf/blob/7000183cb129702bb2b66485c11f6141771dd6a8/mellum-4b-base.Q8_0.gguf) | `llama` | `max_sequence_length` |
+| `nanbeige4.3:33b` | [`bf16`](https://huggingface.co/Nanbeige/Nanbeige4.3-33B/tree/df919e1e2cf077a22204c78b6c826bf3db18bc08), [`fp8`](https://huggingface.co/Nanbeige/Nanbeige4.3-33B-FP8/tree/0b1acaa19bae10fec482600ada7c9defcb7c4884) | `llama` | `ffn_hidden_size`, `rotary_base`, `seq_length`, `num_query_groups`, `kv_channels` |
+| `hyperclovax-seed-text:0.5b` | [`bf16`](https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B/tree/3da5046fb0195d14f2497de198136987d35fd644) | `llama` | `end_token_id` |
+| `falcon-e:3b` | [`bitnet`](https://huggingface.co/tiiuae/Falcon-E-3B-Instruct/tree/deeb1e557f4eee27f0ebb2389604b8a67c56a74b) | `llama` | `quantization_config`, `is_bitnet_config` |
+| `falcon-e:1b` | [`bitnet`](https://huggingface.co/tiiuae/Falcon-E-1B-Instruct/tree/d20167318084c330b205e221eceed19354197bdc) | `llama` | `quantization_config`, `is_bitnet_config` |
 
 ## Types without code
 
-There are 123. These are used by at least four models:
+There are 115. These are used by at least four models:
 
 | Type | Models | |
 |---|---|---|
-| `bailing_hybrid` | 9 | Ling-3.3-flash, Ling-3.2-flash, Ling-3.2-air, Ling-3.1-flash, Ling-3.0-tiny, Ling-3.0-flash, Ling-2.6-1T, Ling-2.6-flash, Ling-2.5-1T |
-| `bailing_moe` | 6 | Ling-1T, Ling-flash-2.0, Ling-mini-2.0, Ling-lite-1.5, Ling-plus, Ling-lite |
-| `k2_horizon` | 6 | K2-Horizon-MoVA-36B-A4B, K2-Horizon-7B, K2-Horizon-375B-A23B, K2-Horizon-32B, K2-Horizon-3.7B, K2-Horizon-0.9B |
-| `apertus` | 5 | Apertus-v1.1-1.5B, Apertus-v1.1-4B, Apertus-v1.1-0.5B, Apertus-70B, Apertus-8B |
-| `gemma3` | 5 | gemma-3-270m, gemma-3-1b, gemma-3-27b, gemma-3-12b, gemma-3-4b |
-| `jamba` | 5 | Jamba2-Mini, Jamba2-3B, Jamba-Reasoning-3B, Jamba-Large-1.7, Jamba-Mini-1.7 |
-| `olmicro` | 5 | olmicro-810m, olmicro-450m, olmicro-275m, olmicro-2.7b, olmicro-1.4b |
-| `glm4_moe` | 4 | GLM-4.7, GLM-4.6, GLM-4.5-Air, GLM-4.5 |
-| `glm_moe_dsa` | 4 | GLM-5.3, GLM-5.2, GLM-5.1, GLM-5 |
-| `hunyuan_v1_dense` | 4 | Hunyuan-7B, Hunyuan-4B, Hunyuan-1.8B, Hunyuan-0.5B |
-| `kimi_k2` | 4 | Kimi-K2.7-Code, Kimi-K2.6, Kimi-K2.5, Kimi-K2 |
-| `laguna` | 4 | Laguna-S-2.1, Laguna-XS-2.1, Laguna-M.1, Laguna-XS.2 |
-| `mimo_v2` | 4 | MiMo-V2.6-Pro, MiMo-V2.6-Flash, MiMo-V2.5-Pro, MiMo-V2.5 |
-| `minimax_m2` | 4 | MiniMax-M2.7, MiniMax-M2.5, MiniMax-M2.1, MiniMax-M2 |
-| `plamo2` | 4 | plamo-2.1-2b, plamo-2.1-8b, plamo-2-8b, plamo-2-1b |
-| `spark2_5` | 4 | Spark-X2.6-4B, Spark-X2.6-1.7B, Spark-X2.5-4B, Spark-X2.5-1.7B |
+| `bailing_hybrid` | 9 | `ling3.3-flash:564b`, `ling3.2-flash:573b`, `ling3.2-air:128b`, `ling3.1-flash:572b`, `ling3.0-tiny:7.9b`, `ling3.0-flash:127b`, `ling2.6:1t`, `ling2.6-flash:107b`, `ling2.5:1t` |
+| `bailing_moe` | 6 | `ling:1t`, `ling-flash2.0:103b`, `ling-mini2.0:16b`, `ling-lite1.5:17b`, `ling-plus:293b`, `ling-lite:17b` |
+| `k2_horizon` | 6 | `k2-horizon-mova:36b`, `k2-horizon:7b`, `k2-horizon:375b`, `k2-horizon:32b`, `k2-horizon:3.7b`, `k2-horizon:0.9b` |
+| `gemma3` | 5 | `gemma3:270m`, `gemma3:1b`, `gemma3:27b`, `gemma3:12b`, `gemma3:4b` |
+| `jamba` | 5 | `ai21-jamba2-mini:52b`, `ai21-jamba2:3b`, `ai21-jamba-reasoning:3b`, `ai21-jamba-large1.7:399b`, `ai21-jamba-mini1.7:52b` |
+| `olmicro` | 5 | `olmicro-base:810m`, `olmicro-base:450m`, `olmicro-base:275m`, `olmicro-base:2.7b`, `olmicro-base:1.4b` |
+| `glm4_moe` | 4 | `glm4.7:358b`, `glm4.6:357b`, `glm4.5-air:110b`, `glm4.5:358b` |
+| `glm_moe_dsa` | 4 | `glm5.3:753b`, `glm5.2:753b`, `glm5.1:754b`, `glm5:754b` |
+| `kimi_k2` | 4 | `kimi-k2.7-code:1t`, `kimi-k2.6:1t`, `kimi-k2.5:1t`, `kimi-k2:1t` |
+| `laguna` | 4 | `laguna-s2.1:118b`, `laguna-xs2.1:33b`, `laguna-m.1:226b`, `laguna-xs.2:33b` |
+| `mimo_v2` | 4 | `mimo-v2.6-pro-rl:1t`, `mimo-v2.6-flash-rl:311b`, `mimo-v2.5-pro:1t`, `mimo-v2.5:311b` |
+| `minimax_m2` | 4 | `minimax-m2.7:229b`, `minimax-m2.5:229b`, `minimax-m2.1:229b`, `minimax-m2:229b` |
+| `plamo2` | 4 | `plamo2.1-cpt:2b`, `plamo2.1-cpt:8b`, `plamo2:8b`, `plamo2:1b` |
+| `spark2_5` | 4 | `spark-x2.6:4b`, `spark-x2.6:1.7b`, `spark-x2.5:4b`, `spark-x2.5:1.7b` |
 
 ## Publishers
 
 | Publisher | Models | Newest | Added |
 |---|---|---|---|
-| [Ai2](ai2.yaml) | 13 | Olmo-Research-Preview-72B-A4B | 2026-12-15 |
-| [AI21](ai21.yaml) | 5 | Jamba2-Mini | 2026-01-06 |
-| [Aleph Alpha](aleph_alpha.yaml) | 3 | Bienenelfe-Mini | 2026-11-24 |
-| [Alibaba](alibaba.yaml) | 27 | Qwen4-35B-A3B | 2026-12-03 |
-| [Amazon](amazon.yaml) | 1 | Ergo | 2026-11-23 |
-| [Ant Group](ant_group.yaml) | 17 | Ling-3.3-flash | 2026-12-24 |
-| [Arcee](arcee.yaml) | 4 | Trinity-Large | 2026-04-01 |
-| [Baidu](baidu.yaml) | 4 | ERNIE-5.5-Flash | 2026-11-23 |
-| [BharatGen](bharatgen.yaml) | 4 | Param2-17B-A2.4B | 2026-02-16 |
-| [ByteDance](bytedance.yaml) | 3 | Seed-OSS-36B | 2025-08-20 |
-| [China Telecom](china_telecom.yaml) | 5 | Xing4.1 | 2026-11-25 |
-| [Cohere](cohere.yaml) | 4 | North-Mini-Code-1.0 | 2026-06-05 |
-| [DeepSeek](deepseek.yaml) | 7 | DeepSeek-V4.1-Flash | 2026-09-10 |
-| [Google](google.yaml) | 13 | gemma-4-12B | 2026-05-23 |
-| [Huawei](huawei.yaml) | 6 | openPangu-2.0-Pro | 2026-07-30 |
-| [Hugging Face](hugging_face.yaml) | 1 | SmolLM3-3B | 2025-07-08 |
-| [IBM](ibm.yaml) | 20 | granite-4.2-8b | 2026-08-07 |
-| [iFlytek](iflytek.yaml) | 4 | Spark-X2.6-4B | 2026-10-19 |
-| [IFM](ifm.yaml) | 7 | K2-Horizon-MoVA-36B-A4B | 2026-09-01 |
-| [JD](jd.yaml) | 1 | JoyAI-LLM-Flash | 2026-02-14 |
-| [JetBrains](jetbrains.yaml) | 3 | Mellum2.1-12B-A2.5B | 2026-09-20 |
-| [Kakao](kakao.yaml) | 6 | kanana-2-3b | 2026-07-24 |
-| [KRAFTON](krafton.yaml) | 2 | Raon-1-mini | 2026-11-24 |
-| [LG](lg.yaml) | 8 | K-EXAONE-2.0-750B-A37B | 2026-07-29 |
-| [Liquid AI](liquid_ai.yaml) | 13 | LFM3-1.7B | 2026-10-23 |
-| [Meituan](meituan.yaml) | 1 | LongCat-2.5 | 2026-11-04 |
-| [Meta](meta.yaml) | 5 | Muse-Glimmer-1.5-30B | 2026-12-10 |
-| [Microsoft](microsoft.yaml) | 7 | Aion-1.0-Instruct-2.3B | 2026-11-18 |
-| [MiniMax](minimax.yaml) | 8 | MiniMax-M3.1-Flash | 2026-10-17 |
-| [Mistral](mistral.yaml) | 15 | NemoChonk-Nano-95B-A7B | 2026-12-16 |
-| [Moonshot](moonshot.yaml) | 8 | Kimi-K3.1-Pro | 2026-11-02 |
-| [Motif](motif.yaml) | 3 | Motif-3 | 2026-08-07 |
-| [Nanbeige](nanbeige.yaml) | 5 | Nanbeige4.3-3B | 2026-12-08 |
-| [Naver](naver.yaml) | 4 | HyperCLOVAX-SEED-Think-32B | 2025-12-23 |
-| [Nex AGI](nex_agi.yaml) | 1 | Nex-N3-266B | 2026-12-06 |
-| [NVIDIA](nvidia.yaml) | 11 | Nemotron-Labs-Dory2.0-4B | 2026-12-20 |
-| [OpenAI](openai.yaml) | 2 | gpt-oss-20b | 2025-08-04 |
-| [OpenBMB](openbmb.yaml) | 7 | MiniCPM5-15B-A2.5B | 2026-11-18 |
-| [Poolside](poolside.yaml) | 4 | Laguna-S-2.1 | 2026-07-13 |
-| [Preferred Networks](preferred_networks.yaml) | 7 | plamo-3-nict-8b | 2025-10-24 |
-| [Recursive](recursive.yaml) | 2 | flint-v1.1 | 2026-12-02 |
-| [Reflection](reflection.yaml) | 1 | Beam-1.0-501B-A23B | 2026-10-07 |
-| [Sarvam](sarvam.yaml) | 2 | sarvam-30b | 2026-03-03 |
-| [Sber](sber.yaml) | 5 | GigaChat4-708B-A41B | 2026-11-20 |
-| [Shanghai AI Lab](shanghai_ai_lab.yaml) | 2 | Sage-NCP-Preview-9B | 2026-12-23 |
-| [SK Telecom](sk_telecom.yaml) | 4 | A.X-K2 | 2026-07-28 |
-| [Soket](soket.yaml) | 1 | EKA-1 | 2026-11-30 |
-| [StepFun](stepfun.yaml) | 4 | Step-5 | 2026-09-20 |
-| [Swiss AI](swiss_ai.yaml) | 7 | Apertus-v1.5-8B | 2026-07-24 |
-| [Tencent](tencent.yaml) | 10 | Hy4.1-flash | 2026-12-22 |
-| [Thinking Machines](thinking_machines.yaml) | 4 | Inkling-2-Mini | 2026-11-17 |
-| [TII](tii.yaml) | 9 | Falcon-H1-Tiny-90M | 2026-01-12 |
-| [Trillion Labs](trillion_labs.yaml) | 7 | Gravity-30B-A5B | 2026-09-09 |
-| [Upstage](upstage.yaml) | 2 | Solar-Open2-250B | 2026-07-22 |
-| [Xiaohongshu](xiaohongshu.yaml) | 2 | dots3-note | 2026-08-09 |
-| [Xiaomi](xiaomi.yaml) | 6 | MiMo-V2.6-Pro | 2026-09-21 |
-| [Yandex](yandex.yaml) | 2 | AliceAI-Foundation-80B-A3B | 2026-09-12 |
-| [Z.ai](zai.yaml) | 13 | GLM-5.4 | 2026-12-01 |
-| [Zyphra](zyphra.yaml) | 2 | ZAYA1-74B | 2026-05-05 |
+| [Ai2](ai2.yaml) | 13 | `olmo-research-preview-base:72b` | 2026-12-15 |
+| [AI21](ai21.yaml) | 5 | `ai21-jamba2-mini:52b` | 2026-01-06 |
+| [Aleph Alpha](aleph_alpha.yaml) | 3 | `bienenelfe-mini:12b` | 2026-11-24 |
+| [Alibaba](alibaba.yaml) | 27 | `qwen4:35b` | 2026-12-03 |
+| [Amazon](amazon.yaml) | 1 | `ergo:1.1t` | 2026-11-23 |
+| [Ant Group](ant_group.yaml) | 17 | `ling3.3-flash:564b` | 2026-12-24 |
+| [Arcee](arcee.yaml) | 4 | `trinity-large-thinking:399b` | 2026-04-01 |
+| [Baidu](baidu.yaml) | 4 | `ernie5.5-flash-preview:300b` | 2026-11-23 |
+| [BharatGen](bharatgen.yaml) | 4 | `param2-thinking:17b` | 2026-02-16 |
+| [ByteDance](bytedance.yaml) | 3 | `seed-oss:36b` | 2025-08-20 |
+| [China Telecom](china_telecom.yaml) | 5 | `xing4.1-preview:287b` | 2026-11-25 |
+| [Cohere](cohere.yaml) | 4 | `north-mini-code1.0:30b` | 2026-06-05 |
+| [DeepSeek](deepseek.yaml) | 7 | `deepseek-v4.1-flash:763b` | 2026-09-10 |
+| [Google](google.yaml) | 13 | `gemma4:12b` | 2026-05-23 |
+| [Huawei](huawei.yaml) | 6 | `openpangu2.0-pro:541b` | 2026-07-30 |
+| [Hugging Face](hugging_face.yaml) | 1 | `smollm3:3b` | 2025-07-08 |
+| [IBM](ibm.yaml) | 20 | `granite4.2:8b` | 2026-08-07 |
+| [iFlytek](iflytek.yaml) | 4 | `spark-x2.6:4b` | 2026-10-19 |
+| [IFM](ifm.yaml) | 7 | `k2-horizon-mova:36b` | 2026-09-01 |
+| [JD](jd.yaml) | 1 | `joyai-llm-flash:49b` | 2026-02-14 |
+| [JetBrains](jetbrains.yaml) | 3 | `mellum2.1-thinking:12b` | 2026-09-20 |
+| [Kakao](kakao.yaml) | 6 | `kanana2:3b` | 2026-07-24 |
+| [KRAFTON](krafton.yaml) | 2 | `raon1-mini:29b` | 2026-11-24 |
+| [LG](lg.yaml) | 8 | `k-exaone2.0:750b` | 2026-07-29 |
+| [Liquid AI](liquid_ai.yaml) | 13 | `lfm3:1.7b` | 2026-10-23 |
+| [Meituan](meituan.yaml) | 1 | `longcat2.5:1.8t` | 2026-11-04 |
+| [Meta](meta.yaml) | 5 | `muse-glimmer1.5:30b` | 2026-12-10 |
+| [Microsoft](microsoft.yaml) | 7 | `aion1.0:2.3b` | 2026-11-18 |
+| [MiniMax](minimax.yaml) | 8 | `minimax-m3.1-flash:220b` | 2026-10-17 |
+| [Mistral](mistral.yaml) | 15 | `nemochonk-nano-preview:95b` | 2026-12-16 |
+| [Moonshot](moonshot.yaml) | 8 | `kimi-k3.1-pro:2.8t` | 2026-11-02 |
+| [Motif](motif.yaml) | 3 | `motif3:315b` | 2026-08-07 |
+| [Nanbeige](nanbeige.yaml) | 5 | `nanbeige4.3:3b` | 2026-12-08 |
+| [Naver](naver.yaml) | 4 | `hyperclovax-seed-think:32b` | 2025-12-23 |
+| [Nex AGI](nex_agi.yaml) | 1 | `nex-n3-base:266b` | 2026-12-06 |
+| [NVIDIA](nvidia.yaml) | 11 | `nemotron-labs-dory2.0:4b` | 2026-12-20 |
+| [OpenAI](openai.yaml) | 2 | `gpt-oss:20b` | 2025-08-04 |
+| [OpenBMB](openbmb.yaml) | 7 | `minicpm5:15b` | 2026-11-18 |
+| [Poolside](poolside.yaml) | 4 | `laguna-s2.1:118b` | 2026-07-13 |
+| [Preferred Networks](preferred_networks.yaml) | 7 | `plamo3-nict-base:8b` | 2025-10-24 |
+| [Recursive](recursive.yaml) | 2 | `flint-v1.1:40b` | 2026-12-02 |
+| [Reflection](reflection.yaml) | 1 | `beam1.0:501b` | 2026-10-07 |
+| [Sarvam](sarvam.yaml) | 2 | `sarvam:30b` | 2026-03-03 |
+| [Sber](sber.yaml) | 5 | `gigachat4:708b` | 2026-11-20 |
+| [Shanghai AI Lab](shanghai_ai_lab.yaml) | 2 | `sage-ncp-preview:9b` | 2026-12-23 |
+| [SK Telecom](sk_telecom.yaml) | 4 | `a.x-k2:692b` | 2026-07-28 |
+| [Soket](soket.yaml) | 1 | `eka1:26b` | 2026-11-30 |
+| [StepFun](stepfun.yaml) | 4 | `step5-preview:604b` | 2026-09-20 |
+| [Swiss AI](swiss_ai.yaml) | 7 | `apertus-v1.5:8b` | 2026-07-24 |
+| [Tencent](tencent.yaml) | 10 | `hy4.1-flash:220b` | 2026-12-22 |
+| [Thinking Machines](thinking_machines.yaml) | 4 | `inkling2-mini:26b` | 2026-11-17 |
+| [TII](tii.yaml) | 9 | `falcon-h1-tiny:90m` | 2026-01-12 |
+| [Trillion Labs](trillion_labs.yaml) | 7 | `gravity-preview:30b` | 2026-09-09 |
+| [Upstage](upstage.yaml) | 2 | `solar-open2:250b` | 2026-07-22 |
+| [Xiaohongshu](xiaohongshu.yaml) | 2 | `dots3-note-prev:288b` | 2026-08-09 |
+| [Xiaomi](xiaomi.yaml) | 6 | `mimo-v2.6-pro-rl:1t` | 2026-09-21 |
+| [Yandex](yandex.yaml) | 2 | `aliceai-foundation-base:80b` | 2026-09-12 |
+| [Z.ai](zai.yaml) | 13 | `glm5.4:754b` | 2026-12-01 |
+| [Zyphra](zyphra.yaml) | 2 | `zaya1-preview:74b` | 2026-05-05 |

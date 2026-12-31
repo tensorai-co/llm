@@ -9,5 +9,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/ibm-granite/granite-swash-3b-a600m/tree/568a94fcfeff42a8cab9ee2ffea89fde12071282",
     ],
     build: |settings, weights| granite::build(settings, weights, true),
+    gguf: None,
     format: think,
 };

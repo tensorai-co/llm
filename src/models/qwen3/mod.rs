@@ -9,7 +9,7 @@ use crate::{
     chat::think,
     config::Settings,
     layers::{Attention, Gated},
-    weights::Weights,
+    weights::{Names, Weights},
 };
 
 pub(super) const MODEL: ModelKind = ModelKind {
@@ -24,6 +24,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["qwen3"],
+        parts: &[],
+        is_turned: false,
+    }),
     format: think,
 };
 

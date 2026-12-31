@@ -1,84 +1,85 @@
 publisher: Moonshot
 accounts: [moonshotai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Kimi-K3.1-Pro
-    page: moonshotai/Kimi-K3.1-Pro
+  - name: kimi-k3.1-pro:2.8t
     added: 2026-11-02
     type: kimi_linear
     parameters: 2780B
     context: 1048576
     experts: 896
-    weights: [FP4]
     support: planned
+    versions:
+      mxfp4: https://huggingface.co/moonshotai/Kimi-K3.1-Pro/tree/c51ef0766d2cef8b78c972f97710245f9866c939
 
-  - name: Kimi-K3
-    page: moonshotai/Kimi-K3
+  - name: kimi-k3:2.8t
     added: 2026-06-13
     type: kimi_linear
     parameters: 2780B
     context: 1048576
     experts: 896
-    weights: [FP4]
     support: planned
+    versions:
+      mxfp4: https://huggingface.co/moonshotai/Kimi-K3/tree/0352df43ab9ad7b90c37b473adbcdda2d4a7a66b
 
-  - name: Kimi-K2.7-Code
-    page: moonshotai/Kimi-K2.7-Code
+  - name: kimi-k2.7-code:1t
     added: 2026-06-11
     type: kimi_k2
     parameters: 1030B
     context: 262144
     experts: 384
-    weights: [INT4]
     support: planned
+    versions:
+      int4: https://huggingface.co/moonshotai/Kimi-K2.7-Code/tree/74797c9c62378b951a1f6fcf5c4631024e9b8bef
 
-  - name: Kimi-K2.6
-    page: moonshotai/Kimi-K2.6
+  - name: kimi-k2.6:1t
     added: 2026-04-14
     type: kimi_k2
     parameters: 1030B
     context: 262144
     experts: 384
-    weights: [INT4]
     support: planned
+    versions:
+      int4: https://huggingface.co/moonshotai/Kimi-K2.6/tree/7eb5002f6aadc958aed6a9177b7ed26bb94011bb
 
-  - name: Kimi-K2.5
-    page: moonshotai/Kimi-K2.5
+  - name: kimi-k2.5:1t
     added: 2026-01-01
     type: kimi_k2
     parameters: 1030B
     context: 262144
     experts: 384
-    weights: [INT4]
     support: planned
+    versions:
+      int4: https://huggingface.co/moonshotai/Kimi-K2.5/tree/94b44e57fb4797fde1c1872bed70aef3c93a07f6
 
-  - name: Kimi-Linear-48B-A3B
-    page: moonshotai/Kimi-Linear-48B-A3B-Instruct
+  - name: kimi-linear:48b
     added: 2025-10-30
     type: kimi_linear
     parameters: 49.1B
     context: 1048576
     experts: 256
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/tree/e1df551a447157d4658b573f9a695d57658590e9
 
-  - name: Kimi-K2
-    page: moonshotai/Kimi-K2-Instruct
+  - name: kimi-k2:1t
     added: 2025-07-11
     type: kimi_k2
     parameters: 1030B
     context: 131072
     experts: 384
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/moonshotai/Kimi-K2-Instruct/tree/fd1984e2b7a3350dbf7305fe73a4ede25c14de50
+      q4_k_m: https://huggingface.co/unsloth/Kimi-K2-Instruct-GGUF/blob/23bf90d8196ddfcb3328a6f60c99a9bdb5c1dadf/Q4_K_M/Kimi-K2-Instruct-Q4_K_M-00001-of-00013.gguf
 
-  - name: Moonlight-16B-A3B
-    page: moonshotai/Moonlight-16B-A3B-Instruct
+  - name: moonlight:16b
     added: 2025-02-22
     type: deepseek_v3
     parameters: 16B
     context: 8192
     experts: 64
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/moonshotai/Moonlight-16B-A3B-Instruct/tree/4e735b07a89f73647dfab71ab91b840f362ede5b

@@ -1,10 +1,10 @@
 use nn::{Linear, Tensor, add};
 
-use super::{Plain, config::ExpertsConfig, squares};
+use super::config::ExpertsConfig;
 use crate::{
     Result,
     decoder::FeedForward,
-    layers::{Router, TwoLayers, share_out},
+    layers::{Between, Plain, Router, TwoLayers, share_out, squares},
     weights::Weights,
 };
 
@@ -46,7 +46,12 @@ impl Experts {
                 biases: None,
             },
             narrow: config.narrow.map(narrow).transpose()?,
-            shared: Plain::open(weights, &name("shared_experts"), hidden, config.shared)?,
+            shared: Plain::open(
+                weights,
+                &name("shared_experts"),
+                [hidden, config.shared],
+                Between::Squares,
+            )?,
         })
     }
 }

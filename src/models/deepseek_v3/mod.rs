@@ -10,8 +10,22 @@ use crate::{
     config::Settings,
     decoder::FeedForward,
     layers::{Experts, Gated, LatentAttention},
-    weights::Weights,
+    weights::{Names, Weights},
 };
+
+/// Parts of a layer in GGUF files and here
+const PARTS: &[(&str, &str)] = &[
+    ("attn_q_a", "self_attn.q_a_proj"),
+    ("attn_q_a_norm", "self_attn.q_a_layernorm"),
+    ("attn_q_b", "self_attn.q_b_proj"),
+    ("attn_kv_a_mqa", "self_attn.kv_a_proj_with_mqa"),
+    ("attn_kv_a_norm", "self_attn.kv_a_layernorm"),
+    ("attn_k_b", "self_attn.k_b_proj"),
+    ("attn_v_b", "self_attn.v_b_proj"),
+    ("ffn_gate_shexp", "mlp.shared_experts.gate_proj"),
+    ("ffn_up_shexp", "mlp.shared_experts.up_proj"),
+    ("ffn_down_shexp", "mlp.shared_experts.down_proj"),
+];
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "deepseek_v3",
@@ -21,6 +35,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/ByteDance-Seed/academic-ds-9B/tree/2a205727f616995ad4aba57806f8e2d0d2f28743",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["deepseek2"],
+        parts: PARTS,
+        is_turned: false,
+    }),
     format: think,
 };
 

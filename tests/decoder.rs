@@ -33,7 +33,7 @@ fn devices() -> Vec<Device> {
 
 fn open(model: &str, dtype: DType, device: &Device) -> Decoder {
     let options = Decoder::options().dtype(dtype).device(device);
-    options.open(folder(model)).unwrap()
+    options.open_files(folder(model), None).unwrap()
 }
 
 struct Expected {
@@ -281,7 +281,7 @@ impl Copy {
         }
         writer.save(folder.join("model.safetensors")).unwrap();
         let options = Decoder::options().dtype(DType::F32).device(&Device::cpu());
-        options.open(folder)
+        options.open_files(folder, None)
     }
 
     fn error(&self) -> String {
@@ -329,6 +329,32 @@ fn rejects_settings_it_does_not_know() {
     let layers = json!(["full_attention", "sliding_attention"]);
     let error = copy().set("layer_types", layers).error();
     assert!(error.contains("`sliding_attention`"), "{error}");
+}
+
+/// Microsoft's own files have some of these settings in other places than Transformers.
+#[test]
+fn reads_the_settings_of_phi_in_both_forms() {
+    let new = Copy::new("phi3");
+    let mut rope = new.config["rope_parameters"].clone();
+    let mut old = Copy::new("phi3").remove("rope_parameters");
+    for name in ["rope_theta", "partial_rotary_factor"] {
+        old = old.set(name, rope[name].take());
+    }
+    let factors = json!({
+        "type": "longrope", "long_factor": rope["long_factor"], "short_factor": rope["short_factor"],
+    });
+    let expected = Expected::read("phi3");
+    let decoder = old.set("rope_scaling", factors).open().unwrap();
+    let all = expected.tokens.len();
+    let pages: Vec<_> = (0..all.div_ceil(PAGE)).collect();
+    let cache = decoder.cache(pages.len() * PAGE, 1).unwrap();
+    let scores = run(
+        &decoder,
+        &cache,
+        &expected.tokens,
+        &[sequence(&pages, 0, all)],
+    );
+    expected.check(&scores, 0..all, LIMIT);
 }
 
 #[test]
@@ -443,7 +469,115 @@ fn rejects_wrong_input() {
     assert!(matches!(error, Error::Input(_)), "{error:?}");
     let options = Decoder::options().dtype(DType::I32);
     assert!(matches!(
-        options.open(folder("qwen3")),
+        options.open_files(folder("qwen3"), None),
         Err(Error::Input(_))
     ));
+}
+
+/// Writes the weights of a tiny model as a GGUF file, with 8 bits where the rows are long
+/// enough.
+fn write_gguf(model: &str, arch: &str, path: &Path) {
+    let copy = Copy::new(model);
+    let number = |name: &str| copy.config[name].as_u64().unwrap() as usize;
+    let mut tensors = Vec::new();
+    let mut writer = gguf::Writer::new();
+    writer.metadata("general.architecture", arch);
+    writer.metadata(
+        format!("{arch}.block_count"),
+        number("num_hidden_layers") as u32,
+    );
+    for (name, _, shape, bytes) in &copy.weights {
+        let mut file_name = name.replace("model.layers.", "blk.");
+        for (ours, theirs) in [
+            ("model.embed_tokens", "token_embd"),
+            ("model.norm", "output_norm"),
+            ("lm_head", "output"),
+            ("self_attn.q_proj", "attn_q"),
+            ("self_attn.k_proj", "attn_k"),
+            ("self_attn.v_proj", "attn_v"),
+            ("self_attn.o_proj", "attn_output"),
+            ("self_attn.q_norm", "attn_q_norm"),
+            ("self_attn.k_norm", "attn_k_norm"),
+            ("post_attention_layernorm", "ffn_norm"),
+            ("input_layernorm", "attn_norm"),
+            ("mlp.gate_proj", "ffn_gate"),
+            ("mlp.up_proj", "ffn_up"),
+            ("mlp.down_proj", "ffn_down"),
+        ] {
+            file_name = file_name.replace(ours, theirs);
+        }
+        let columns = shape[shape.len() - 1];
+        let mut rows: Vec<_> = bytes.chunks(columns * 4).collect();
+        // These files have the two halves of each head of queries and keys in turns.
+        let heads = match name {
+            _ if arch != "llama" => None,
+            name if name.contains("q_proj") => Some("num_attention_heads"),
+            name if name.contains("k_proj") => Some("num_key_value_heads"),
+            _ => None,
+        };
+        if let Some(heads) = heads {
+            let size = rows.len() / number(heads);
+            let from = |row: usize| {
+                let (head, at) = (row / size, row % size);
+                head * size + at % 2 * (size / 2) + at / 2
+            };
+            rows = (0..rows.len()).map(|row| rows[from(row)]).collect();
+        }
+        let mut data = rows.concat();
+        let mut dtype = gguf::Dtype::F32;
+        if shape.len() == 2 && columns.is_multiple_of(32) {
+            dtype = gguf::Dtype::Q8_0;
+            data = data.chunks(32 * 4).flat_map(eight_bits).collect();
+        }
+        let shape: Vec<_> = shape.iter().rev().map(|&size| size as u64).collect();
+        tensors.push((file_name, dtype, shape, data));
+    }
+    for (name, dtype, shape, data) in &tensors {
+        let tensor = gguf::TensorView::new(*dtype, shape.clone(), data).unwrap();
+        writer.tensor(name, tensor).unwrap();
+    }
+    writer.save(path).unwrap();
+}
+
+/// 32 numbers as a block of `Q8_0`: a scale and one byte for each.
+fn eight_bits(bytes: &[u8]) -> Vec<u8> {
+    let values = bytes
+        .chunks(4)
+        .map(|b| f32::from_le_bytes(b.try_into().unwrap()));
+    let largest = values
+        .clone()
+        .fold(0.0, |most: f32, value| most.max(value.abs()));
+    let scale = half::f16::from_f32(largest / 127.0);
+    let codes = values.map(|value| (value / scale.to_f32()).round() as i8 as u8);
+    scale.to_le_bytes().into_iter().chain(codes).collect()
+}
+
+#[test]
+fn a_gguf_file_gives_the_same_scores() {
+    let files = TempDir::new().unwrap();
+    for (model, arch) in [("llama", "llama"), ("qwen3", "qwen3")] {
+        let path = files.path().join(format!("{model}.gguf"));
+        write_gguf(model, arch, &path);
+        let expected = Expected::read(model);
+        let all = expected.tokens.len();
+        let pages: Vec<_> = (0..all.div_ceil(PAGE)).collect();
+        for device in devices() {
+            let options = Decoder::options().dtype(DType::F32).device(&device);
+            let decoder = options.open_files(folder(model), Some(&path)).unwrap();
+            let cache = decoder.cache(pages.len() * PAGE, 1).unwrap();
+            let step = [sequence(&pages, 0, all)];
+            let difference = expected.difference(&run(&decoder, &cache, &expected.tokens, &step));
+            println!("{model}: {difference}");
+            assert!(difference < 0.1, "{model}: {difference}");
+        }
+    }
+
+    // A file for another kind of model
+    let options = Decoder::options().device(&Device::cpu());
+    let error = options.open_files(folder("qwen3"), Some(&files.path().join("llama.gguf")));
+    let error = error.unwrap_err().to_string();
+    assert!(
+        error.contains("`llama`") && error.contains("`qwen3`"),
+        "{error}"
+    );
 }

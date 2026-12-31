@@ -1,25 +1,28 @@
 publisher: Xiaohongshu
 accounts: [dots-studio]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: dots3-note
-    page: dots-studio/dots3-note-prev
+  - name: dots3-note-prev:288b
     added: 2026-08-09
     type: dots3_note
     parameters: 288B
     context: 524288
     experts: 256
     layers: [full_attention, sliding_attention]
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/dots-studio/dots3-note-prev/tree/1e1e7b0cd37a3a48a6c8d7fa55d5f9d14377006b
+      fp8: https://huggingface.co/dots-studio/dots3-note-prev-fp8/tree/7c14222e22423d6df6848eb0d1c5c3a88a00311a
 
-  - name: dots.llm1
-    page: dots-studio/dots.llm1.inst
+  - name: dots.llm1.inst:143b
     added: 2025-05-14
     type: dots1
     parameters: 143B
     context: 32768
     experts: 128
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/dots-studio/dots.llm1.inst/tree/d18d3ecfbb3c030d4be5fd911521d2d714bf7718
+      q8_0: https://huggingface.co/unsloth/dots.llm1.inst-GGUF/blob/6ed346c135a052ee09b67f9997c7fdc6a9da0c98/Q8_0/dots.llm1.inst-Q8_0-00001-of-00004.gguf
+      q4_k_m: https://huggingface.co/unsloth/dots.llm1.inst-GGUF/blob/6ed346c135a052ee09b67f9997c7fdc6a9da0c98/Q4_K_M/dots.llm1.inst-Q4_K_M-00001-of-00002.gguf

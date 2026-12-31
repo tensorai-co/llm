@@ -7,5 +7,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "flex_olmo",
     compared: &[],
     build: olmo2::build,
+    gguf: None,
     format: think,
 };

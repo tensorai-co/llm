@@ -1,24 +1,28 @@
 publisher: Sarvam
 accounts: [sarvamai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: sarvam-30b
-    page: sarvamai/sarvam-30b
+  - name: sarvam:30b
     added: 2026-03-03
     type: sarvam_moe
     parameters: 32.2B
     context: 131072
     experts: 128
-    weights: [F32, FP8, GGUF]
     support: planned
+    versions:
+      f32: https://huggingface.co/sarvamai/sarvam-30b/tree/c4565384b0c451d85d6edc1ec799d960210f97b7
+      fp8: https://huggingface.co/sarvamai/sarvam-30b-fp8/tree/2539d9c6e243087021bedd20cbfdb6e1a404138e
+      q4_k_m: https://huggingface.co/sarvamai/sarvam-30b-gguf/blob/54e15edbbcb112e7d6c69b612e5041973e953c2f/sarvam-30b-Q4_K_M.gguf-00001-of-00006.gguf
 
-  - name: sarvam-105b
-    page: sarvamai/sarvam-105b
+  - name: sarvam:105b
     added: 2026-03-03
     type: sarvam_mla
     parameters: 106B
     context: 131072
     experts: 128
-    weights: [F32, FP8, GGUF]
     support: planned
+    versions:
+      f32: https://huggingface.co/sarvamai/sarvam-105b/tree/66c5bfe0392a25936ba9458924d72726b15d8f64
+      fp8: https://huggingface.co/sarvamai/sarvam-105b-fp8/tree/c4de1156a088253fd94dbe2e15ef3400f2803b44
+      q4_k_m: https://huggingface.co/sarvamai/sarvam-105b-gguf/blob/d4cbfe90292fa78f119ff088201df1901f5a6525/sarvam-105b-Q4_K_M.gguf-00001-of-00009.gguf

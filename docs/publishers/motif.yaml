@@ -1,32 +1,32 @@
 publisher: Motif
 accounts: [Motif-Technologies]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Motif-3
-    page: Motif-Technologies/Motif-3
+  - name: motif3:315b
     added: 2026-08-07
     type: Motif
     parameters: 315B
     context: 262144
     experts: 384
-    weights: [BF16, NVFP4]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Motif-Technologies/Motif-3/tree/2ed2ed5cfabffa10fdabb2fc0d0288f8e6de893a
 
-  - name: Motif-2-12.7B
-    page: Motif-Technologies/Motif-2-12.7B-Instruct
+  - name: motif2:12.7b
     added: 2025-10-30
     type: Motif
     parameters: 12.7B
     context: 32768
-    weights: [F32]
     support: planned
+    versions:
+      f32: https://huggingface.co/Motif-Technologies/Motif-2-12.7B-Instruct/tree/110289b97f7e85311262608a0e454cdc5faf20fa
 
-  - name: Motif-2.6B
-    page: Motif-Technologies/Motif-2.6B
+  - name: motif:2.6b
     added: 2025-06-06
     type: Motif
     parameters: 2.6B
     context: 16384
-    weights: [F32]
     support: planned
+    versions:
+      f32: https://huggingface.co/Motif-Technologies/Motif-2.6B/tree/5b901f07cdecaa3a3f55ad1a1a89ef78bf2beb4d

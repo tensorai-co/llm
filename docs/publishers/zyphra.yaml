@@ -1,26 +1,26 @@
 publisher: Zyphra
 accounts: [Zyphra]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: ZAYA1-74B
-    page: Zyphra/ZAYA1-74B-preview
+  - name: zaya1-preview:74b
     added: 2026-05-05
     type: zaya
     parameters: 74.8B
     context: 262144
     experts: 24
     layers: [hybrid, hybrid_sliding]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Zyphra/ZAYA1-74B-preview/tree/bc8eb46689f826a195f25878093b6737568a6bc0
 
-  - name: ZAYA1-8B
-    page: Zyphra/ZAYA1-8B
+  - name: zaya1:8b
     added: 2026-05-04
     type: zaya
     parameters: 8.84B
     context: 131072
     experts: 16
     layers: [hybrid]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Zyphra/ZAYA1-8B/tree/67d34da515b30409ee8daa67c3605c4402d03f6f

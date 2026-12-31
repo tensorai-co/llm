@@ -1,6 +1,6 @@
 use nn::{
-    DType, Device, Linear, Pages, Tensor, add, affine, causal_conv1d, exp, mul, rms_norm,
-    selective_scan, silu, softplus, swiglu,
+    DType, Device, Linear, Pages, Tensor, add, causal_conv1d, exp, mul, rms_norm, selective_scan,
+    silu, softplus, swiglu,
 };
 
 use crate::{
@@ -137,7 +137,7 @@ impl StateSpace {
             mixing: weights.convolution(&[(name("conv1d"), channels)], window)?,
             mixing_bias: config.window_bias.then(bias).transpose()?,
             step_bias: exact("dt_bias")?,
-            forget_scale: affine(&exp(&exact("A_log")?)?, -1.0, 0.0)?,
+            forget_scale: weights.forget_scale(&name("A_log"), heads)?,
             direct: weights.tensor(&name("D"), &[heads])?.reshape([heads, 1])?,
             norm: config.norm_groups.map(norm).transpose()?,
             factors: config.factors.map(factors).transpose()?,

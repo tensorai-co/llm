@@ -1,63 +1,64 @@
 publisher: Xiaomi
 accounts: [XiaomiMiMo]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: MiMo-V2.6-Pro
-    page: XiaomiMiMo/MiMo-V2.6-Pro-RL
+  - name: mimo-v2.6-pro-rl:1t
     added: 2026-09-21
     type: mimo_v2
     parameters: 1020B
     context: 1048576
     experts: 384
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/tree/c8cea722e6b03e0358b9e0ae3684b6d9c6fa01e8
 
-  - name: MiMo-V2.6-Flash
-    page: XiaomiMiMo/MiMo-V2.6-Flash-RL
+  - name: mimo-v2.6-flash-rl:311b
     added: 2026-09-21
     type: mimo_v2
     parameters: 311B
     context: 1048576
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/tree/9ab15d2b55a7c40b0886b26ca22ef3b52f1d9f92
 
-  - name: MiMo-V2.5-Pro
-    page: XiaomiMiMo/MiMo-V2.5-Pro
+  - name: mimo-v2.5-pro:1t
     added: 2026-04-27
     type: mimo_v2
     parameters: 1020B
     context: 1048576
     experts: 384
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/XiaomiMiMo/MiMo-V2.5-Pro/tree/c3b82a1356f9b15a1b903d7840f5277ce5944e70
 
-  - name: MiMo-V2.5
-    page: XiaomiMiMo/MiMo-V2.5
+  - name: mimo-v2.5:311b
     added: 2026-04-27
     type: mimo_v2
     parameters: 311B
     context: 1048576
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/XiaomiMiMo/MiMo-V2.5/tree/e810e497e21470fcaa726f403ecbf2c369cddb13
 
-  - name: MiMo-V2-Flash
-    page: XiaomiMiMo/MiMo-V2-Flash
+  - name: mimo-v2-flash:310b
     added: 2025-12-16
     type: mimo_v2_flash
     parameters: 310B
     context: 262144
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/XiaomiMiMo/MiMo-V2-Flash/tree/7bcd25152243a37043045e8196144c8b65e11494
+      q4_k_m: https://huggingface.co/unsloth/MiMo-V2-Flash-GGUF/blob/04c761fbebcf4f3239b1cfdafec85533dcc0dea3/Q4_K_M/MiMo-V2-Flash-Q4_K_M-00001-of-00004.gguf
 
-  - name: MiMo-7B
-    page: XiaomiMiMo/MiMo-7B-RL
+  - name: mimo-rl:7b
     added: 2025-04-29
     type: mimo
     parameters: 7.83B
     context: 32768
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/XiaomiMiMo/MiMo-7B-RL/tree/732bc55e9159c2f11dd049a700af0a3dbf916668

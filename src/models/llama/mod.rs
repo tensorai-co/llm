@@ -9,7 +9,7 @@ use crate::{
     chat::think,
     config::Settings,
     layers::{Attention, Gated},
-    weights::Weights,
+    weights::{Names, Weights},
 };
 
 pub(super) const MODEL: ModelKind = ModelKind {
@@ -30,6 +30,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/tree/31b70e2e869a7173562077fd711b654946d38674",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["llama"],
+        parts: &[],
+        is_turned: true,
+    }),
     format: think,
 };
 

@@ -26,6 +26,8 @@ pub(crate) struct AttentionConfig {
     pub output_bias: bool,
     /// For normalized queries and keys
     pub norm: Option<Norm>,
+    /// Whether they turn before that, and not after it
+    pub norm_after_rope: bool,
     /// Whether that is over all heads together, and not over each one
     pub joint_norm: bool,
     /// Whether each position also decides how much of each result to keep
@@ -52,6 +54,7 @@ impl AttentionConfig {
             bias: false,
             output_bias: false,
             norm: None,
+            norm_after_rope: false,
             joint_norm: false,
             gated: false,
             gated_heads: false,
@@ -67,6 +70,8 @@ pub(crate) struct Attention {
     config: AttentionConfig,
     /// Queries, keys, values and gates, next to each other
     input: Linear,
+    /// The gates for each head, if they are not in `input`
+    gate: Option<Linear>,
     output: Linear,
     /// For queries and keys
     norms: Option<(RmsNorm, RmsNorm)>,
@@ -93,6 +98,15 @@ impl Attention {
             .iter()
             .map(|&(part, out)| (name(part), out))
             .collect();
+        // The gates are small, so they may have more bits than the rest.
+        let mut joined = &inputs[..];
+        let mut gate = None;
+        if let (true, Some((last, others))) = (config.gated_heads, inputs.split_last())
+            && !weights.can_join(&inputs)
+        {
+            joined = others;
+            gate = Some(weights.linear(&last.0, last.1, hidden, config.bias)?);
+        }
         let one = |part, heads, norm| {
             let heads = if config.joint_norm { heads } else { 1 };
             weights.rms_norm(&name(part), heads * head_dim, norm)
@@ -101,9 +115,19 @@ impl Attention {
             let q = one("q_norm", config.heads, norm)?;
             Ok((q, one("k_norm", config.key_heads, norm)?))
         };
+        weights.turn_heads(&name("q_proj"), config.heads, head_dim);
+        weights.turn_heads(&name("k_proj"), config.key_heads, head_dim);
         let sinks = || weights.tensor(&name("sinks"), &[config.heads]);
+        // Some files already have queries, keys and values as one matrix.
+        let one = name("qkv_proj");
+        let input = if weights.has(&format!("{one}.weight")) {
+            weights.linear(&one, queries + 2 * keys, hidden, config.bias)?
+        } else {
+            weights.joined(joined, hidden, config.bias)?
+        };
         Ok(Self {
-            input: weights.joined(&inputs, hidden, config.bias)?,
+            input,
+            gate,
             output: weights.linear(&name("o_proj"), hidden, results, config.output_bias)?,
             norms: config.norm.map(norms).transpose()?,
             sinks: config.sinks.then(sinks).transpose()?,
@@ -129,8 +153,11 @@ impl Mixer for Attention {
         let mut gate = None;
         if self.config.gated_heads {
             let size = (queries + 2 * key_heads) * head_dim;
-            let heads = all.slice(1, size..size + heads)?;
-            gate = Some(heads.reshape([1, length, heads.shape()[1], 1])?);
+            let gates = match &self.gate {
+                Some(layer) => layer.forward(x)?,
+                None => all.slice(1, size..size + heads)?,
+            };
+            gate = Some(gates.reshape([1, length, heads, 1])?);
             all = all.slice(1, 0..size)?;
         }
         let all = all.reshape([1, length, queries + 2 * key_heads, head_dim])?;
@@ -158,7 +185,8 @@ impl Mixer for Attention {
 
         let [keys, values] = &cache.parts;
         let (rope, positions) = (self.config.rope.as_ref(), pages.positions());
-        if let Some(frequencies) = rope.and_then(Rope::plain) {
+        let is_usual = !self.config.norm_after_rope;
+        if let Some(frequencies) = rope.and_then(Rope::plain).filter(|_| is_usual) {
             let new = NewHeads {
                 query: &q,
                 key: &k,
@@ -170,12 +198,20 @@ impl Mixer for Attention {
             };
             q = store_heads(new, keys, values)?;
         } else {
+            let turn = |q: Tensor, k: Tensor| match rope {
+                Some(rope) => {
+                    nn::Result::Ok((rope.turn_queries(&q, positions)?, rope.turn(&k, positions)?))
+                }
+                None => Ok((q, k)),
+            };
+            if !is_usual {
+                (q, k) = turn(q, k)?;
+            }
             if let Some((q_norm, k_norm)) = norms {
                 (q, k) = (q_norm.forward(&q)?, k_norm.forward(&k)?);
             }
-            if let Some(rope) = rope {
-                q = rope.turn_queries(&q, positions)?;
-                k = rope.turn(&k, positions)?;
+            if is_usual {
+                (q, k) = turn(q, k)?;
             }
             keys.index_copy(2, pages.slots(), &k)?;
             values.index_copy(2, pages.slots(), &v)?;

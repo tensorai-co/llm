@@ -1,26 +1,26 @@
 publisher: OpenAI
 accounts: [openai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: gpt-oss-20b
-    page: openai/gpt-oss-20b
+  - name: gpt-oss:20b
     added: 2025-08-04
     type: gpt_oss
     parameters: 20.9B
     context: 131072
     experts: 32
     layers: [full_attention, sliding_attention]
-    weights: [MXFP4]
     support: compared
+    versions:
+      mxfp4: https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee
 
-  - name: gpt-oss-120b
-    page: openai/gpt-oss-120b
+  - name: gpt-oss:120b
     added: 2025-08-04
     type: gpt_oss
     parameters: 117B
     context: 131072
     experts: 128
     layers: [full_attention, sliding_attention]
-    weights: [MXFP4]
     support: untested
+    versions:
+      mxfp4: https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a

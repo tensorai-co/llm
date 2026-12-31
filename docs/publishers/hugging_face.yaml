@@ -1,14 +1,16 @@
 publisher: Hugging Face
 accounts: [HuggingFaceTB]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: SmolLM3-3B
-    page: HuggingFaceTB/SmolLM3-3B
+  - name: smollm3:3b
     added: 2025-07-08
     type: smollm3
     parameters: 3.08B
     context: 65536
     layers: [full_attention]
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/HuggingFaceTB/SmolLM3-3B/tree/fcdab600285a1a9288ed2b08a38e2499bb9cca79
+      q8_0: https://huggingface.co/unsloth/SmolLM3-3B-GGUF/blob/a7bc17204c8a326d6bd6e466e076959eddae2025/SmolLM3-3B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/SmolLM3-3B-GGUF/blob/a7bc17204c8a326d6bd6e466e076959eddae2025/SmolLM3-3B-Q4_K_M.gguf

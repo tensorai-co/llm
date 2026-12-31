@@ -5,6 +5,7 @@ use std::{
     task::{Poll, Waker},
 };
 
+use super::handle::Handle;
 use crate::{Error, Result};
 
 /// Why a request ended.
@@ -88,9 +89,11 @@ impl Drop for Writer {
 /// [`recv`](Self::recv) instead. Dropping it cancels the request.
 #[must_use = "dropping this cancels the request"]
 pub struct Generation {
+    // This goes first, so that the engine knows that nobody will read it.
     queue: Arc<Queue>,
     finish: Option<Finish>,
     is_done: bool,
+    _engine: Option<Arc<Handle>>,
 }
 
 /// Everything that a request has written.
@@ -105,7 +108,7 @@ pub struct Output {
 
 impl Generation {
     /// Both ends of a new one.
-    pub(super) fn new() -> (Writer, Self) {
+    pub(super) fn new(engine: Option<Arc<Handle>>) -> (Writer, Self) {
         let queue = Arc::new(Queue::default());
         let writer = Writer {
             queue: queue.clone(),
@@ -115,6 +118,7 @@ impl Generation {
             queue,
             finish: None,
             is_done: false,
+            _engine: engine,
         };
         (writer, generation)
     }
@@ -204,7 +208,7 @@ mod tests {
 
     #[test]
     fn ends_when_the_engine_is_gone() {
-        let (writer, mut generation) = Generation::new();
+        let (writer, mut generation) = Generation::new(None);
         let reader = std::thread::spawn(move || {
             assert_eq!(generation.next().unwrap().unwrap(), 5);
             assert!(matches!(generation.next(), Some(Err(Error::Engine(_)))));
@@ -217,7 +221,7 @@ mod tests {
 
     #[test]
     fn knows_when_nobody_reads() {
-        let (writer, generation) = Generation::new();
+        let (writer, generation) = Generation::new(None);
         assert!(!writer.is_abandoned());
         drop(generation);
         assert!(writer.is_abandoned());

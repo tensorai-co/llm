@@ -1,44 +1,52 @@
 publisher: iFlytek
 accounts: [XHToken]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Spark-X2.6-4B
-    page: XHToken/Spark-X2.6-4B
+  - name: spark-x2.6:4b
     added: 2026-10-19
     type: spark2_5
     parameters: 4.11B
     context: 1048576
     layers: [full_attention, sliding_attention]
-    weights: [BF16, INT4, INT8, FP8, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/XHToken/Spark-X2.6-4B/tree/12ccdad6047e5a42fc84915b73ec854b50b6cba5
+      fp8: https://huggingface.co/XHToken/Spark-X2.6-4B-FP8/tree/b0065cff38594d3a5e265a5ed12cfb552b179b7c
+      q4_k_m: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/0a9d1b456a1d36262a7f2bf2196ca9458ce5b314/Spark-X2.6-4B-Q4_K_M.gguf
 
-  - name: Spark-X2.6-1.7B
-    page: XHToken/Spark-X2.6-1.7B
+  - name: spark-x2.6:1.7b
     added: 2026-10-19
     type: spark2_5
     parameters: 1.71B
     context: 1048576
     layers: [full_attention, sliding_attention]
-    weights: [BF16, INT4, FP8, INT8, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/XHToken/Spark-X2.6-1.7B/tree/68502687140ab16c523253f667bc9c74265da7e0
+      fp8: https://huggingface.co/XHToken/Spark-X2.6-1.7B-FP8/tree/6370856b715710e3439b98f1fc74afc457c9c92f
+      q4_k_m: https://huggingface.co/XHToken/Spark-X2.6-1.7B-GGUF/blob/547ea7e236a6021ff027eab8e393f1bc38b6de81/Spark-X2.6-1.7B-Q4_K_M.gguf
 
-  - name: Spark-X2.5-4B
-    page: XHToken/Spark-X2.5-4B
+  - name: spark-x2.5:4b
     added: 2026-08-24
     type: spark2_5
     parameters: 4.11B
     context: 1048576
     layers: [full_attention, sliding_attention]
-    weights: [BF16, FP8, INT8, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/XHToken/Spark-X2.5-4B/tree/607bb1f124c3fa3377fdb01a636ef1b76acf7e00
+      fp8: https://huggingface.co/XHToken/Spark-X2.5-4B-FP8/tree/e186ce2d5a0442e1e42cad45e0c65907b84fc34c
+      q4_k_m: https://huggingface.co/XHToken/Spark-X2.5-4B-GGUF/blob/54bbe6ab3cecc6e75d3890380dbd77e142b3627d/Spark-X2.5-4B-Q4_K_M.gguf
 
-  - name: Spark-X2.5-1.7B
-    page: XHToken/Spark-X2.5-1.7B
+  - name: spark-x2.5:1.7b
     added: 2026-08-24
     type: spark2_5
     parameters: 1.71B
     context: 1048576
     layers: [full_attention, sliding_attention]
-    weights: [BF16, FP8, INT8, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/XHToken/Spark-X2.5-1.7B/tree/7552f08b85980cb9fe68c29213554293cb79bc07
+      fp8: https://huggingface.co/XHToken/Spark-X2.5-1.7B-FP8/tree/00dd72f9bae07f55b5aed8d7b208e58c1bd7fe72
+      q4_k_m: https://huggingface.co/XHToken/Spark-X2.5-1.7B-GGUF/blob/10fda371165001fdf5278b26495dea0257a06457/Spark-X2.5-1.7B-Q4_K_M.gguf

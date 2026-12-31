@@ -1,5 +1,7 @@
 use tokenizer::Tokenizer;
 
+use super::Tags;
+
 /// A part of an answer
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Part {
@@ -10,11 +12,18 @@ pub(crate) enum Part {
 /// How a model separates the parts of its answers.
 pub(crate) trait Format: Send + Sync {
     /// Reads the answer to this prompt.
-    fn reader(&self, prompt: &[u32]) -> Box<dyn Reader>;
+    fn reader(&self, prompt: &[u32]) -> Reader;
 }
 
-/// Reads one answer.
-pub(crate) trait Reader: Send + Sync {
+/// Finds the parts of one answer.
+pub(crate) enum Reader {
+    /// By tokens that are only for this
+    Tokens(Box<dyn TokenReader>),
+    /// By tags in the text
+    Text(Tags),
+}
+
+pub(crate) trait TokenReader: Send + Sync {
     /// Which part the next token belongs to. `None` for those between the parts.
     fn read(&mut self, token: u32) -> Option<Part>;
 }
@@ -38,6 +47,7 @@ pub(crate) fn between(
     let id = |token| tokenizer.token_to_id(token);
     Box::new(Think {
         tokens: id(start).zip(id(end)),
+        marks: [start, end].map(str::to_owned),
         has_title,
         tokenizer: tokenizer.clone(),
     })
@@ -45,6 +55,8 @@ pub(crate) fn between(
 
 struct Think {
     tokens: Option<(u32, u32)>,
+    /// What these tokens say. Some models write them as normal text.
+    marks: [String; 2],
     has_title: bool,
     tokenizer: Tokenizer,
 }
@@ -66,13 +78,49 @@ enum State {
     Text,
 }
 
+/// Whether a token is nothing but spaces and line breaks.
 fn is_space(tokenizer: &Tokenizer, token: u32) -> bool {
     let bytes = tokenizer.token_bytes(token).unwrap_or_default();
     bytes.trim_ascii().is_empty()
 }
 
+/// Whether a prompt ends with this tag, in any number of tokens.
+fn ends_with(tokenizer: &Tokenizer, prompt: &[u32], tag: &str) -> bool {
+    // No token is empty, and some space can follow.
+    let last = &prompt[prompt.len().saturating_sub(2 * tag.len())..];
+    let bytes = last.iter().filter_map(|&id| tokenizer.token_bytes(id));
+    let bytes: Vec<_> = bytes.flat_map(|bytes| bytes.to_vec()).collect();
+    bytes.trim_ascii_end().ends_with(tag.as_bytes())
+}
+
+/// Tags in the text around the reasoning, and around the answer after it.
+pub(crate) fn tags(tokenizer: &Tokenizer, think: [&str; 2], answer: [&str; 2]) -> Box<dyn Format> {
+    Box::new(InText {
+        think: think.map(str::to_owned),
+        answer: answer.map(str::to_owned),
+        tokenizer: tokenizer.clone(),
+    })
+}
+
+struct InText {
+    think: [String; 2],
+    answer: [String; 2],
+    tokenizer: Tokenizer,
+}
+
+impl Format for InText {
+    fn reader(&self, prompt: &[u32]) -> Reader {
+        let is_open = ends_with(&self.tokenizer, prompt, &self.think[0]);
+        let answer = Some(self.answer.clone());
+        Reader::Text(Tags::new(self.think.clone(), answer, is_open))
+    }
+}
+
 impl Format for Think {
-    fn reader(&self, prompt: &[u32]) -> Box<dyn Reader> {
+    fn reader(&self, prompt: &[u32]) -> Reader {
+        if self.tokens.is_none() && ends_with(&self.tokenizer, prompt, &self.marks[0]) {
+            return Reader::Text(Tags::new(self.marks.clone(), None, true));
+        }
         // Some templates already write `<think>` and a line break, or the title.
         let mut last = prompt.iter().rev();
         let mut last = last
@@ -80,7 +128,7 @@ impl Format for Think {
             .filter(|token| !is_space(&self.tokenizer, **token));
         let last = last.nth(usize::from(self.has_title));
         let is_open = self.tokens.is_some_and(|(start, _)| last == Some(&start));
-        Box::new(ThinkReader {
+        Reader::Tokens(Box::new(ThinkReader {
             tokens: self.tokens,
             has_title: self.has_title,
             tokenizer: self.tokenizer.clone(),
@@ -89,11 +137,11 @@ impl Format for Think {
             } else {
                 State::Start
             },
-        })
+        }))
     }
 }
 
-impl Reader for ThinkReader {
+impl TokenReader for ThinkReader {
     fn read(&mut self, token: u32) -> Option<Part> {
         // Anywhere else, the model only writes about these tokens.
         match (self.state, self.tokens) {
@@ -196,6 +244,53 @@ mod tests {
         let tokenizer = testing::tokenizer(&TOKENS);
         let answer = "<think>One. Two.</think>Three. Four. Five.";
         let answer = testing::read(&tokenizer, think, ("", answer), &[" T", ". F"]);
+        assert_eq!(answer, parts("One. Two.", "Three"));
+    }
+
+    #[test]
+    fn the_end_of_the_reasoning_can_be_text() {
+        // As in Nemotron Nano 2, which has no tokens for this
+        let tokenizer = testing::tokenizer(&["<|user|>", "<|model|>"]);
+        let read = |prompt, answer| testing::read(&tokenizer, think, (prompt, answer), &[]);
+        let open = "<|user|>Hi<|model|><think>\n";
+        let answer = "Is 1 < 2? </yes>\n</think>\n\nHello! </think>";
+        let expected = parts("Is 1 < 2? </yes>", "Hello! </think>");
+        assert_eq!(read(open, answer), expected);
+        assert_eq!(read(open, "Hm </thi"), parts("Hm </thi", ""));
+        let closed = "<|user|>Hi<|model|><think></think>";
+        assert_eq!(read(closed, "Hello!"), parts("", "Hello!"));
+    }
+
+    #[test]
+    fn both_parts_can_have_tags_in_the_text() {
+        // As in Hunyuan
+        let open = |tokenizer: &Tokenizer| {
+            tags(
+                tokenizer,
+                ["<think>", "</think>"],
+                ["<answer>", "</answer>"],
+            )
+        };
+        // In some of its models, these are tokens, but they have text.
+        for tokens in [&["<user>"][..], &["<user>", "<think>", "</think>"]] {
+            let tokenizer = testing::tokenizer(tokens);
+            let read = |prompt, answer| testing::read(&tokenizer, open, (prompt, answer), &[]);
+            let answer = "<think>\nEasy.\n</think>\n<answer>\nHello!\nBye.\n</answer>\n";
+            assert_eq!(read("<user>Hi", answer), parts("Easy.", "Hello!\nBye."));
+            let closed = "<user>Hi<think>\n\n</think>\n";
+            let answer = "<answer>\nIs 1 < 2?\n\n</b></answer>";
+            assert_eq!(read(closed, answer), parts("", "Is 1 < 2?\n\n</b>"));
+            assert_eq!(read(closed, "Hello! <think>"), parts("", "Hello! <think>"));
+            let answer = "Easy.</think><answer>Hello!";
+            assert_eq!(read("Hi<think>\n", answer), parts("Easy.", "Hello!"));
+            // It had no time for the rest.
+            assert_eq!(read("Hi", "<think>Hm </thi"), parts("Hm </thi", ""));
+            assert_eq!(read("Hi", "<think></think><ans"), parts("", "<ans"));
+            assert_eq!(read("Hi", "<answer>Hello!</ans"), parts("", "Hello!</ans"));
+        }
+        let tokenizer = testing::tokenizer(&[]);
+        let answer = "<think>One. Two.</think><answer>Three. Four.</answer>";
+        let answer = testing::read(&tokenizer, open, ("", answer), &[" T", ". F"]);
         assert_eq!(answer, parts("One. Two.", "Three"));
     }
 

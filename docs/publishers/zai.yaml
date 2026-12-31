@@ -1,134 +1,155 @@
 publisher: Z.ai
 accounts: [zai-org]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: GLM-5.4
-    page: zai-org/GLM-5.4
+  - name: glm5.4:754b
     added: 2026-12-01
     type: glm_loop
     parameters: 754B
     context: 1048576
     experts: 256
     layers: [indexed_attention]
-    weights: [MXFP8, BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-5.4-BF16/tree/a546af7b525aac32187222e5fcff6a67ed960a08
+      fp8: https://huggingface.co/zai-org/GLM-5.4-FP8/tree/8821d1de13c36c09d7eb89c3b5c95dc6d24599cd
 
-  - name: GLM-5.3-Flash
-    page: zai-org/GLM-5.3-Flash
+  - name: glm5.3-flash:321b
     added: 2026-08-25
     type: glm5_next
     parameters: 321B
     context: 1048576
     experts: 288
     layers: [deepseek_sparse_attention, linear_attention]
-    weights: [FP8, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16/tree/f9fed3bbc82291073373d67452e9f25317ef7577
+      fp8: https://huggingface.co/zai-org/GLM-5.3-Flash/tree/46a050bec13002ad29ee795c16e61cf4fa3c4a9c
 
-  - name: GLM-5.3
-    page: zai-org/GLM-5.3
+  - name: glm5.3:753b
     added: 2026-08-25
     type: glm_moe_dsa
     parameters: 753B
     context: 1048576
     experts: 256
-    weights: [FP8, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-5.3-BF16/tree/abf42e6c0e53bc29a875511301e7b7fcd220315b
+      fp8: https://huggingface.co/zai-org/GLM-5.3/tree/ba32f8c19c8738e2c57c71798c601d477a7bf844
 
-  - name: GLM-5.2
-    page: zai-org/GLM-5.2
+  - name: glm5.2:753b
     added: 2026-06-16
     type: glm_moe_dsa
     parameters: 753B
     context: 1048576
     experts: 256
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-5.2/tree/cf457fa734ab149ffef225f80893eb38c6ff5cdc
+      fp8: https://huggingface.co/zai-org/GLM-5.2-FP8/tree/f33c6dc501ee5a2c7e35155653b1b1abbc320951
 
-  - name: GLM-5.1
-    page: zai-org/GLM-5.1
+  - name: glm5.1:754b
     added: 2026-04-03
     type: glm_moe_dsa
     parameters: 754B
     context: 202752
     experts: 256
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-5.1/tree/26e1bd6e011feb778d25ae34b09b07074139d92d
+      fp8: https://huggingface.co/zai-org/GLM-5.1-FP8/tree/f396cf805182f4ca10fa675e1a99815b3ca384db
 
-  - name: GLM-5
-    page: zai-org/GLM-5
+  - name: glm5:754b
     added: 2026-02-11
     type: glm_moe_dsa
     parameters: 754B
     context: 202752
     experts: 256
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-5/tree/c183ef8c61faee82855eca1ed9bb3a9a7ce3b0b2
+      fp8: https://huggingface.co/zai-org/GLM-5-FP8/tree/4f96cc5eec29dcee5d6ded54f7ffe889438f9516
+      q4_k_m: https://huggingface.co/unsloth/GLM-5-GGUF/blob/ff5c55c3470d73e038cc33301d66f197b679660e/Q4_K_M/GLM-5-Q4_K_M-00001-of-00011.gguf
 
-  - name: GLM-4.7-Flash
-    page: zai-org/GLM-4.7-Flash
+  - name: glm4.7-flash:31b
     added: 2026-01-19
     type: glm4_moe_lite
     parameters: 31.2B
     context: 202752
     experts: 64
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-4.7-Flash/tree/7dd20894a642a0aa287e9827cb1a1f7f91386b67
+      q8_0: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF/blob/0d32489ecb9db6d2a4fc93bd27ef01519f95474d/GLM-4.7-Flash-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF/blob/0d32489ecb9db6d2a4fc93bd27ef01519f95474d/GLM-4.7-Flash-Q4_K_M.gguf
 
-  - name: GLM-4.7
-    page: zai-org/GLM-4.7
+  - name: glm4.7:358b
     added: 2025-12-22
     type: glm4_moe
     parameters: 358B
     context: 202752
     experts: 160
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-4.7/tree/602d01efcdd332c5238ca4bcede555defbe83eb7
+      fp8: https://huggingface.co/zai-org/GLM-4.7-FP8/tree/7b3b5f81eee81be12a6f8da2710eac4bafb0166a
+      q4_k_m: https://huggingface.co/unsloth/GLM-4.7-GGUF/blob/70deda3fcbe622671ff2111d7c0c7392f618e3b0/Q4_K_M/GLM-4.7-Q4_K_M-00001-of-00005.gguf
 
-  - name: GLM-4.6
-    page: zai-org/GLM-4.6
+  - name: glm4.6:357b
     added: 2025-09-29
     type: glm4_moe
     parameters: 357B
     context: 202752
     experts: 160
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-4.6/tree/be72194883d968d7923a07e2f61681ea9a2826d1
+      fp8: https://huggingface.co/zai-org/GLM-4.6-FP8/tree/c064d336a8d0b0f59071f77eafdcdfca40f4b54c
+      q4_k_m: https://huggingface.co/unsloth/GLM-4.6-GGUF/blob/c4c3a96aa300f9c363994c1613aa590912fa0f77/Q4_K_M/GLM-4.6-Q4_K_M-00001-of-00005.gguf
 
-  - name: GLM-4.5-Air
-    page: zai-org/GLM-4.5-Air
+  - name: glm4.5-air:110b
     added: 2025-07-20
     type: glm4_moe
     parameters: 110B
     context: 131072
     experts: 128
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-4.5-Air/tree/a24ceef6ce4f3536971efe9b778bdaa1bab18daa
+      fp8: https://huggingface.co/zai-org/GLM-4.5-Air-FP8/tree/f9a9c5acf5e543cd24d659a056c5dbcda78ffcfc
+      q4_k_m: https://huggingface.co/unsloth/GLM-4.5-Air-GGUF/blob/506d64aa8c5cfe9dbbf00bc7a15739438f83204d/Q4_K_M/GLM-4.5-Air-Q4_K_M-00001-of-00002.gguf
 
-  - name: GLM-4.5
-    page: zai-org/GLM-4.5
+  - name: glm4.5:358b
     added: 2025-07-20
     type: glm4_moe
     parameters: 358B
     context: 131072
     experts: 160
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-4.5/tree/cbb2c7cfb52fa128a9660cb1a7a78e017899e115
+      fp8: https://huggingface.co/zai-org/GLM-4.5-FP8/tree/8cc290ee4c7cbfa38d3a2db9bd0b7371773ece81
+      q4_k_m: https://huggingface.co/unsloth/GLM-4.5-GGUF/blob/d4573659be99a9eb1ada9abd5d0df6d8afc5a3a4/Q4_K_M/GLM-4.5-Q4_K_M-00001-of-00005.gguf
 
-  - name: GLM-4-9B-0414
-    page: zai-org/GLM-4-9B-0414
+  - name: glm4:9b
     added: 2025-04-07
     type: glm4
     parameters: 9.4B
     context: 32768
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-4-9B-0414/tree/645b8482494e31b6b752272bf7f7f273ef0f3caf
+      q8_0: https://huggingface.co/unsloth/GLM-4-9B-0414-GGUF/blob/40a17a0c8f24664ddd851dafd03935553c25a57e/GLM-4-9B-0414-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/GLM-4-9B-0414-GGUF/blob/40a17a0c8f24664ddd851dafd03935553c25a57e/GLM-4-9B-0414-Q4_K_M.gguf
 
-  - name: GLM-4-32B-0414
-    page: zai-org/GLM-4-32B-0414
+  - name: glm4:32b
     added: 2025-04-07
     type: glm4
     parameters: 32.6B
     context: 32768
-    weights: [BF16]
-    support: planned
+    support: untested
+    versions:
+      bf16: https://huggingface.co/zai-org/GLM-4-32B-0414/tree/077b5c2f5c43bd3239fd605a0600229e8facbd4a
+      q8_0: https://huggingface.co/unsloth/GLM-4-32B-0414-GGUF/blob/13abb7e80567c1c28bbea7f04eb386b7bf10f99b/GLM-4-32B-0414-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/GLM-4-32B-0414-GGUF/blob/13abb7e80567c1c28bbea7f04eb386b7bf10f99b/GLM-4-32B-0414-Q4_K_M.gguf

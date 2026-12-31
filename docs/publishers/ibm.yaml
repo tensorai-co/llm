@@ -1,197 +1,229 @@
 publisher: IBM
 accounts: [ibm-granite]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: granite-4.2-8b
-    page: ibm-granite/granite-4.2-8b
+  - name: granite4.2:8b
     added: 2026-08-07
     type: granite
     parameters: 8.79B
     context: 131072
-    weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.2-8b/tree/a7042144125ce5ae64f89610e8289647fc000b9a
+      fp8: https://huggingface.co/ibm-granite/granite-4.2-8b-fp8/tree/6eb3735036ce2010f4ec8319820172a1c06508d7
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.2-8b-GGUF/blob/40810e10af3567962da08f06a982d795f4238bd5/granite-4.2-8b-Q4_K_M.gguf
 
-  - name: granite-4.2-3b
-    page: ibm-granite/granite-4.2-3b
+  - name: granite4.2:3b
     added: 2026-08-07
     type: granite
     parameters: 3.66B
     context: 131072
-    weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.2-3b/tree/4e9c275e232f10211ec88644d106a1f6a1b60e06
+      fp8: https://huggingface.co/ibm-granite/granite-4.2-3b-fp8/tree/579eab44700093cf415d70534060b653dc4d6b45
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF/blob/c40945d71cd90f249a56985e8155551a9188dc30/granite-4.2-3b-Q4_K_M.gguf
 
-  - name: granite-4.2-30b
-    page: ibm-granite/granite-4.2-30b
+  - name: granite4.2:30b
     added: 2026-08-07
     type: granite
     parameters: 29.3B
     context: 131072
-    weights: [BF16, NVFP4, MXFP4, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.2-30b/tree/9e668ce1c538387ef24d3644e9b0606647762636
+      fp8: https://huggingface.co/ibm-granite/granite-4.2-30b-fp8/tree/bee6d7463fd7064455f59ac480a3fcdcae5cb801
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.2-30b-GGUF/blob/b9528693a048ec5dd5a93a5ffd08595e71aa66b7/granite-4.2-30b-Q4_K_M.gguf
 
-  - name: granite-swash-3b-a600m
-    page: ibm-granite/granite-swash-3b-a600m
+  - name: granite-swash:3b
     added: 2026-07-01
     type: granitemoe_swa
     parameters: 3.02B
     context: 8192
     experts: 48
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-swash-3b-a600m/tree/568a94fcfeff42a8cab9ee2ffea89fde12071282
 
-  - name: granite-swash-2b
-    page: ibm-granite/granite-swash-2b
+  - name: granite-swash:2b
     added: 2026-07-01
     type: granite_swa
     parameters: 2.14B
     context: 8192
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-swash-2b/tree/af1e3227100b61088eead48389ab5409b5d0e39c
 
-  - name: granite-4.1-8b
-    page: ibm-granite/granite-4.1-8b
+  - name: granite4.1:8b
     added: 2026-04-06
     type: granite
     parameters: 8.79B
     context: 131072
-    weights: [BF16, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.1-8b/tree/1504002f650e656a0a3789d99574df12e3e94ed0
+      fp8: https://huggingface.co/ibm-granite/granite-4.1-8b-fp8/tree/070021b3608433b6107a00733d561c9779b9937e
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.1-8b-GGUF/blob/865b82c2e7970d82e3731278c88c57ae7138359c/granite-4.1-8b-Q4_K_M.gguf
 
-  - name: granite-4.1-3b
-    page: ibm-granite/granite-4.1-3b
+  - name: granite4.1:3b
     added: 2026-04-06
     type: granite
     parameters: 3.4B
     context: 131072
-    weights: [BF16, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.1-3b/tree/c0650403e44e78ec0262dab1c90914c65b196c4e
+      fp8: https://huggingface.co/ibm-granite/granite-4.1-3b-fp8/tree/cb2c6e010b2ab22a6f02b36a2751ca1ee6fc05f5
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.1-3b-GGUF/blob/ab4701481089b58a082ef63cc1cee738887293ff/granite-4.1-3b-Q4_K_M.gguf
 
-  - name: granite-4.1-30b
-    page: ibm-granite/granite-4.1-30b
+  - name: granite4.1:30b
     added: 2026-04-06
     type: granite
     parameters: 28.9B
     context: 131072
-    weights: [BF16, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.1-30b/tree/4fae6278f7132abf5e971f9de49ebbad09c54cce
+      fp8: https://huggingface.co/ibm-granite/granite-4.1-30b-fp8/tree/aa99937ea2b8acf605601a0789ad2daea26b4c7e
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.1-30b-GGUF/blob/26a44ffe9923eea39af3ad811b56c9b0071e4347/granite-4.1-30b-Q4_K_M.gguf
 
-  - name: granite-4.0-h-350m
-    page: ibm-granite/granite-4.0-h-350m
+  - name: granite4.0-h:350m
     added: 2025-10-07
     type: granitemoehybrid
     parameters: 340M
     context: 32768
     layers: [attention, mamba]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-h-350m/tree/3b17b717b8f2f5d305b0a92c1491e239aeda19c8
+      q8_0: https://huggingface.co/ibm-granite/granite-4.0-h-350m-GGUF/blob/ddc201ef6faff3b04a26f28055fe61cba9a8f9e7/granite-4.0-h-350m-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-h-350m-GGUF/blob/ddc201ef6faff3b04a26f28055fe61cba9a8f9e7/granite-4.0-h-350m-Q4_K_M.gguf
 
-  - name: granite-4.0-h-1b
-    page: ibm-granite/granite-4.0-h-1b
+  - name: granite4.0-h:1b
     added: 2025-10-07
     type: granitemoehybrid
     parameters: 1.46B
     context: 131072
     layers: [attention, mamba]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-h-1b/tree/d18cca4c121edb87d022116d281ce212c9136f57
+      q8_0: https://huggingface.co/ibm-granite/granite-4.0-h-1b-GGUF/blob/408580999f394d67b425c1e99ae9fe4a540c9672/granite-4.0-h-1b-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-h-1b-GGUF/blob/408580999f394d67b425c1e99ae9fe4a540c9672/granite-4.0-h-1b-Q4_K_M.gguf
 
-  - name: granite-4.0-350m
-    page: ibm-granite/granite-4.0-350m
+  - name: granite4.0:350m
     added: 2025-10-07
     type: granitemoehybrid
     parameters: 352M
     context: 32768
     layers: [attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-350m/tree/bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2
+      q8_0: https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/blob/e9eb7109c8415b16669bb0a2207c151babc4d18a/granite-4.0-350m-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-350m-GGUF/blob/e9eb7109c8415b16669bb0a2207c151babc4d18a/granite-4.0-350m-Q4_K_M.gguf
 
-  - name: granite-4.0-1b
-    page: ibm-granite/granite-4.0-1b
+  - name: granite4.0:1b
     added: 2025-10-07
     type: granitemoehybrid
     parameters: 1.63B
     context: 131072
     layers: [attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-1b/tree/6a7381ba1f54d684ff508d991aeb7dc580157103
+      q8_0: https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/blob/638f3dd95f5183fadecdc7b57064b5f7eb6f8b87/granite-4.0-1b-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/blob/638f3dd95f5183fadecdc7b57064b5f7eb6f8b87/granite-4.0-1b-Q4_K_M.gguf
 
-  - name: granite-4.0-micro
-    page: ibm-granite/granite-4.0-micro
+  - name: granite4.0-micro:3.4b
     added: 2025-09-16
     type: granitemoehybrid
     parameters: 3.4B
     context: 131072
     layers: [attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-micro/tree/56111ae135df9c53a78c99028e7bc24035a9e979
+      q8_0: https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF/blob/55cded3dcb8ab9f0fdd5373f4e960ffb7fda1c61/granite-4.0-micro-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF/blob/55cded3dcb8ab9f0fdd5373f4e960ffb7fda1c61/granite-4.0-micro-Q4_K_M.gguf
 
-  - name: granite-4.0-h-tiny
-    page: ibm-granite/granite-4.0-h-tiny
+  - name: granite4.0-h-tiny:6.9b
     added: 2025-09-16
     type: granitemoehybrid
     parameters: 6.94B
     context: 131072
     experts: 64
     layers: [attention, mamba]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-h-tiny/tree/791e0d3d28c86e106c9b6e0b4cecdee0375b6124
+      q8_0: https://huggingface.co/ibm-granite/granite-4.0-h-tiny-GGUF/blob/240a43d5efe7bdcfa4205b0019bb95e4cc6e5315/granite-4.0-h-tiny-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-h-tiny-GGUF/blob/240a43d5efe7bdcfa4205b0019bb95e4cc6e5315/granite-4.0-h-tiny-Q4_K_M.gguf
 
-  - name: granite-4.0-h-small
-    page: ibm-granite/granite-4.0-h-small
+  - name: granite4.0-h-small:32b
     added: 2025-09-16
     type: granitemoehybrid
     parameters: 32.2B
     context: 131072
     experts: 72
     layers: [attention, mamba]
-    weights: [BF16, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-h-small/tree/b8c0982bab7fde4eb48110f5a069527c008fab39
+      fp8: https://huggingface.co/ibm-granite/granite-4.0-h-small-FP8/tree/9e3273d970f0dfb1425b755c12378d937762a3c2
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-h-small-GGUF/blob/6522095069a86fc3186b8632850e4373dd850cac/granite-4.0-h-small-Q4_K_M.gguf
 
-  - name: granite-4.0-h-micro
-    page: ibm-granite/granite-4.0-h-micro
+  - name: granite4.0-h-micro:3.2b
     added: 2025-09-16
     type: granitemoehybrid
     parameters: 3.19B
     context: 131072
     layers: [attention, mamba]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-4.0-h-micro/tree/d5f01a3ea75f088947be3aae039f4ad52837dfde
+      q8_0: https://huggingface.co/ibm-granite/granite-4.0-h-micro-GGUF/blob/4a3531463f3d8d2294ee6f629e2f691f15f8f5c3/granite-4.0-h-micro-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-4.0-h-micro-GGUF/blob/4a3531463f3d8d2294ee6f629e2f691f15f8f5c3/granite-4.0-h-micro-Q4_K_M.gguf
 
-  - name: granite-3.3-8b
-    page: ibm-granite/granite-3.3-8b-instruct
+  - name: granite3.3:8b
     added: 2025-04-09
     type: granite
     parameters: 8.17B
     context: 131072
-    weights: [BF16, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-3.3-8b-instruct/tree/51dd4bc2ade4059a6bd87649d68aa11e4fb2529b
+      fp8: https://huggingface.co/ibm-granite/granite-3.3-8b-instruct-FP8/tree/4b5990b8d402a75febe0086abbf1e490af494e3d
+      q4_k_m: https://huggingface.co/ibm-granite/granite-3.3-8b-instruct-GGUF/blob/e40e9dd739c7be00fa965c16ce167088190ce114/granite-3.3-8b-instruct-Q4_K_M.gguf
 
-  - name: granite-3.3-2b
-    page: ibm-granite/granite-3.3-2b-instruct
+  - name: granite3.3:2b
     added: 2025-04-09
     type: granite
     parameters: 2.53B
     context: 131072
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-3.3-2b-instruct/tree/707f574c62054322f6b5b04b6d075f0a8f05e0f0
+      q8_0: https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF/blob/7cdf86ccd1f1bb3491c9b7017b033f2e51367397/granite-3.3-2b-instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF/blob/7cdf86ccd1f1bb3491c9b7017b033f2e51367397/granite-3.3-2b-instruct-Q4_K_M.gguf
 
-  - name: granite-3.2-8b
-    page: ibm-granite/granite-3.2-8b-instruct
+  - name: granite3.2:8b
     added: 2025-02-17
     type: granite
     parameters: 8.17B
     context: 131072
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-3.2-8b-instruct/tree/610d8c6ee9c84ce51f6dfd7bc5c0215d95d49695
 
-  - name: granite-3.2-2b
-    page: ibm-granite/granite-3.2-2b-instruct
+  - name: granite3.2:2b
     added: 2025-02-17
     type: granite
     parameters: 2.53B
     context: 131072
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ibm-granite/granite-3.2-2b-instruct/tree/641593c3b25bec0b1efe9f0f7d7a67f7243f86a3

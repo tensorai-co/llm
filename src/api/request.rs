@@ -16,7 +16,7 @@ use crate::{
 ///
 /// ```no_run
 /// # fn main() -> llm::Result<()> {
-/// # let model = llm::Model::open("models/Qwen3-0.6B")?;
+/// # let model = llm::Model::open("qwen3.5:4b")?;
 /// let reply = model.chat("Why is the sky blue?").max_tokens(500).wait()?;
 /// # Ok(())
 /// # }
@@ -59,6 +59,7 @@ impl TextRequest {
             .temperature(settings.temperature)
             .top_k(settings.top_k)
             .top_p(settings.top_p)
+            .repetition_penalty(settings.repetition_penalty)
             .stop(model.0.tokenizer.special_tokens().eos.clone());
         Self {
             model,
@@ -96,6 +97,13 @@ impl TextRequest {
         self
     }
 
+    /// Above 1, tokens that are already there become less likely.
+    /// See [`Request::repetition_penalty`].
+    pub fn repetition_penalty(mut self, penalty: f32) -> Self {
+        self.request = self.request.repetition_penalty(penalty);
+        self
+    }
+
     /// Makes the choices repeatable. See [`Request::seed`].
     pub fn seed(mut self, seed: u64) -> Self {
         self.request = self.request.seed(seed);
@@ -113,7 +121,7 @@ impl TextRequest {
     ///
     /// ```no_run
     /// # fn main() -> llm::Result<()> {
-    /// # let model = llm::Model::open("models/Qwen3-0.6B")?;
+    /// # let model = llm::Model::open("qwen3.5:4b")?;
     /// let request = model.chat("Hello!").template_value("enable_thinking", false);
     /// # Ok(())
     /// # }

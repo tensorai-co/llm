@@ -1,50 +1,54 @@
 publisher: AI21
 accounts: [ai21labs]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Jamba2-Mini
-    page: ai21labs/AI21-Jamba2-Mini
+  - name: ai21-jamba2-mini:52b
     added: 2026-01-06
     type: jamba
     parameters: 51.6B
     context: 262144
     experts: 16
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai21labs/AI21-Jamba2-Mini/tree/24cbbd23e3df170f254aa601d907cdf416ffd344
+      fp8: https://huggingface.co/ai21labs/AI21-Jamba2-Mini-FP8/tree/df29783883ef31ab1b23aa541919e643834b7a4a
 
-  - name: Jamba2-3B
-    page: ai21labs/AI21-Jamba2-3B
+  - name: ai21-jamba2:3b
     added: 2026-01-06
     type: jamba
     parameters: 3.03B
     context: 262144
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai21labs/AI21-Jamba2-3B/tree/525c6c8e1d9f5bddedfbdc1dbb0ade2df84230c9
 
-  - name: Jamba-Reasoning-3B
-    page: ai21labs/AI21-Jamba-Reasoning-3B
+  - name: ai21-jamba-reasoning:3b
     added: 2025-10-05
     type: jamba
     parameters: 3.2B
     context: 262144
-    weights: [BF16, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B/tree/7524370414253301341370beba35e3d549cbf5f3
+      q4_k_m: https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B-GGUF/blob/462e08a43c3c32f6b8b85f79ff0796e484d7b65a/jamba-reasoning-3b-Q4_K_M.gguf
 
-  - name: Jamba-Large-1.7
-    page: ai21labs/AI21-Jamba-Large-1.7
+  - name: ai21-jamba-large1.7:399b
     added: 2025-07-02
     type: jamba
     parameters: 399B
-    weights: [BF16, FP8]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai21labs/AI21-Jamba-Large-1.7/tree/f95d1c3c9ac9028a9306e717047b5515e73c1dd1
+      fp8: https://huggingface.co/ai21labs/AI21-Jamba-Large-1.7-FP8/tree/75fd8c88b70da1bf1a2c15cfcf7e97ce28f06696
 
-  - name: Jamba-Mini-1.7
-    page: ai21labs/AI21-Jamba-Mini-1.7
+  - name: ai21-jamba-mini1.7:52b
     added: 2025-07-01
     type: jamba
     parameters: 51.6B
-    weights: [BF16, FP8]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai21labs/AI21-Jamba-Mini-1.7/tree/e8986f3aa2e7ce119329cde6120238f8802f92cb
+      fp8: https://huggingface.co/ai21labs/AI21-Jamba-Mini-1.7-FP8/tree/0c62bd19dd332fb5998cf7194a96f831af345ea6

@@ -1,37 +1,40 @@
 publisher: Aleph Alpha
 accounts: [Aleph-Alpha]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Bienenelfe-Mini
-    page: Aleph-Alpha/Bienenelfe-Mini
+  - name: bienenelfe-mini:12b
     added: 2026-11-24
     type: bienenelfe1
     parameters: 11.9B
     context: 262144
     experts: 384
     layers: [full_attention, sliding_attention]
-    weights: [FP8, GGUF]
     support: planned
+    versions:
+      fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini/tree/4c0e8a1dcd3dbdf94ae16ec5eebb3cd19d9fc1d5
+      q4_k_m: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini-GGUF/blob/0786ea75f40cceaf684456b03259fe507ee6b9cd/Bienenelfe-Mini-Q4_K_M.gguf
 
-  - name: Bienenelfe-1.1
-    page: Aleph-Alpha/Bienenelfe-1.1
+  - name: bienenelfe1.1:75b
     added: 2026-11-20
     type: kolibri1_1
     parameters: 75.1B
     context: 262144
     experts: 384
     layers: [indexed_attention, sliding_attention]
-    weights: [FP8, GGUF]
     support: planned
+    versions:
+      fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1/tree/240734afff498ddbb37064bd4f37e98cde4dd2bf
+      q4_k_m: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1-GGUF/blob/6fbbeacdf30f6e7f85ba8c0d9e2bd64c97e5f297/Bienenelfe-1.1-Q4_K_M.gguf
 
-  - name: Bienenelfe-1
-    page: Aleph-Alpha/Bienenelfe-1
+  - name: bienenelfe1:78b
     added: 2026-10-02
     type: kolibri1
     parameters: 78.1B
     context: 262144
     experts: 384
     layers: [full_attention, sliding_attention]
-    weights: [FP8, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Aleph-Alpha/Bienenelfe-1-BF16/tree/a8949c6fe0cbe3e9d97b33f525f95e0f2914eca2
+      fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-1/tree/7576af3f70ffc13a1c2e75e7b370ac709c16eb6d

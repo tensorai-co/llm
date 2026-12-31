@@ -3,7 +3,7 @@
 mod config;
 mod experts;
 
-use nn::{Linear, RmsNorm, Tensor, mul, relu};
+use nn::RmsNorm;
 
 use self::{
     config::{Config, Kind},
@@ -15,9 +15,33 @@ use crate::{
     chat::think,
     config::Settings,
     decoder::{FeedForward, Layer, LayerCache, Mixer, Room, Step, Sum},
-    layers::{Attention, StateSpace},
-    weights::Weights,
+    layers::{Attention, Between, Plain, StateSpace},
+    weights::{Names, Weights},
 };
+
+/// Parts of a layer in GGUF files and here
+const PARTS: &[(&str, &str)] = &[
+    ("attn_norm", "norm"),
+    ("attn_q", "mixer.q_proj"),
+    ("attn_k", "mixer.k_proj"),
+    ("attn_v", "mixer.v_proj"),
+    ("attn_output", "mixer.o_proj"),
+    ("ffn_up", "mixer.up_proj"),
+    ("ffn_down", "mixer.down_proj"),
+    ("ffn_up_exps", "mixer.experts.{}.up_proj"),
+    ("ffn_down_exps", "mixer.experts.{}.down_proj"),
+    ("ffn_up_shexp", "mixer.shared_experts.up_proj"),
+    ("ffn_down_shexp", "mixer.shared_experts.down_proj"),
+    ("ffn_gate_inp", "mixer.gate"),
+    ("exp_probs_b.bias", "mixer.gate.e_score_correction_bias"),
+    ("ssm_in", "mixer.in_proj"),
+    ("ssm_conv1d", "mixer.conv1d"),
+    ("ssm_dt.bias", "mixer.dt_bias"),
+    ("ssm_a", "mixer.A_log"),
+    ("ssm_d", "mixer.D"),
+    ("ssm_norm", "mixer.norm"),
+    ("ssm_out", "mixer.out_proj"),
+];
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "nemotron_h",
@@ -27,34 +51,13 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2/tree/6533e8de2c68e4536bf7c411d7a3ce5734111476",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["nemotron_h", "nemotron_h_moe"],
+        parts: PARTS,
+        is_turned: true,
+    }),
     format: think,
 };
-
-/// Two layers, with the squares of what is above 0 between them.
-struct Plain {
-    up: Linear,
-    down: Linear,
-}
-
-impl Plain {
-    fn open(weights: &Weights, name: &str, hidden: usize, inner: usize) -> Result<Self> {
-        Ok(Self {
-            up: weights.linear(&format!("{name}.up_proj"), inner, hidden, false)?,
-            down: weights.linear(&format!("{name}.down_proj"), hidden, inner, false)?,
-        })
-    }
-}
-
-impl FeedForward for Plain {
-    fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
-        self.down.forward(&squares(&self.up.forward(x)?)?)
-    }
-}
-
-fn squares(x: &Tensor) -> nn::Result<Tensor> {
-    let x = relu(x)?;
-    mul(&x, &x)
-}
 
 enum Part {
     Mixer(Box<dyn Mixer>),
@@ -110,7 +113,7 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
                 Part::Mixer(Box::new(StateSpace::open(weights, &name, config)?))
             }
             Kind::Plain(inner) => {
-                let plain = Plain::open(weights, &name, sizes.hidden, *inner)?;
+                let plain = Plain::open(weights, &name, [sizes.hidden, *inner], Between::Squares)?;
                 Part::FeedForward(Box::new(plain))
             }
             Kind::Experts(experts) => {

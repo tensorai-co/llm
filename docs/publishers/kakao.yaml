@@ -1,62 +1,62 @@
 publisher: Kakao
 accounts: [kakaocorp]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: kanana-2-3b
-    page: kakaocorp/kanana-2-3b-instruct
+  - name: kanana2:3b
     added: 2026-07-24
     type: qwen3
     parameters: 3.51B
     context: 32768
     layers: [full_attention]
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/kakaocorp/kanana-2-3b-instruct/tree/6a5d7889964c4c590299d16e309eabab1f73f8a9
 
-  - name: kanana-2-1.3b
-    page: kakaocorp/kanana-2-1.3b-instruct
+  - name: kanana2:1.3b
     added: 2026-07-24
     type: kanana2_tiny
     parameters: 1.29B
     context: 32768
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct/tree/bf4786aa2a1908adce942d53976270132732f720
 
-  - name: kanana-2-30b-a3b
-    page: kakaocorp/kanana-2-30b-a3b-instruct-2601
+  - name: kanana2:30b
     added: 2026-01-14
     type: deepseek_v3
     parameters: 30.7B
     context: 32768
     experts: 128
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/kakaocorp/kanana-2-30b-a3b-instruct-2601/tree/4a781fe5027da4af8d8208cb21bc5108b913bb62
 
-  - name: kanana-1.5-15.7b-a3b
-    page: kakaocorp/kanana-1.5-15.7b-a3b-instruct
+  - name: kanana1.5:15.7b
     added: 2025-07-23
     type: mixtral
     parameters: 15.7B
     context: 32768
     experts: 64
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/kakaocorp/kanana-1.5-15.7b-a3b-instruct/tree/df9d415c38e198149a65957cb4dec6cf2a7ba162
 
-  - name: kanana-1.5-8b
-    page: kakaocorp/kanana-1.5-8b-instruct-2505
+  - name: kanana1.5:8b
     added: 2025-05-21
     type: llama
     parameters: 8.03B
     context: 32768
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505/tree/c963a5f4f6496c749f94064a20b33028b0db9f19
 
-  - name: kanana-1.5-2.1b
-    page: kakaocorp/kanana-1.5-2.1b-instruct-2505
+  - name: kanana1.5:2.1b
     added: 2025-05-21
     type: llama
     parameters: 2.32B
     context: 32768
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505/tree/7df4bc35ccd610e451809d7106e1c3cf82bfd44c

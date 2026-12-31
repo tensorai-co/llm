@@ -7,5 +7,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "gemma4_unified",
     compared: &[],
     build: gemma4::build,
+    gguf: None,
     format: gemma4::MODEL.format,
 };

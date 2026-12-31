@@ -1,135 +1,161 @@
 publisher: Liquid AI
 accounts: [LiquidAI]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: LFM3-1.7B
-    page: LiquidAI/LFM3-1.7B
+  - name: lfm3:1.7b
     added: 2026-10-23
     type: lfm3
     parameters: 1.73B
     context: 262144
     layers: [conv, full_attention, sliding_attention]
-    weights: [BF16, NVFP4, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5
+      fp8: https://huggingface.co/LiquidAI/LFM3-1.7B-FP8/tree/874fec9c845b0cdcc06adf38ad3ec2bb910b9e13
+      q4_0: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/blob/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf
 
-  - name: LFM2.5-24B-A2B
-    page: LiquidAI/LFM2.5-24B-A2B
+  - name: lfm2.5:24b
     added: 2026-10-12
     type: lfm2_moe
     parameters: 24B
     context: 131072
     experts: 64
     layers: [conv, full_attention]
-    weights: [BF16, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/tree/4d5edc994e9146ba9c02985c126b1c5c10be758e
+      fp8: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-FP8/tree/f54bf39547fd5b7955abb9fe8d1b151e31fbbddb
+      q4_0: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/blob/d790f111166905bfb36a81e12a403701ac23a1ca/LFM2.5-24B-A2B-QAD-Q4_0.gguf
 
-  - name: LFM2.5-2.6B
-    page: LiquidAI/LFM2.5-2.6B
+  - name: lfm2.5:2.6b
     added: 2026-07-28
     type: lfm2
     parameters: 2.7B
     context: 131072
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2.5-2.6B/tree/3048f2902ed66200b45e63a9610e026785fc3607
+      q8_0: https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF/blob/e7caca5d835a3901a8e0d63e94009429bafafdfc/LFM2.5-2.6B-Q8_0.gguf
+      q4_0: https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF/blob/e7caca5d835a3901a8e0d63e94009429bafafdfc/LFM2.5-2.6B-QAD-Q4_0.gguf
 
-  - name: LFM2.5-230M
-    page: LiquidAI/LFM2.5-230M
+  - name: lfm2.5:230m
     added: 2026-06-24
     type: lfm2
     parameters: 230M
     context: 128000
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2.5-230M/tree/40cb2ad3b3044d5a41eee083a6103c8b523afa45
+      q8_0: https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF/blob/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-Q8_0.gguf
+      q4_0: https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF/blob/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-QAD-Q4_0.gguf
 
-  - name: LFM2.5-8B-A1B
-    page: LiquidAI/LFM2.5-8B-A1B
+  - name: lfm2.5:8b
     added: 2026-05-28
     type: lfm2_moe
     parameters: 8.47B
     context: 128000
     experts: 32
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B/tree/dd83f5cb02aa2938b66bba9a9998d38d0517c1f3
+      q8_0: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/blob/49c14831707011e64d70b2ebd8462ba08d608434/LFM2.5-8B-A1B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B-GGUF/blob/49c14831707011e64d70b2ebd8462ba08d608434/LFM2.5-8B-A1B-Q4_K_M.gguf
 
-  - name: LFM2.5-350M
-    page: LiquidAI/LFM2.5-350M
+  - name: lfm2.5:350m
     added: 2026-03-31
     type: lfm2
     parameters: 354M
     context: 128000
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2.5-350M/tree/9921cd4d82c0e3986887aa4b376f9446729ef8a3
+      q8_0: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q8_0.gguf
+      q4_0: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf
 
-  - name: LFM2-24B-A2B
-    page: LiquidAI/LFM2-24B-A2B
+  - name: lfm2:24b
     added: 2026-02-24
     type: lfm2_moe
     parameters: 23.8B
     context: 128000
     experts: 64
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: untested
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2-24B-A2B/tree/20052c41d2a7ccca3d5325331dd54de0c4d9021e
+      q8_0: https://huggingface.co/LiquidAI/LFM2-24B-A2B-GGUF/blob/6247d03b87c27c05a258feb5acdfb4d5efbf0bd8/LFM2-24B-A2B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LiquidAI/LFM2-24B-A2B-GGUF/blob/6247d03b87c27c05a258feb5acdfb4d5efbf0bd8/LFM2-24B-A2B-Q4_K_M.gguf
 
-  - name: LFM2.5-1.2B
-    page: LiquidAI/LFM2.5-1.2B-Instruct
+  - name: lfm2.5:1.2b
     added: 2026-01-06
     type: lfm2
     parameters: 1.17B
     context: 128000
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/tree/b9d816ab510f9a28dca37cb182e9da8b0226e13c
+      q8_0: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q8_0.gguf
+      q4_0: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-QAD-Q4_0.gguf
 
-  - name: LFM2-8B-A1B
-    page: LiquidAI/LFM2-8B-A1B
+  - name: lfm2:8b
     added: 2025-10-07
     type: lfm2_moe
     parameters: 8.34B
     context: 128000
     experts: 32
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2-8B-A1B/tree/7ed1404fdf502a5446c1b67d4fe1533158d6f2ad
+      q8_0: https://huggingface.co/LiquidAI/LFM2-8B-A1B-GGUF/blob/145e98524a2ed11d35a45e0080febcee063749b6/LFM2-8B-A1B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LiquidAI/LFM2-8B-A1B-GGUF/blob/145e98524a2ed11d35a45e0080febcee063749b6/LFM2-8B-A1B-Q4_K_M.gguf
 
-  - name: LFM2-2.6B
-    page: LiquidAI/LFM2-2.6B
+  - name: lfm2:2.6b
     added: 2025-09-22
     type: lfm2
     parameters: 2.57B
     context: 128000
     layers: [conv, full_attention]
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2-2.6B/tree/36ed799f7024ef169ba92ffe184821835e15cc66
+      q8_0: https://huggingface.co/LiquidAI/LFM2-2.6B-GGUF/blob/a759abdc5955d4ca97763e5cb7ff3940589ba898/LFM2-2.6B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LiquidAI/LFM2-2.6B-GGUF/blob/a759abdc5955d4ca97763e5cb7ff3940589ba898/LFM2-2.6B-Q4_K_M.gguf
 
-  - name: LFM2-700M
-    page: LiquidAI/LFM2-700M
+  - name: lfm2:700m
     added: 2025-07-10
     type: lfm2
     parameters: 742M
     context: 128000
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2-700M/tree/86f49fc9a3800c3a325b7320bde179c318062583
+      q8_0: https://huggingface.co/LiquidAI/LFM2-700M-GGUF/blob/fd39e80d7a5ac61494ffff577e61bbbfddbd0d02/LFM2-700M-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LiquidAI/LFM2-700M-GGUF/blob/fd39e80d7a5ac61494ffff577e61bbbfddbd0d02/LFM2-700M-Q4_K_M.gguf
 
-  - name: LFM2-350M
-    page: LiquidAI/LFM2-350M
+  - name: lfm2:350m
     added: 2025-07-10
     type: lfm2
     parameters: 354M
     context: 128000
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2-350M/tree/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e
+      q8_0: https://huggingface.co/LiquidAI/LFM2-350M-GGUF/blob/8fdc9d526b7ed346b19257551b05816c7912ecc2/LFM2-350M-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LiquidAI/LFM2-350M-GGUF/blob/8fdc9d526b7ed346b19257551b05816c7912ecc2/LFM2-350M-Q4_K_M.gguf
 
-  - name: LFM2-1.2B
-    page: LiquidAI/LFM2-1.2B
+  - name: lfm2:1.2b
     added: 2025-07-10
     type: lfm2
     parameters: 1.17B
     context: 128000
-    weights: [BF16, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/LiquidAI/LFM2-1.2B/tree/40f3da0d0164913923aee9462c23077868b816a3
+      q8_0: https://huggingface.co/LiquidAI/LFM2-1.2B-GGUF/blob/5399e76c648f4eb8c053feb1ab747277dea5bf8b/LFM2-1.2B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LiquidAI/LFM2-1.2B-GGUF/blob/5399e76c648f4eb8c053feb1ab747277dea5bf8b/LFM2-1.2B-Q4_K_M.gguf

@@ -1,174 +1,183 @@
 publisher: Ant Group
 accounts: [inclusionAI]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Ling-3.3-flash
-    page: inclusionAI/Ling-3.3-flash
+  - name: ling3.3-flash:564b
     added: 2026-12-24
     type: bailing_hybrid
     parameters: 564B
     context: 1048576
     experts: 512
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/inclusionAI/Ling-3.3-flash/tree/074dfaeb977591ddd9a86e813f3426e76ac070cc
 
-  - name: Ling-3.2-flash
-    page: inclusionAI/Ling-3.2-flash
+  - name: ling3.2-flash:573b
     added: 2026-12-07
     type: bailing_hybrid
     parameters: 573B
     context: 262144
     experts: 512
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/inclusionAI/Ling-3.2-flash/tree/33f3d5c19da71059753421f9381e88b49366343d
 
-  - name: Ling-3.2-air
-    page: inclusionAI/Ling-3.2-air
+  - name: ling3.2-air:128b
     added: 2026-11-23
     type: bailing_hybrid
     parameters: 128B
     context: 262144
     experts: 512
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/inclusionAI/Ling-3.2-air/tree/34edbe8dc354353e72129718c469d2caa268f3f2
 
-  - name: Ling-3.1-flash
-    page: inclusionAI/Ling-3.1-flash
+  - name: ling3.1-flash:572b
     added: 2026-10-13
     type: bailing_hybrid
     parameters: 572B
     context: 262144
     experts: 512
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/inclusionAI/Ling-3.1-flash/tree/c252f7838ab7192c982ec503f3a32b32bad0bd1f
 
-  - name: Ling-3.0-tiny
-    page: inclusionAI/Ling-3.0-tiny
+  - name: ling3.0-tiny:7.9b
     added: 2026-08-10
     type: bailing_hybrid
     parameters: 7.89B
     context: 131072
     experts: 128
-    weights: [BF16, GGUF, INT4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
+      fp8: https://huggingface.co/inclusionAI/Ling-3.0-tiny-fp8/tree/2eaebc694fb57008b7a865d144dd3d5c8f943ed9
+      q4_k_m: https://huggingface.co/inclusionAI/Ling-3.0-tiny-GGUF/blob/01b850e29ed5b44e2b810160ff980a9bb353296f/Ling-3.0-tiny-Q4_K_M.gguf
 
-  - name: Ling-3.0-flash
-    page: inclusionAI/Ling-3.0-flash
+  - name: ling3.0-flash:127b
     added: 2026-08-02
     type: bailing_hybrid
     parameters: 127B
     context: 262144
     experts: 512
-    weights: [BF16, GGUF, FP4, INT4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-3.0-flash/tree/fcc60a52b34c69c6271d0ac8a8cb0815020b6a43
+      fp8: https://huggingface.co/inclusionAI/Ling-3.0-flash-fp8/tree/88d48c5a46e1b2f609144e83d95b8ac47528b12e
+      q4_k_m: https://huggingface.co/inclusionAI/Ling-3.0-flash-GGUF/blob/29edce5130491e638f3e5ebec91fa0a5ed4f780e/Q4_K_M/Ling-3.0-flash-Q4_K_M-00001-of-00002.gguf
 
-  - name: Ling-2.6-1T
-    page: inclusionAI/Ling-2.6-1T
+  - name: ling2.6:1t
     added: 2026-04-29
     type: bailing_hybrid
     parameters: 1030B
     context: 262144
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/inclusionAI/Ling-2.6-1T/tree/653026b0ba07b69ff81e03ef2e44eddd8b493cf5
 
-  - name: Ling-2.6-flash
-    page: inclusionAI/Ling-2.6-flash
+  - name: ling2.6-flash:107b
     added: 2026-04-28
     type: bailing_hybrid
     parameters: 107B
     context: 131072
     experts: 256
-    weights: [BF16, INT4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-2.6-flash/tree/89f8441a870241ea8c36959b629393045d565e0e
+      fp8: https://huggingface.co/inclusionAI/Ling-2.6-flash-fp8/tree/8bc416b60fe28be33303d57bb77dd826445a1eb1
 
-  - name: Ling-2.5-1T
-    page: inclusionAI/Ling-2.5-1T
+  - name: ling2.5:1t
     added: 2026-02-14
     type: bailing_hybrid
     parameters: 1010B
     context: 131072
     experts: 256
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-2.5-1T/tree/9c9d569b9183743eadee7f5ff13c15526fd0c751
 
-  - name: Ling-1T
-    page: inclusionAI/Ling-1T
+  - name: ling:1t
     added: 2025-10-02
     type: bailing_moe
     parameters: 1000B
     context: 32768
     experts: 256
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-1T/tree/9fd8c406bbd60bdad34dcd8be6af6f1896d7e8da
+      q8_0: https://huggingface.co/unsloth/Ling-1T-GGUF/blob/dfd0505d271ddf411a42474f1045cd36f1b8dc1f/Q8_0/Ling-1T-Q8_0-00001-of-00023.gguf
+      q4_k_m: https://huggingface.co/unsloth/Ling-1T-GGUF/blob/dfd0505d271ddf411a42474f1045cd36f1b8dc1f/Q4_K_M/Ling-1T-Q4_K_M-00001-of-00013.gguf
 
-  - name: Ring-flash-linear-2.0
-    page: inclusionAI/Ring-flash-linear-2.0
+  - name: ring-flash-linear2.0:104b
     added: 2025-09-25
     type: bailing_moe_linear
     parameters: 104B
     context: 131072
     experts: 256
-    weights: [BF16, GPTQ]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ring-flash-linear-2.0/tree/82b35417df6d649da5948dadad67fce0769b40f2
 
-  - name: Ring-mini-linear-2.0
-    page: inclusionAI/Ring-mini-linear-2.0
+  - name: ring-mini-linear2.0:16b
     added: 2025-09-24
     type: bailing_moe_linear
     parameters: 16.4B
     context: 131072
     experts: 256
-    weights: [BF16, GPTQ]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ring-mini-linear-2.0/tree/01e368418a49a712bc1558ff302f0e97a714c0f5
 
-  - name: Ling-flash-2.0
-    page: inclusionAI/Ling-flash-2.0
+  - name: ling-flash2.0:103b
     added: 2025-09-17
     type: bailing_moe
     parameters: 103B
     context: 32768
     experts: 256
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-flash-2.0/tree/96f9b7a73e531b0ca05f8839ea9f271948ad8ea4
 
-  - name: Ling-mini-2.0
-    page: inclusionAI/Ling-mini-2.0
+  - name: ling-mini2.0:16b
     added: 2025-09-08
     type: bailing_moe
     parameters: 16.3B
     context: 32768
     experts: 256
-    weights: [BF16, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-mini-2.0/tree/a810f6416bc4e1e29c9d7f271dd2fa7e56e71eab
+      q8_0: https://huggingface.co/inclusionAI/Ling-mini-2.0-GGUF/blob/eaf4868610e601298e6f00381b2f7e6946a0e432/Ling-mini-2.0-Q8_0.gguf
+      q4_k_m: https://huggingface.co/inclusionAI/Ling-mini-2.0-GGUF/blob/eaf4868610e601298e6f00381b2f7e6946a0e432/Ling-mini-2.0-Q4_K_M.gguf
 
-  - name: Ling-lite-1.5
-    page: inclusionAI/Ling-lite-1.5
+  - name: ling-lite1.5:17b
     added: 2025-05-11
     type: bailing_moe
     parameters: 16.8B
     context: 32768
     experts: 64
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-lite-1.5/tree/ef1ac33ce4c3dca4bc01873b2030e6a264c5ef99
 
-  - name: Ling-plus
-    page: inclusionAI/Ling-plus
+  - name: ling-plus:293b
     added: 2025-02-28
     type: bailing_moe
     parameters: 293B
     context: 16384
     experts: 64
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-plus/tree/a31ce668a94c64d9bff94c456f42a1c7acd39e43
 
-  - name: Ling-lite
-    page: inclusionAI/Ling-lite
+  - name: ling-lite:17b
     added: 2025-02-28
     type: bailing_moe
     parameters: 16.8B
     context: 32768
     experts: 64
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/inclusionAI/Ling-lite/tree/d80333a0f637caa11a37629af46e0c0cf387de45

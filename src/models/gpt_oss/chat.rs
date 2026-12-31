@@ -7,7 +7,7 @@
 
 use tokenizer::Tokenizer;
 
-use crate::chat::{Format, Part, Reader};
+use crate::chat::{Format, Part, Reader, TokenReader};
 
 #[derive(Clone)]
 struct Harmony {
@@ -34,13 +34,13 @@ pub(super) fn open(tokenizer: &Tokenizer) -> Box<dyn Format> {
 }
 
 impl Format for Harmony {
-    fn reader(&self, _: &[u32]) -> Box<dyn Reader> {
+    fn reader(&self, _: &[u32]) -> Reader {
         // The prompt ends with `<|start|>assistant`.
-        Box::new(HarmonyReader {
+        Reader::Tokens(Box::new(HarmonyReader {
             format: self.clone(),
             header: Some(Vec::new()),
             part: None,
-        })
+        }))
     }
 }
 
@@ -65,7 +65,7 @@ impl Harmony {
     }
 }
 
-impl Reader for HarmonyReader {
+impl TokenReader for HarmonyReader {
     fn read(&mut self, token: u32) -> Option<Part> {
         let token_is = |other: Option<u32>| other == Some(token);
         if token_is(self.format.start) {

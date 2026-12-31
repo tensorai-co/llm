@@ -10,7 +10,7 @@ use crate::{
     config::Settings,
     decoder::{FeedForward, Mixer},
     layers::{Attention, Experts, Gated, StateSpace},
-    weights::Weights,
+    weights::{Names, Weights},
 };
 
 pub(super) const MODEL: ModelKind = ModelKind {
@@ -28,6 +28,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/ibm-granite/granite-3.2-2b-instruct/tree/641593c3b25bec0b1efe9f0f7d7a67f7243f86a3",
     ],
     build: |settings, weights| build(settings, weights, false),
+    gguf: Some(Names {
+        arch: &["granite"],
+        parts: &[],
+        is_turned: true,
+    }),
     format: think,
 };
 
@@ -53,10 +58,22 @@ pub(super) fn build(settings: Settings, weights: &Weights, sinks: bool) -> Resul
                 Box::new(Attention::open(weights, &name, attention)?)
             }
         };
-        let gated = if config.joined {
-            Gated::open_joined(weights, &format!("{name}.shared_mlp"), hidden, config.inner)?
+        let part = if config.joined { "shared_mlp" } else { "mlp" };
+        let part = format!("{name}.{part}");
+        // GGUF files always have two matrices.
+        let gated = if config.joined && !weights.is_gguf() {
+            let names = [
+                format!("{part}.input_linear"),
+                format!("{part}.output_linear"),
+            ];
+            Gated::open_joined(
+                weights,
+                names.each_ref().map(|n| &**n),
+                hidden,
+                config.inner,
+            )?
         } else {
-            Gated::open(weights, &format!("{name}.mlp"), hidden, config.inner)?
+            Gated::open(weights, &part, hidden, config.inner)?
         };
         let feed_forward: Box<dyn FeedForward> = match &config.experts {
             Some(experts) => {

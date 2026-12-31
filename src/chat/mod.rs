@@ -4,12 +4,14 @@ mod answer;
 mod format;
 mod message;
 mod stop;
+mod tags;
 mod template;
 
 pub(crate) use answer::{Answer, Piece};
-pub(crate) use format::{Format, OpenFormat, Part, Reader, between, think};
+pub(crate) use format::{Format, OpenFormat, Part, Reader, TokenReader, between, tags, think};
 pub use message::{Message, Messages, Role};
 pub(crate) use stop::StopWords;
+pub(crate) use tags::Tags;
 pub(crate) use template::{Arguments, Template, json};
 
 #[cfg(test)]

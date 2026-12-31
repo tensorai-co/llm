@@ -16,10 +16,9 @@ impl PerLayer {
     pub fn open(weights: &Weights, sizes: &Sizes, size: usize) -> Result<Self> {
         let (layers, hidden) = (sizes.layers, sizes.hidden);
         let table = [sizes.vocabulary, layers * size];
-        let embedding = weights.tensor("model.embed_tokens_per_layer.weight", &table)?;
         let input = "model.per_layer_model_projection";
         Ok(Self {
-            embedding: Embedding::new(embedding),
+            embedding: weights.embedding("model.embed_tokens_per_layer", table)?.0,
             input: weights.linear(input, layers * size, hidden, false)?,
             norm: weights.rms_norm("model.per_layer_projection_norm", size, sizes.norm)?,
             layers,

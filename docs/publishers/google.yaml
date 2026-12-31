@@ -1,127 +1,151 @@
 publisher: Google
 accounts: [google]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: gemma-4-12B
-    page: google/gemma-4-12B-it
+  - name: gemma4:12b
     added: 2026-05-23
     type: gemma4_unified
     parameters: 12B
     context: 262144
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b231474fa7212dbb48a762566c2b255d
+      q8_0: https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/blob/fc034cfff751157913579611efad8462ac1be606/gemma-4-12b-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/blob/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf
 
-  - name: gemma-4-31B
-    page: google/gemma-4-31B-it
+  - name: gemma4:31b
     added: 2026-03-11
     type: gemma4
     parameters: 31.3B
     context: 262144
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
+      q8_0: https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/blob/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf/blob/59dde24573e7e61570dba08b18a2e1fe246955ed/gemma-4-31B_q4_0-it.gguf
 
-  - name: gemma-4-26B-A4B
-    page: google/gemma-4-26B-A4B-it
+  - name: gemma4:26b
     added: 2026-03-11
     type: gemma4
     parameters: 25.8B
     context: 262144
     experts: 128
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52
+      q8_0: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/blob/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf/blob/d1c082be9cf3c8a514acf63b8761f4b41935842e/gemma-4-26B_q4_0-it.gguf
 
-  - name: gemma-4-E4B
-    page: google/gemma-4-E4B-it
+  - name: gemma4:e4b
     added: 2026-03-02
     type: gemma4
     parameters: 8B
     context: 131072
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c
+      q8_0: https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/blob/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/blob/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf
 
-  - name: gemma-4-E2B
-    page: google/gemma-4-E2B-it
+  - name: gemma4:e2b
     added: 2026-03-02
     type: gemma4
     parameters: 5.12B
     context: 131072
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37
+      q8_0: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/blob/675cff42a74c774d6cb76f76d8eacb49b48c9b93/gemma-4-E2B_q4_0-it.gguf
 
-  - name: vaultgemma-1b
-    page: google/vaultgemma-1b
+  - name: vaultgemma:1b
     added: 2025-09-05
     type: vaultgemma
     parameters: 1.04B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/vaultgemma-1b/tree/f9624dafc1760cb2f6039e86e12055d6559d7abb
 
-  - name: gemma-3-270m
-    page: google/gemma-3-270m-it
+  - name: gemma3:270m
     added: 2025-07-30
     type: gemma3
     parameters: 268M
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/gemma-3-270m-it/tree/ac82b4e820549b854eebf28ce6dedaf9fdfa17b3
+      q8_0: https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/blob/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/gemma-3-270m-it-GGUF/blob/c90975dbd40c0c7b275fefaae758c3415c906238/gemma-3-270m-it-Q4_K_M.gguf
 
-  - name: gemma-3n-E2B
-    page: google/gemma-3n-E2B-it
+  - name: gemma3n:e2b
     added: 2025-06-12
     type: gemma3n
     parameters: 5.44B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/gemma-3n-E2B-it/tree/5e092ebca197cdcd8d8b195040accf22693501bc
+      q8_0: https://huggingface.co/unsloth/gemma-3n-E2B-it-GGUF/blob/d7bd20d510eff26f3f95260c50f032fee8931a35/gemma-3n-E2B-it-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/gemma-3n-E2B-it-GGUF/blob/d7bd20d510eff26f3f95260c50f032fee8931a35/gemma-3n-E2B-it-Q4_K_M.gguf
 
-  - name: gemma-3n-E4B
-    page: google/gemma-3n-E4B-it
+  - name: gemma3n:e4b
     added: 2025-06-03
     type: gemma3n
     parameters: 7.85B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/gemma-3n-E4B-it/tree/c1221e9c62e34a43ab7ffacd1be0ea71f126ef10
+      q8_0: https://huggingface.co/unsloth/gemma-3n-E4B-it-GGUF/blob/90fa8b0e431faeae50c305828bc260d6f71720e1/gemma-3n-E4B-it-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/gemma-3n-E4B-it-GGUF/blob/90fa8b0e431faeae50c305828bc260d6f71720e1/gemma-3n-E4B-it-Q4_K_M.gguf
 
-  - name: gemma-3-1b
-    page: google/gemma-3-1b-it
+  - name: gemma3:1b
     added: 2025-03-10
     type: gemma3
     parameters: 1000M
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/gemma-3-1b-it/tree/dcc83ea841ab6100d6b47a070329e1ba4cf78752
+      q8_0: https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/blob/f0b45be0aac41bd6a100a4b5734cad5f67255bfb/gemma-3-1b-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-3-1b-it-qat-q4_0-gguf/blob/d1be121d36172a4b0b964657e2ee859d61138593/gemma-3-1b-it-q4_0.gguf
 
-  - name: gemma-3-27b
-    page: google/gemma-3-27b-it
+  - name: gemma3:27b
     added: 2025-03-01
     type: gemma3
     parameters: 27.4B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/gemma-3-27b-it/tree/005ad3404e59d6023443cb575daa05336842228a
+      q8_0: https://huggingface.co/unsloth/gemma-3-27b-it-GGUF/blob/7cd0121f2530b00e42c4df952d4cad4418c0b3c1/gemma-3-27b-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-3-27b-it-qat-q4_0-gguf/blob/17cf0f6ad611f1a57a1640daa57eb427d6e67ed6/gemma-3-27b-it-q4_0.gguf
 
-  - name: gemma-3-12b
-    page: google/gemma-3-12b-it
+  - name: gemma3:12b
     added: 2025-03-01
     type: gemma3
     parameters: 12.2B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/gemma-3-12b-it/tree/96b6f1eccf38110c56df3a15bffe176da04bfd80
+      q8_0: https://huggingface.co/unsloth/gemma-3-12b-it-GGUF/blob/d15e4c7dc21dc55d56bf8549db57a71ad8a2a35d/gemma-3-12b-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-3-12b-it-qat-q4_0-gguf/blob/7929e34ac7c459bbfd1f38d7358e6839f204578b/gemma-3-12b-it-q4_0.gguf
 
-  - name: gemma-3-4b
-    page: google/gemma-3-4b-it
+  - name: gemma3:4b
     added: 2025-02-20
     type: gemma3
     parameters: 4.3B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/google/gemma-3-4b-it/tree/093f9f388b31de276ce2de164bdc2081324b9767
+      q8_0: https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/blob/5a3566e716d80f709ed7b79817eaf7733d2a1fce/gemma-3-4b-it-Q8_0.gguf
+      q4_0: https://huggingface.co/google/gemma-3-4b-it-qat-q4_0-gguf/blob/15f73f5eee9c28f53afefef5723e29680c2fc78a/gemma-3-4b-it-q4_0.gguf

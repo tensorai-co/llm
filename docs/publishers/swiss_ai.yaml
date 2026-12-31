@@ -1,67 +1,71 @@
 publisher: Swiss AI
 accounts: [swiss-ai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Apertus-v1.5-8B
-    page: swiss-ai/Apertus-v1.5-8B
+  - name: apertus-v1.5:8b
     added: 2026-07-24
     type: apertus1p5
     parameters: 8.9B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/swiss-ai/Apertus-v1.5-8B/tree/b858e0c36acdd58ad6e7f445d889a4107c853b0a
 
-  - name: Apertus-v1.5-70B
-    page: swiss-ai/Apertus-v1.5-70B
+  - name: apertus-v1.5:70b
     added: 2026-07-24
     type: apertus1p5
     parameters: 72B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/swiss-ai/Apertus-v1.5-70B/tree/15041c082a9f2f3d03e8a287ed5c6067d9025c2b
 
-  - name: Apertus-v1.1-1.5B
-    page: swiss-ai/Apertus-v1.1-1.5B-Instruct
+  - name: apertus-v1.1:1.5b
     added: 2026-05-03
     type: apertus
     parameters: 1.51B
     context: 4096
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/swiss-ai/Apertus-v1.1-1.5B-Instruct/tree/9e9d01154446a645d30f04174cf1515a38058be7
 
-  - name: Apertus-v1.1-4B
-    page: swiss-ai/Apertus-v1.1-4B-Instruct
+  - name: apertus-v1.1:4b
     added: 2026-05-01
     type: apertus
     parameters: 3.83B
     context: 4096
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/swiss-ai/Apertus-v1.1-4B-Instruct/tree/0d004ae50a03fda815ff7a091a89ab0baec94f3d
 
-  - name: Apertus-v1.1-0.5B
-    page: swiss-ai/Apertus-v1.1-0.5B-Instruct
+  - name: apertus-v1.1:0.5b
     added: 2026-05-01
     type: apertus
     parameters: 573M
     context: 4096
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/swiss-ai/Apertus-v1.1-0.5B-Instruct/tree/a140fd61fb57422c36a26301caea17edee799874
 
-  - name: Apertus-70B
-    page: swiss-ai/Apertus-70B-Instruct-2509
+  - name: apertus:70b
     added: 2025-09-01
     type: apertus
     parameters: 70.6B
     context: 65536
-    weights: [BF16]
-    support: planned
+    support: untested
+    versions:
+      bf16: https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509/tree/0f2767662a013c0fb631079cea883155252bc3b6
+      q8_0: https://huggingface.co/unsloth/Apertus-70B-Instruct-2509-GGUF/blob/aff98136df0e7c01a23a2e706deb489895b86879/Q8_0/Apertus-70B-Instruct-2509-Q8_0-00001-of-00002.gguf
+      q4_k_m: https://huggingface.co/unsloth/Apertus-70B-Instruct-2509-GGUF/blob/aff98136df0e7c01a23a2e706deb489895b86879/Apertus-70B-Instruct-2509-Q4_K_M.gguf
 
-  - name: Apertus-8B
-    page: swiss-ai/Apertus-8B-Instruct-2509
+  - name: apertus:8b
     added: 2025-08-13
     type: apertus
     parameters: 8.05B
     context: 65536
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/swiss-ai/Apertus-8B-Instruct-2509/tree/b946d40447b2b597999b9c86d44bee0b452c919f
+      q8_0: https://huggingface.co/unsloth/Apertus-8B-Instruct-2509-GGUF/blob/61c32783830424ac7a6d0fd80d4166e29dbaee06/Apertus-8B-Instruct-2509-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Apertus-8B-Instruct-2509-GGUF/blob/61c32783830424ac7a6d0fd80d4166e29dbaee06/Apertus-8B-Instruct-2509-Q4_K_M.gguf

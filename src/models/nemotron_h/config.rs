@@ -62,6 +62,8 @@ impl Config {
             settings.only(name, false)?;
         }
         settings.only("sliding_window", Value::Null)?;
+        // Some files have the size of a head under a second name.
+        settings.only("attention_head_dim", sizes.head_dim)?;
         StateSpaceConfig::no_limit(&mut settings)?;
         settings.ignore(&[
             // How the work is split up, which does not change the result

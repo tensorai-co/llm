@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use nn::{
-    DType, Device, Linear, Pages, RmsNorm, Tensor, affine, causal_conv1d_silu, exp, gated_delta,
+    DType, Device, Linear, Pages, RmsNorm, Tensor, causal_conv1d_silu, gated_delta,
     gated_delta_rates, gated_rms_norm,
 };
 
@@ -116,6 +116,28 @@ impl GatedDelta {
         let channels = 2 * keys + values;
         let name = |part: &str| format!("{name}.{part}");
         let mut mixing = vec![(name("conv1d"), channels)];
+        if heads != key_heads {
+            // GGUF files have the first value head of all key heads, then the second, and
+            // so on.
+            let of_heads = |before, size| {
+                let place =
+                    |head| head % (heads / key_heads) * key_heads + head / (heads / key_heads);
+                let start = |head| before + place(head) * size;
+                let ranges = (0..heads).map(|head| start(head)..start(head) + size);
+                ranges.collect::<Vec<_>>()
+            };
+            let mut after_keys = of_heads(2 * keys, config.value_dim);
+            after_keys.insert(0, 0..2 * keys);
+            for part in ["in_proj_qkv", "conv1d"] {
+                weights.order_rows(&name(&format!("{part}.weight")), &after_keys);
+            }
+            let gates = of_heads(0, config.value_dim);
+            weights.order_rows(&name("in_proj_z.weight"), &gates);
+            weights.order_columns(&name("out_proj.weight"), &gates);
+            for part in ["in_proj_a.weight", "in_proj_b.weight", "A_log", "dt_bias"] {
+                weights.order_rows(&name(part), &of_heads(0, 1));
+            }
+        }
         let (input, rates) = match config.inputs {
             Inputs::Single => {
                 let input = [("q", keys), ("k", keys), ("v", values), ("g", values)];
@@ -157,7 +179,7 @@ impl GatedDelta {
             rates,
             mixing: weights.convolution(&mixing, window)?,
             forget_bias: exact("dt_bias")?,
-            forget_scale: affine(&exp(&exact("A_log")?)?, -1.0, 0.0)?,
+            forget_scale: weights.forget_scale(&name("A_log"), heads)?,
             norm,
             output: weights.linear(&name("out_proj"), hidden, values, false)?,
             device: weights.device().clone(),

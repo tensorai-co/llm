@@ -1,51 +1,53 @@
 publisher: China Telecom
 accounts: [Tele-AI, XingChen-AGI]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Xing4.1
-    page: XingChen-AGI/Xing4.1-Preview
+  - name: xing4.1-preview:287b
     added: 2026-11-25
     type: Xing4.1-Preview
     parameters: 287B
     context: 1048576
     experts: 256
-    weights: [BF16, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/XingChen-AGI/Xing4.1-Preview/tree/0b056837dd19d4348e8d71395b340e7af0236382
+      fp8: https://huggingface.co/XingChen-AGI/Xing4.1-Preview-FP8/tree/794a95974df7dbbf73259eb5fac8515744e8c480
 
-  - name: Xing4.0-29B-A4B
-    page: XingChen-AGI/Xing4.0-29B-A4B
+  - name: xing4.0:29b
     added: 2026-09-16
     type: xing4_0
     parameters: 31.2B
     context: 262144
     experts: 64
-    weights: [BF16, GGUF, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B/tree/5da69480f442c90d452124f821a36c5ffe5f7fc8
+      fp8: https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B-FP8/tree/163fe4905b568af69fc88c2537157e5072f64116
 
-  - name: TeleChat3-36B
-    page: Tele-AI/TeleChat3-36B-Thinking
+  - name: telechat3-thinking:36b
     added: 2025-12-24
     type: telechat3
     parameters: 36.2B
     context: 32768
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Tele-AI/TeleChat3-36B-Thinking/tree/390dc4199efb24736b72204e32b831f7d1c23d38
 
-  - name: TeleChat2.5-35B
-    page: Tele-AI/TeleChat2.5-35B
+  - name: telechat2.5:35b
     added: 2025-05-10
     type: telechat
     parameters: 35.4B
     context: 32768
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Tele-AI/TeleChat2.5-35B/tree/433248856d8b0997daa2306da2acf4bf4955d7c7
 
-  - name: TeleChat2.5-115B
-    page: Tele-AI/TeleChat2.5-115B
+  - name: telechat2.5:115b
     added: 2025-05-10
     type: telechat
     parameters: 113B
     context: 32768
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Tele-AI/TeleChat2.5-115B/tree/915138c07275e81e0d90b71123c3180c0d40ebdd

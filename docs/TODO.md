@@ -5,31 +5,40 @@ runs and is checked.
 
 ## Start here
 
-Where work stopped on 2026-12-29, in the order to go on.
+Where work stopped on 2026-12-30, in the order to go on.
 
-1. **Compare the models that need more than 48 GB,** in one session on a GPU with about
+1. **Try 13 large originals** in `bf16` on a GPU with 80 GB: LFM2.5 24B, Qwen3.5 27B and 35B,
+   Qwen3.6 27B and 35B, Qwen3.8 27B, Qwen3 30B and 32B, Qwen3-Coder 30B, Granite 4.1 and 4.2 30B,
+   Granite 4.0 H Small and Nemotron 3 Nano 30B. Their smaller versions work. They are about 790 GB
+   to download.
+2. **Compare the models that need more than 48 GB,** in one session on a GPU with about
    140 GB: Qwen3-Next-80B, Qwen3-Coder-Next, QwQ-32B, Qwen3.5-122B, gpt-oss-120b, the
    larger Gemma 4 models, and Mistral Small 3 with Magistral Small. For some of them, the
    first layers [match already](MODELS.md).
-2. **Qwen4** (`qwen4_moe` and `qwen4_exp`). Best before the session above, so that it can be
+3. **Qwen4** (`qwen4_moe` and `qwen4_exp`). Best before the session above, so that it can be
    compared in the same one. New parts: sparse attention, where a small
    index picks the keys to look at (`indexer_*`), hyper-connections (`hc_*`), a table for
    short groups of tokens (`ngram_*`, `ple_*`), and `sigmoid` in place of `silu` for the
    gates of linear attention (`output_gate_type`). By the settings, the table has about 20
    of the 57 billion values, and each token needs only a few of its rows. It could stay in
    main memory, and Qwen4-35B-A3B in FP8 might then fit into 48 GB. This is not tested.
-3. **Gemma 3** (`gemma3_text`). Its files can only be downloaded after accepting a form, so
+4. **Gemma 3** (`gemma3_text`). Its files can only be downloaded after accepting a form, so
    this needs an account on Hugging Face.
-4. **`deepseek_v32` and `deepseek_v4`,** the newer models from DeepSeek. Each is far
+5. **`deepseek_v32` and `deepseek_v4`,** the newer models from DeepSeek. Each is far
    too large for one GPU, so only the first layers can be compared. The attention with
    compressed keys and values is there (`layers::LatentAttention`). New is a small index
-   that picks the keys to look at, and Qwen4 has one, too. After that, Microsoft (`phi3`,
-   `phimoe`).
-5. **Mistral Small 4** (`mistral4`) and the larger Mistral models. NVIDIA's NVFP4 weights,
+   that picks the keys to look at, and Qwen4 has one, too. After that, Microsoft's
+   models with experts (`phimoe`).
+6. **Mistral Small 4** (`mistral4`) and the larger Mistral models. NVIDIA's NVFP4 weights,
    with 4 bits, and its `nemotron_flash`, `dory` and `dory2`. Ai2's `olmicro`,
    for which Transformers has no code to compare with.
-6. **`tiktoken.model`.** Moonlight-16B-A3B is of the type `deepseek_v3`, but has only this
+7. **`tiktoken.model`.** Moonlight-16B-A3B is of the type `deepseek_v3`, but has only this
    file for its tokenizer. That is work for `tokenizer`.
+8. **More small models:** Youtu, Mellum 2.1, AFMoE and Command (`cohere2`). Spark, K2 Horizon,
+   MiniCPM4, Nanbeige4.2, InternLM3 and MiMo need another way to compare them, because Transformers has
+   no code of its own for them.
+9. **Larger models of types that work:** EXAONE 4.0 32B, GLM-4 32B and Apertus 70B. They should run,
+   but nobody has tried it.
 
 **Tips for the GPU machine:** check the settings of a model with its `config.json` before
 downloading it. Download the next model while the last one is compared, and keep the files
@@ -56,7 +65,7 @@ parameter, so 48 GB are enough for about 10 billion. Set `HF_HUB_OFFLINE=1` and
 - [ ] **7. Agents:** tool calls and answers that follow a schema.
 
 Later, in no fixed order: several GPUs, pictures, guessing several tokens at once
-(speculative decoding), and GGUF.
+(speculative decoding).
 
 Smaller things:
 
@@ -80,8 +89,10 @@ Smaller things:
       [publishers](publishers/README.md#refused-because-of-a-setting).
 - [ ] The text part of models that also read pictures works, but a picture cannot be
       given yet.
-- [ ] `repetition_penalty` and `min_p`. A model that recommends one of them does not open
-      as a `Model` yet.
+- [ ] Less memory for GGUF files in 4 bits. Parts of them have 5 or 6 bits, which take 8 on
+      the GPU, so a model needs up to 1.4 times the size of its file. For that, `nn` needs codes
+      with 6 bits.
+- [ ] `min_p`. A model that recommends it does not open as a `Model` yet.
 - [ ] Faster loading, with several files read at once
 
 ## What belongs in llm
@@ -116,4 +127,5 @@ Smaller things:
    address to `MODEL` in its `mod.rs`, and the result and the exact version to
    [MODELS.md](MODELS.md). A test checks that both name the same models.
 6. **Update [publishers](publishers/README.md),** which says for each model whether `llm`
-   can run it. A test checks this, too.
+   can run it. A test checks this, too. Then `python scripts/models.py` writes the list of names
+   that `Model::open` knows.

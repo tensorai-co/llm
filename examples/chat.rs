@@ -1,14 +1,14 @@
 //! Chat with a model in the terminal.
 //!
-//! `cargo run --release --features cuda,fetch --example chat -- <folder>`
+//! `cargo run --release --features cuda,fetch --example chat -- qwen3.5:4b`
 
 use std::io::{BufRead, Write, stdin, stdout};
 
 use llm::{Event, Message, Model};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let folder = std::env::args_os().nth(1).ok_or("which folder?")?;
-    let model = Model::open(folder)?;
+    let name = std::env::args().nth(1).ok_or("which model?")?;
+    let model = Model::open(&name)?;
     let mut messages = Vec::new();
     print!("> ");
     stdout().flush()?;

@@ -44,12 +44,18 @@ impl Gated {
         self
     }
 
-    /// The same as [`open`](Self::open), for files that already have the first two matrices as one.
-    pub fn open_joined(weights: &Weights, name: &str, hidden: usize, inner: usize) -> Result<Self> {
-        let part = |part: &str| format!("{name}.{part}");
+    /// The same as [`open`](Self::open), for files that already have the first two matrices as
+    /// one. `names` are those of both layers.
+    pub fn open_joined(
+        weights: &Weights,
+        names: [&str; 2],
+        hidden: usize,
+        inner: usize,
+    ) -> Result<Self> {
+        let [gate_up, down] = names;
         Ok(Self {
-            gate_up: weights.linear(&part("input_linear"), 2 * inner, hidden, false)?,
-            down: weights.linear(&part("output_linear"), hidden, inner, false)?,
+            gate_up: weights.linear(gate_up, 2 * inner, hidden, false)?,
+            down: weights.linear(down, hidden, inner, false)?,
             activation: Activation::Silu,
         })
     }

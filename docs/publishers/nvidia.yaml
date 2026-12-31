@@ -1,115 +1,124 @@
 publisher: NVIDIA
 accounts: [nvidia]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Nemotron-Labs-Dory2.0-4B
-    page: nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+  - name: nemotron-labs-dory2.0:4b
     added: 2026-12-20
     type: dory2
     parameters: 4.12B
     context: 262144
     layers: [full_attention, linear_attention, mlp]
-    weights: [BF16, NVFP4, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/tree/9707c00c3ead134b9aa301a8ee568b03607e25a3
 
-  - name: Nemotron-Labs-Dory1.0-4B
-    page: nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
+  - name: nemotron-labs-dory1.0:4b
     added: 2026-10-16
     type: dory
     parameters: 3.98B
     context: 262144
     layers: [full_attention, mlp, sliding_attention]
-    weights: [BF16, NVFP4, MXFP8, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/tree/ee517dd388a9b348890ae1e00dacc5eb4d0c750d
 
-  - name: Nemotron-3.5-Lightning-30B-A3B
-    page: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+  - name: nemotron3.5-lightning:30b
     added: 2026-08-01
     type: nemotron_h
     parameters: 31.6B
     context: 262144
     experts: 128
     layers: [attention, mamba, moe]
-    weights: [BF16, NVFP4]
     support: untested
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9
+      q8_0: https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF/blob/f2d3fe3694501008786e81e5f20360cbf715496a/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf
 
-  - name: Nemotron-Labs-3-Puzzle-75B-A9B
-    page: nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-BF16
+  - name: nemotron-labs3-puzzle:75b
     added: 2026-06-24
     type: nemotron_h_puzzle
     parameters: 75.4B
     context: 262144
     experts: 512
     layers: [attention, mamba, moe]
-    weights: [BF16, FP8, NVFP4]
     support: planned
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-BF16/tree/8fe5546888e9bd03fdbf52d808adebdfca901b52
+      fp8: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-FP8/tree/e437e1e77cfe2bcc4d1a9675de27816c1fa5c9d2
 
-  - name: Nemotron-3-Ultra-550B-A55B
-    page: nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16
+  - name: nemotron3-ultra:550b
     added: 2026-06-03
     type: nemotron_h
     parameters: 561B
     context: 262144
     experts: 512
     layers: [attention, mamba, moe]
-    weights: [BF16, NVFP4]
     support: untested
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16/tree/77df655d5e9f8362164ed14dd8b48f8bce657498
+      q8_0: https://huggingface.co/unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF/blob/2fb7d5b3f4eae7aedb18b4839b6a6300111e46f6/Q8_0/NVIDIA-Nemotron-3-Ultra-550B-A55B-Q8_0-00001-of-00014.gguf
 
-  - name: Nemotron-3-Super-120B-A12B
-    page: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16
+  - name: nemotron3-super:120b
     added: 2026-03-10
     type: nemotron_h
     parameters: 124B
     context: 262144
     experts: 512
-    weights: [BF16, NVFP4, FP8]
     support: untested
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/tree/2dc98e2afe4face0e4ce40972a915c45368bd34a
+      fp8: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8/tree/744b1880a37996c5d56bf454ae164dfd74d77c4e
 
-  - name: Nemotron-3-Nano-4B
-    page: nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
+  - name: nemotron3-nano:4b
     added: 2026-03-07
     type: nemotron_h
     parameters: 3.97B
     context: 262144
-    weights: [BF16, FP8, GGUF]
     support: compared
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16/tree/dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f
+      fp8: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-FP8/tree/3fe6dab75665a93884214ad4b1b95cf02717d081
+      q4_k_m: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF/blob/ba223d14e45525f7fae81db77ea8cabeb2fc6c25/NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf
 
-  - name: Nemotron-3-Nano-30B-A3B
-    page: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
+  - name: nemotron3-nano:30b
     added: 2025-12-04
     type: nemotron_h
     parameters: 31.6B
     context: 262144
     experts: 128
-    weights: [BF16, NVFP4, FP8]
     support: compared
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/tree/bf77c3174f68ad409e1c2aa60daeb46e32d1c606
+      fp8: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8/tree/9bee19446c0dfd01f356e10979d225b2a6621944
+      q4_k_m: https://huggingface.co/unsloth/Nemotron-3-Nano-30B-A3B-GGUF/blob/9ad8b366c308f931b2a96b9306f0b41aef9cd405/Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf
 
-  - name: Nemotron-Flash-1B
-    page: nvidia/Nemotron-Flash-1B
+  - name: nemotron-flash:1b
     added: 2025-11-06
     type: nemotron_flash
     parameters: 965M
     context: 36000
     layers: [a, deltanet, f, m2]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/nvidia/Nemotron-Flash-1B/tree/da87f707f678b5936e67fdcfe598f76ebcc5fdbc
 
-  - name: Nemotron-Nano-9B-v2
-    page: nvidia/NVIDIA-Nemotron-Nano-9B-v2
+  - name: nemotron-nano-v2:9b
     added: 2025-08-12
     type: nemotron_h
     parameters: 8.89B
     context: 131072
-    weights: [BF16, NVFP4, FP8]
     support: compared
+    versions:
+      bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2/tree/6533e8de2c68e4536bf7c411d7a3ce5734111476
+      fp8: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8/tree/8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0
 
-  - name: Nemotron-Flash-3B
-    page: nvidia/Nemotron-Flash-3B
+  - name: nemotron-flash:3b
     added: 2025-05-20
     type: nemotron_flash
     parameters: 2.75B
     context: 29000
     layers: [a, deltanet, f, m2]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/nvidia/Nemotron-Flash-3B/tree/e623d13feba1ae694de3ac4ba6224800fb19a56f

@@ -5,18 +5,29 @@ use std::path::Path;
 
 use nn::{DType, Device};
 
-use crate::{Decoder, Error, Result, chat::OpenFormat, config::Settings, weights::Weights};
+use crate::{
+    Decoder, Error, Result,
+    chat::OpenFormat,
+    config::Settings,
+    weights::{Names, Weights},
+};
 
+mod apertus;
+mod arcee;
 mod deepseek_v3;
+mod ernie4_5;
+mod exaone4;
 mod falcon_h1;
 mod flex_olmo;
 mod gemma4;
 mod gemma4_unified;
+mod glm4;
 mod gpt_oss;
 mod granite;
 mod granite_swa;
 mod granitemoe_swa;
 mod granitemoehybrid;
+mod hunyuan_v1_dense;
 mod lfm2;
 mod lfm2_moe;
 mod lfm3;
@@ -28,12 +39,14 @@ mod olmo2;
 mod olmo3;
 mod olmo_hybrid;
 mod olmoe;
+mod phi3;
 mod qwen2;
 mod qwen3;
 mod qwen3_5;
 mod qwen3_5_moe;
 mod qwen3_moe;
 mod qwen3_next;
+mod smollm3;
 
 type Build = fn(Settings, &Weights) -> Result<Decoder>;
 
@@ -47,22 +60,30 @@ pub struct ModelKind {
     /// version. Others of the same type should work, too.
     pub compared: &'static [&'static str],
     build: Build,
+    /// What its GGUF files look like, if `llm` can read them
+    gguf: Option<Names>,
     /// How it writes its answers
     pub(crate) format: OpenFormat,
 }
 
 /// All kinds of models that `llm` can open.
 pub const MODELS: &[ModelKind] = &[
+    apertus::MODEL,
+    arcee::MODEL,
     deepseek_v3::MODEL,
+    ernie4_5::MODEL,
+    exaone4::MODEL,
     falcon_h1::MODEL,
     flex_olmo::MODEL,
     gemma4::MODEL,
     gemma4_unified::MODEL,
+    glm4::MODEL,
     gpt_oss::MODEL,
     granite::MODEL,
     granite_swa::MODEL,
     granitemoe_swa::MODEL,
     granitemoehybrid::MODEL,
+    hunyuan_v1_dense::MODEL,
     lfm2::MODEL,
     lfm2_moe::MODEL,
     lfm3::MODEL,
@@ -74,12 +95,14 @@ pub const MODELS: &[ModelKind] = &[
     olmo3::MODEL,
     olmo_hybrid::MODEL,
     olmoe::MODEL,
+    phi3::MODEL,
     qwen2::MODEL,
     qwen3::MODEL,
     qwen3_5::MODEL,
     qwen3_5_moe::MODEL,
     qwen3_moe::MODEL,
     qwen3_next::MODEL,
+    smollm3::MODEL,
 ];
 
 /// Finds the code for a model.
@@ -100,38 +123,27 @@ pub(crate) fn kind(folder: &Path) -> Result<&'static ModelKind> {
     find(&mut Settings::open(folder)?.text()?)
 }
 
-pub(crate) fn open(folder: &Path, dtype: DType, device: &Device) -> Result<Decoder> {
+/// Opens a model with the weights from its folder, or from a GGUF file.
+pub(crate) fn open(
+    folder: &Path,
+    file: Option<&Path>,
+    dtype: DType,
+    device: &Device,
+) -> Result<Decoder> {
     let mut settings = Settings::open(folder)?.text()?;
     let model = find(&mut settings)?;
-    let weights = Weights::open(folder, dtype, settings.fp8()?, device)?;
+    // This is about the weights in the folder.
+    let fp8 = settings.fp8()?;
+    let weights = match (file, &model.gguf) {
+        (None, _) => Weights::open(folder, dtype, fp8, device)?,
+        (Some(file), Some(names)) => Weights::open_gguf(file, names, dtype, device)?,
+        (Some(_), None) => {
+            let kind = model.model_type;
+            let message = format!("GGUF files for models of the type `{kind}` are not supported");
+            return Err(Error::Weight(message));
+        }
+    };
     let decoder = (model.build)(settings, &weights)?;
     weights.finish()?;
     Ok(decoder)
-}
-
-/// Gets a model from Hugging Face. The weights come last, after it is clear that
-/// there is code for them.
-#[cfg(feature = "hf")]
-pub(crate) fn fetch(name: &str, options: &hf::Options) -> Result<std::path::PathBuf> {
-    let config = options.config(&compared(name.parse()?)?)?;
-    find(&mut Settings::open(&config.folder)?.text()?)?;
-    Ok(options.fetch(&config.name)?)
-}
-
-/// Takes the version from the list if the name has none.
-#[cfg(feature = "hf")]
-fn compared(name: hf::Name) -> Result<hf::Name> {
-    if name.version().is_some() {
-        return Ok(name);
-    }
-    for address in MODELS.iter().flat_map(|model| model.compared) {
-        let known: hf::Name = address.parse()?;
-        // Hugging Face does not care about upper and lower case.
-        if known.publisher().eq_ignore_ascii_case(name.publisher())
-            && known.model().eq_ignore_ascii_case(name.model())
-        {
-            return Ok(known);
-        }
-    }
-    Ok(name)
 }

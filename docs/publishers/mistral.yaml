@@ -1,136 +1,157 @@
 publisher: Mistral
 accounts: [mistralai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: NemoChonk-Nano-95B-A7B
-    page: mistralai/NemoChonk-Nano-95B-A7B-Preview
+  - name: nemochonk-nano-preview:95b
     added: 2026-12-16
     context: 1048576
     experts: 512
     support: planned
+    versions:
+      mxfp4: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0559a4da5683056bcc5547f0a2a18
 
-  - name: NemoChonk-Flash-422B-A24B
-    page: mistralai/NemoChonk-Flash-422B-A24B-Preview
+  - name: nemochonk-flash-preview:422b
     added: 2026-12-16
     context: 1048576
     experts: 512
     support: planned
+    versions:
+      mxfp4: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/tree/5941d164b2d55751022d52304750b9878eafac29
 
-  - name: Mistral-Large-4-1T-A52B
-    page: mistralai/Mistral-Large-4-1T-A52B
+  - name: mistral-large4:1t
     added: 2026-09-30
     type: mistral_large4
     context: 1048576
     experts: 128
     layers: [indexed_attention]
-    weights: [FP8, NVFP4]
     support: planned
+    versions:
+      fp8: https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/tree/6c0166e17ab8a3d504ff1553804abec9fb0993dc
 
-  - name: Mistral-Medium-3.5-128B
-    page: mistralai/Mistral-Medium-3.5-128B
+  - name: mistral-medium3.5:128b
     added: 2026-03-31
     type: ministral3
     parameters: 128B
     context: 262144
-    weights: [FP8]
     support: untested
+    versions:
+      fp8: https://huggingface.co/mistralai/Mistral-Medium-3.5-128B/tree/ff62230e1c990bdf05bbf6efa1c73fefe094ebf4
+      q4_k_m: https://huggingface.co/unsloth/Mistral-Medium-3.5-128B-GGUF/blob/c8f5b1477e1b22cd2d819157d450f001f7047298/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00001-of-00003.gguf
 
-  - name: Mistral-Small-4-119B
-    page: mistralai/Mistral-Small-4-119B-2603
+  - name: mistral-small4:119b
     added: 2026-01-23
     type: mistral4
     parameters: 119B
     context: 1048576
     experts: 128
-    weights: [FP8, NVFP4]
     support: planned
+    versions:
+      fp8: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/tree/7ecb947bde3885a67436a956c76681660eb32456
 
-  - name: Mistral-Large-3-675B
-    page: mistralai/Mistral-Large-3-675B-Instruct-2512
+  - name: mistral-large3:675b
     added: 2025-11-28
     context: 294912
     experts: 128
-    weights: [FP8, NVFP4]
     support: planned
+    versions:
+      bf16: https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512-BF16/tree/d40f4a01762df1a55ad689849582b3a3d2b21a7b
+      fp8: https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512/tree/51330c9da67945183568346369a07be224e5e1b0
+      q4_k_m: https://huggingface.co/unsloth/Mistral-Large-3-675B-Instruct-2512-GGUF/blob/922217b859d90a8d94088a1c900fdf03f8fd078e/Q4_K_M/Mistral-Large-3-675B-Instruct-2512-Q4_K_M-00001-of-00009.gguf
 
-  - name: Devstral-Small-2-24B
-    page: mistralai/Devstral-Small-2-24B-Instruct-2512
+  - name: devstral-small2:24b
     added: 2025-11-28
     type: ministral3
     parameters: 24B
     context: 393216
-    weights: [FP8]
     support: compared
+    versions:
+      fp8: https://huggingface.co/mistralai/Devstral-Small-2-24B-Instruct-2512/tree/d9ff3a2e073c5593f4d4fef4513eb067e862839f
+      q4_k_m: https://huggingface.co/unsloth/Devstral-Small-2-24B-Instruct-2512-GGUF/blob/6e458b8add42681bfd023de5eab93637694aaf82/Devstral-Small-2-24B-Instruct-2512-Q4_K_M.gguf
 
-  - name: Devstral-2-123B
-    page: mistralai/Devstral-2-123B-Instruct-2512
+  - name: devstral2:123b
     added: 2025-11-28
     type: ministral3
     parameters: 125B
     context: 262144
-    weights: [FP8]
     support: untested
+    versions:
+      fp8: https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512/tree/9e1ea36ef022e0eeee598f0edbd27a54b8e09334
+      q4_k_m: https://huggingface.co/unsloth/Devstral-2-123B-Instruct-2512-GGUF/blob/1f2bfbe35f7f9071d9b318374bf5eeffefab4459/Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00001-of-00002.gguf
 
-  - name: Ministral-3-8B
-    page: mistralai/Ministral-3-8B-Instruct-2512
+  - name: ministral3:8b
     added: 2025-10-31
     type: ministral3
     parameters: 8.92B
     context: 262144
-    weights: [FP8, GGUF, BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16/tree/fb3313d27dd71163eb24636a1845883489b542f2
+      fp8: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512/tree/d2ff65a33fc5f72d77a65a2bc366feefd44ca320
+      q4_k_m: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF/blob/0102285ad796bd99af90f58de616092e5630e970/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf
 
-  - name: Ministral-3-3B
-    page: mistralai/Ministral-3-3B-Instruct-2512
+  - name: ministral3:3b
     added: 2025-10-31
     type: ministral3
     parameters: 3.85B
     context: 262144
-    weights: [FP8, GGUF, BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16/tree/ef287ce8b4b5f858eaf679e9d6402265beb8624f
+      fp8: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512/tree/d07744a1b69c36ce86636d90ac03c7ca710d40d4
+      q4_k_m: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/blob/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf
 
-  - name: Ministral-3-14B
-    page: mistralai/Ministral-3-14B-Instruct-2512
+  - name: ministral3:14b
     added: 2025-10-31
     type: ministral3
     parameters: 13.9B
     context: 262144
-    weights: [FP8, GGUF, BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16/tree/e4cc03482199411cf0051723b3303e2c6a93c8b6
+      fp8: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512/tree/d5c22c88d8d86ab6a1eb7a0a804720a111810dee
+      q4_k_m: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-GGUF/blob/74fac473c43357d7fb2671713608183cc72496d0/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf
 
-  - name: Magistral-Small
-    page: mistralai/Magistral-Small-2509
+  - name: magistral-small:24b
     added: 2025-09-12
     type: mistral
     parameters: 24B
     context: 131072
-    weights: [BF16, GGUF]
     support: untested
+    versions:
+      bf16: https://huggingface.co/mistralai/Magistral-Small-2509/tree/a31cc96ab10cf19bc42c628fedf1e359e0853c49
+      q8_0: https://huggingface.co/mistralai/Magistral-Small-2509-GGUF/blob/429b90d8a8f0037241db6fab46a20b0f90859b03/Magistral-Small-2509-Q8_0.gguf
+      q4_k_m: https://huggingface.co/mistralai/Magistral-Small-2509-GGUF/blob/429b90d8a8f0037241db6fab46a20b0f90859b03/Magistral-Small-2509-Q4_K_M.gguf
 
-  - name: Mistral-Small-3.2-24B
-    page: mistralai/Mistral-Small-3.2-24B-Instruct-2506
+  - name: mistral-small3.2:24b
     added: 2025-06-19
     type: mistral
     parameters: 24B
     context: 131072
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/tree/95a6d26c4bfb886c58daf9d3f7332c857cb27b43
+      q8_0: https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF/blob/b750ec2299225e492f1bd27cab88a0a595fa848f/Mistral-Small-3.2-24B-Instruct-2506-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF/blob/b750ec2299225e492f1bd27cab88a0a595fa848f/Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf
 
-  - name: Mistral-Small-3.1-24B
-    page: mistralai/Mistral-Small-3.1-24B-Instruct-2503
+  - name: mistral-small3.1:24b
     added: 2025-03-11
     type: mistral
     parameters: 24B
     context: 131072
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/tree/6422280d08bb8453a133c022ef110d6fdef41559
+      q8_0: https://huggingface.co/unsloth/Mistral-Small-3.1-24B-Instruct-2503-GGUF/blob/d63ca9416f5db4f54a78145fb9a025317a57289f/Mistral-Small-3.1-24B-Instruct-2503-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Mistral-Small-3.1-24B-Instruct-2503-GGUF/blob/d63ca9416f5db4f54a78145fb9a025317a57289f/Mistral-Small-3.1-24B-Instruct-2503-Q4_K_M.gguf
 
-  - name: Mistral-Small-3-24B
-    page: mistralai/Mistral-Small-24B-Instruct-2501
+  - name: mistral-small:24b
     added: 2025-01-28
     type: mistral
     parameters: 23.6B
     context: 32768
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/tree/8f4e4ef338fcc155464a42e15580e27a3bc91dd9
+      q8_0: https://huggingface.co/unsloth/Mistral-Small-24B-Instruct-2501-GGUF/blob/9a9c399702e1e73a0870a355894aec5e4734a30b/Mistral-Small-24B-Instruct-2501.Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Mistral-Small-24B-Instruct-2501-GGUF/blob/9a9c399702e1e73a0870a355894aec5e4734a30b/Mistral-Small-24B-Instruct-2501-Q4_K_M.gguf

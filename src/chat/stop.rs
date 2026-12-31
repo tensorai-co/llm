@@ -4,6 +4,8 @@ pub(crate) struct StopWords {
     words: Vec<String>,
     /// The end of the text, if it could be the beginning of a word
     held: String,
+    /// What came after the word, in the same piece
+    rest: String,
 }
 
 impl StopWords {
@@ -13,6 +15,7 @@ impl StopWords {
         Self {
             words,
             held: String::new(),
+            rest: String::new(),
         }
     }
 
@@ -26,7 +29,8 @@ impl StopWords {
             let start = self.held.find(word)?;
             Some((start + word.len(), start))
         });
-        if let Some((_, start)) = places.min() {
+        if let Some((end, start)) = places.min() {
+            self.rest = self.held.split_off(end);
             self.held.truncate(start);
             return (self.finish(), true);
         }
@@ -38,6 +42,11 @@ impl StopWords {
         let keep = starts.find(could_begin).unwrap_or(self.held.len());
         let held = self.held.split_off(keep);
         (std::mem::replace(&mut self.held, held), false)
+    }
+
+    /// What came after the word, if one was found.
+    pub fn after(&mut self) -> String {
+        std::mem::take(&mut self.rest)
     }
 
     /// The rest, when no more text comes.

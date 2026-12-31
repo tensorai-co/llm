@@ -1,47 +1,51 @@
 publisher: StepFun
 accounts: [stepfun-ai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Step-5
-    page: stepfun-ai/Step-5-Preview
+  - name: step5-preview:604b
     added: 2026-09-20
     type: step5
     parameters: 604B
     context: 1048576
     experts: 352
     layers: [full_attention, sliding_attention]
-    weights: [FP8, NVFP4, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/stepfun-ai/Step-5-Preview-BF16/tree/7734b7ffac118d70d8398bfa3eb0fab007eb45b1
+      fp8: https://huggingface.co/stepfun-ai/Step-5-Preview/tree/364b3b03fed2477aa0953fe855a2c4c8c48ee3cc
 
-  - name: Step-3.7-Flash
-    page: stepfun-ai/Step-3.7-Flash
+  - name: step3.7-flash:201b
     added: 2026-05-23
     type: step3p5
     parameters: 201B
     context: 262144
     experts: 288
     layers: [full_attention, sliding_attention]
-    weights: [BF16, GGUF, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/stepfun-ai/Step-3.7-Flash/tree/5f6244077ac62e04eec3f320501ff8c2b293373a
+      fp8: https://huggingface.co/stepfun-ai/Step-3.7-Flash-FP8/tree/b3d7916fccac844cca050d7520f2aaa513f9a84f
 
-  - name: Step-3.5-Flash
-    page: stepfun-ai/Step-3.5-Flash
+  - name: step3.5-flash:199b
     added: 2026-02-01
     type: step3p5
     parameters: 199B
     context: 262144
     experts: 288
     layers: [full_attention, sliding_attention]
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/stepfun-ai/Step-3.5-Flash/tree/ab446a3de5e171ea341227e24bb1f090e1b771f7
+      fp8: https://huggingface.co/stepfun-ai/Step-3.5-Flash-FP8/tree/6eebda59dd87ca5729648ec7cfed0becfceb273e
 
-  - name: step3
-    page: stepfun-ai/step3
+  - name: step3:321b
     added: 2025-07-28
     type: step3
     parameters: 321B
     context: 65536
     experts: 48
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/stepfun-ai/step3/tree/e2d67fc936dc60f8f606f2429728f1dea503e10d
+      fp8: https://huggingface.co/stepfun-ai/step3-fp8/tree/491200c54c8a34193a61b468281aec6c775f8f4d

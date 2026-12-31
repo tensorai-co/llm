@@ -1,67 +1,67 @@
 publisher: Preferred Networks
 accounts: [pfnet]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: plamo-3-nict-8b
-    page: pfnet/plamo-3-nict-8b-base
+  - name: plamo3-nict-base:8b
     added: 2025-10-24
     type: plamo3
     parameters: 8.09B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/pfnet/plamo-3-nict-8b-base/tree/70068110b56247cb92594e707488009b98897295
 
-  - name: plamo-3-nict-31b
-    page: pfnet/plamo-3-nict-31b-base
+  - name: plamo3-nict-base:31b
     added: 2025-10-24
     type: plamo3
     parameters: 31.8B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/pfnet/plamo-3-nict-31b-base/tree/9c1fa626f431e9700f6b78f668b32480eb03c7e5
 
-  - name: plamo-3-nict-2b
-    page: pfnet/plamo-3-nict-2b-base
+  - name: plamo3-nict-base:2b
     added: 2025-10-24
     type: plamo3
     parameters: 2.6B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/pfnet/plamo-3-nict-2b-base/tree/8abb6747cc5763e66b6c3c1a7026f8a0cfc7288d
 
-  - name: plamo-2.1-2b
-    page: pfnet/plamo-2.1-2b-cpt
+  - name: plamo2.1-cpt:2b
     added: 2025-07-10
     type: plamo2
     parameters: 2.45B
     context: 32768
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/pfnet/plamo-2.1-2b-cpt/tree/07d01cbc359dc2748ac3fd56eb55efd9ef7f3a00
 
-  - name: plamo-2.1-8b
-    page: pfnet/plamo-2.1-8b-cpt
+  - name: plamo2.1-cpt:8b
     added: 2025-06-23
     type: plamo2
     parameters: 9.12B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/pfnet/plamo-2.1-8b-cpt/tree/6e0c7e51e0360bf89f8415e8e8a9d5d17219076e
 
-  - name: plamo-2-8b
-    page: pfnet/plamo-2-8b
+  - name: plamo2:8b
     added: 2025-02-07
     type: plamo2
     parameters: 9.12B
-    weights: [F32]
     gated: true
     support: planned
+    versions:
+      f32: https://huggingface.co/pfnet/plamo-2-8b/tree/82c58b98b8eb3cc0a8d005b63e76f5962e2e65f5
 
-  - name: plamo-2-1b
-    page: pfnet/plamo-2-1b
+  - name: plamo2:1b
     added: 2025-02-05
     type: plamo2
     parameters: 1.29B
     context: 10485760
-    weights: [F32]
     support: planned
+    versions:
+      f32: https://huggingface.co/pfnet/plamo-2-1b/tree/92c75fd6eea9018bcb9c33ee8921589febe071fa

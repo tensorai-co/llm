@@ -14,8 +14,18 @@ use crate::{
     config::Settings,
     decoder::{BEFORE, Common, FeedForward, Mixer, NormNames},
     layers::{Attention, Experts, Gated},
-    weights::Weights,
+    weights::{Names, Weights},
 };
+
+/// Parts of a layer in GGUF files and here
+pub(super) const PARTS: &[(&str, &str)] = &[
+    ("shortconv.in_proj", "conv.in_proj"),
+    ("shortconv.conv", "conv.conv"),
+    ("shortconv.out_proj", "conv.out_proj"),
+    ("post_attention_norm", "post_operator_norm"),
+    ("post_ffw_norm", "post_ffn_norm"),
+    ("attn_gate", "self_attn.g_proj"),
+];
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "lfm2",
@@ -30,6 +40,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/LiquidAI/LFM2-1.2B/tree/40f3da0d0164913923aee9462c23077868b816a3",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["lfm2"],
+        parts: PARTS,
+        is_turned: false,
+    }),
     format: think,
 };
 

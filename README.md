@@ -6,7 +6,8 @@ Run large language models in Rust, on NVIDIA GPUs and CPUs.
 use llm::Model;
 
 fn main() -> llm::Result<()> {
-    let model = Model::open("models/Qwen3-0.6B")?;
+    llm::download("qwen3.5:4b")?; // only the first time
+    let model = Model::open("qwen3.5:4b")?;
     let reply = model.chat("Why is the sky blue?").wait()?;
     println!("{}", reply.text());
     Ok(())
@@ -20,18 +21,18 @@ at once. Tool calls and answers that follow a schema come later. See
 ## What is llm?
 
 A language model reads text as a list of numbers, called tokens, and predicts
-which token comes next. `llm` opens a model folder, as published on Hugging Face,
-and runs it. No Python is needed.
+which token comes next. `llm` has a fixed [list of open models](docs/publishers/README.md), and
+runs them by their name. No Python is needed.
 
 It builds on smaller libraries:
 
-- [`safetensors`](https://github.com/tensorai-co/safetensors) reads the files.
+- [`safetensors`](https://github.com/tensorai-co/safetensors) and
+  [`gguf`](https://github.com/tensorai-co/gguf) read the files.
 - [`tokenizer`](https://github.com/tensorai-co/tokenizer) turns text into tokens, and
   back.
 - [`nn`](https://github.com/tensorai-co/nn) does the math, with the fastest
   version for each GPU.
-- [`hf`](https://github.com/tensorai-co/hf) finds and downloads models. It is
-  optional. Without it, `llm` never uses the network.
+- [`hf`](https://github.com/tensorai-co/hf) downloads the files.
 
 ## Install
 
@@ -40,22 +41,50 @@ It builds on smaller libraries:
 tensorai-llm = { git = "https://github.com/tensorai-co/llm", features = ["cuda", "fetch"] }
 ```
 
-In code, the library is called `llm`. It needs Rust 1.88 or later. Without
+In code, the library is called `llm`. It needs Rust 1.95 or later. Without
 features it runs on the CPU only.
 
 | Feature | What it adds |
 |---|---|
 | `cuda` | NVIDIA GPUs, from Turing (RTX 20, T4) on |
 | `fetch` | Downloads NVIDIA's compiler during the build if none is installed |
-| `hf` | Downloads models from Hugging Face by their name. Needs Rust 1.95 |
 
 The [README of `nn`](https://github.com/tensorai-co/nn#install) says more about
-the first two.
+both.
 
 ## Use it
 
-`Model::open` takes a model folder, as published on Hugging Face, and runs it on the
-first GPU, or else on the CPU. Open a model once and share it: clones are cheap, and any
+### Pick a model
+
+A name is `model:size@version`. The version says how small the numbers are:
+
+| Size | Version | |
+|---|---|---|
+| Original | `bf16`, and sometimes another one | As the publisher has released it |
+| 8 bits | `fp8` or `q8_0` | Half the size, and nearly the same answers |
+| 4 bits | `q4_0` or `q4_k_m` | About a third of the size, and a bit less exact |
+
+```rust,no_run
+use llm::Model;
+
+fn main() -> llm::Result<()> {
+    llm::download("gemma4:e4b")?; // the original
+    llm::download("qwen3.6:27b@q4_k_m")?; // 4 bits, for a smaller GPU
+    llm::download("gpt-oss:20b")?;
+
+    let model = Model::open("gemma4:e4b")?;
+    println!("{}", model.chat("Why is the sky blue?").wait()?.text());
+    Ok(())
+}
+```
+
+Without a version, you get the original, or the one with 8 bits if the original has more
+than 24 GB. Every name stands for the same exact files on every computer. A name that is not in the
+list is an error, which says what similar ones are called. `llm::catalog` has the whole list, with
+the size of each version.
+
+Only `llm::download` uses the network. `Model::open` runs a model that is already on this computer,
+on the first GPU, or else on the CPU. Open a model once and share it: clones are cheap, and any
 thread can use them. Requests that arrive together run together, which is much faster
 than one after the other.
 
@@ -65,7 +94,7 @@ than one after the other.
 use llm::{Event, Message, Model};
 
 fn main() -> llm::Result<()> {
-    let model = Model::open("models/Qwen3-0.6B")?;
+    let model = Model::open("qwen3.5:4b")?;
     let messages = [
         Message::system("Answer in one sentence."),
         Message::user("Why is the sky blue?"),
@@ -117,7 +146,7 @@ async fn print(model: &Model) -> llm::Result<()> {
 | `temperature(0.6)`, `top_k(20)`, `top_p(0.95)` | How much is left to chance |
 | `seed(7)` | Makes the choices repeatable |
 | `stop(["\n\n"])` | Ends the answer before any of these words |
-| `template_value("enable_thinking", false)` | A value for the model's chat template. This one turns off reasoning in Qwen3 |
+| `template_value("enable_thinking", false)` | A value for the model's chat template. This one turns off reasoning in Qwen3.5 |
 
 Without them, the model runs as its publisher recommends in `generation_config.json`.
 `Model::options()` chooses the device, the type and the memory. By default, a model runs
@@ -138,17 +167,6 @@ instructions that you did not expect.
 `model.complete("Once upon a time")` continues a text as it is. This is for models that
 were not trained to chat.
 
-### Models by name
-
-With the feature `hf`, a name is enough. The model is downloaded the first time:
-
-```rust,ignore
-let model = Model::from_hf("Qwen/Qwen3-0.6B")?;
-```
-
-For the models [below](#models) that were compared with Transformers, this gets
-exactly the version that was compared. `Qwen/Qwen3-0.6B@main` gets the newest one.
-
 ## Below Model
 
 There are three levels, each built on the next.
@@ -168,7 +186,7 @@ a `Model` uses.
 use llm::{Decoder, Engine, Request};
 
 fn main() -> llm::Result<()> {
-    let engine = Engine::start(Decoder::open("models/Qwen3-0.6B")?)?;
+    let engine = Engine::start(Decoder::open("qwen3:0.6b")?)?;
 
     let prompt = [785, 6722, 315, 9625, 374]; // "The capital of France is"
     let request = Request::new(prompt).max_tokens(20).temperature(0.6).top_p(0.95);
@@ -189,7 +207,7 @@ use llm::{Decoder, nn};
 use nn::{Pages, Sequence, Tensor, argmax, embedding};
 
 fn main() -> llm::Result<()> {
-    let model = Decoder::open("models/Qwen3-0.6B")?;
+    let model = Decoder::open("qwen3:0.6b")?;
     let device = model.device();
     let cache = model.cache(256, 1)?; // room for 256 tokens of one sequence
 
@@ -221,16 +239,22 @@ keep a state of fixed size for each sequence, which cannot be shared.
 
 | Model | `model_type` |
 |---|---|
+| AFM 4.5B from Arcee | `arcee` |
+| Apertus | `apertus` |
 | DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 | `deepseek_v3` |
+| ERNIE 4.5, without experts | `ernie4_5` |
+| EXAONE 4.0, also in FP8 | `exaone4` |
 | Falcon H1 | `falcon_h1` |
 | FlexOlmo | `flex_olmo` |
 | Gemma 4, with and without experts | `gemma4` |
 | Gemma 4 12B | `gemma4_unified` |
+| GLM-4 from 2025 | `glm4` |
 | gpt-oss, with weights in MXFP4 | `gpt_oss` |
 | Granite 3.2 to 4.2, also in FP8 | `granite` |
 | Granite 4.0, with and without Mamba-2 layers and experts, also in FP8 | `granitemoehybrid` |
 | Granite Swash | `granite_swa` |
 | The same with experts | `granitemoe_swa` |
+| Hunyuan, without experts, also in FP8 | `hunyuan_v1_dense` |
 | LFM2 and LFM2.5 | `lfm2` |
 | The same with experts, also in FP8 | `lfm2_moe` |
 | LFM3 | `lfm3` |
@@ -242,16 +266,17 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Olmo 3 | `olmo3` |
 | Olmo Hybrid | `olmo_hybrid` |
 | OLMoE | `olmoe` |
+| Phi-4-mini and Phi-4-reasoning | `phi3` |
 | Qwen3.5, Qwen3.6 and Qwen3.8, also in FP8 | `qwen3_5` |
 | The same with experts | `qwen3_5_moe` |
 | Qwen3-Next and Qwen3-Coder-Next, also in FP8 | `qwen3_next` |
 | Qwen3, also in FP8 | `qwen3` |
 | Qwen3 with experts, also in FP8 | `qwen3_moe` |
 | QwQ, and Qwen2.5 before it | `qwen2` |
+| SmolLM3 | `smollm3` |
 
-[MODELS.md](docs/MODELS.md) links to the published models that were compared with
-Transformers, and shows how close the results are. In code, the same list is
-`llm::MODELS`.
+[The list](docs/publishers/README.md) has the names of all models and versions.
+[MODELS.md](docs/MODELS.md) shows how close the results are to those of Transformers.
 
 ### Which models are added
 
@@ -261,12 +286,8 @@ can be added if it is:
 - **From 2025 or later.** The release date of the model counts, not the age of its layout.
 - **An original,** released by the company or lab that made it.
 
-Others often work too, if they have a `model_type` from the table: fine-tuned versions, and
-older models such as Llama 3 from 2024. They are welcome to run, but no code is written for
-them.
-
 [The list of publishers](docs/publishers/README.md) has hundreds of such models, and says for
-each one whether `llm` can run it.
+each one whether `llm` can run it. Those marked as compared have a name that opens.
 
 If a model has a setting or a weight that `llm` does not know, it does not open,
 and the error says why. Running a model slightly wrong is worse than not running

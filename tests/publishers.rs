@@ -11,42 +11,81 @@ use std::{
 
 use llm::MODELS;
 
+const HUB: &str = "https://huggingface.co/";
+
+/// The only account besides the publisher's own that a version may come from
+const OTHER: &str = "unsloth";
+
 struct Publisher {
     file: String,
     name: String,
     accounts: Vec<String>,
-    models: Vec<Entry>,
+    models: Vec<Model>,
 }
 
-/// The facts of one model, by name
-type Entry = BTreeMap<String, String>;
+/// The facts of one model, by name, and the link of each version with the original first
+#[derive(Default)]
+struct Model {
+    facts: BTreeMap<String, String>,
+    versions: Vec<(String, String)>,
+}
+
+impl Model {
+    fn get(&self, key: &str) -> Option<&str> {
+        self.facts.get(key).map(String::as_str)
+    }
+
+    fn name(&self) -> &str {
+        &self.facts["name"]
+    }
+
+    fn support(&self) -> &str {
+        &self.facts["support"]
+    }
+
+    /// The link of the original, or of the page if `llm` cannot read its files
+    fn original(&self) -> &str {
+        let first = self.versions.first().map(|(_, link)| link.as_str());
+        first.or(self.get("page")).expect("no link")
+    }
+}
 
 fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/publishers")
 }
 
-/// The files only use a small part of YAML: `key: value`, and one list of models.
+/// The files only use a small part of YAML: `key: value`, one list of models, and the
+/// versions in each.
 fn read(path: &Path) -> Publisher {
     let file = path.file_name().unwrap().to_str().unwrap().to_owned();
-    let mut head = Entry::new();
-    let mut models: Vec<Entry> = Vec::new();
+    let mut head = BTreeMap::new();
+    let mut models: Vec<Model> = Vec::new();
     for (number, line) in fs::read_to_string(path).unwrap().lines().enumerate() {
-        if line.is_empty() || line == "models:" {
+        let place = format!("{file}:{}", number + 1);
+        let split = |fact: &str| {
+            let (key, value) = fact
+                .split_once(": ")
+                .unwrap_or_else(|| panic!("{place}: not `key: value`"));
+            (key.to_owned(), value.to_owned())
+        };
+        if line.is_empty() || line == "models:" || line == "    versions:" {
             continue;
         }
-        let (entry, fact) = if let Some(fact) = line.strip_prefix("  - ") {
-            models.push(Entry::new());
-            (models.last_mut().unwrap(), fact)
+        if let Some(version) = line.strip_prefix("      ") {
+            models.last_mut().unwrap().versions.push(split(version));
+            continue;
+        }
+        let (facts, fact) = if let Some(fact) = line.strip_prefix("  - ") {
+            models.push(Model::default());
+            (&mut models.last_mut().unwrap().facts, fact)
         } else if let Some(fact) = line.strip_prefix("    ") {
-            (models.last_mut().unwrap(), fact)
+            (&mut models.last_mut().unwrap().facts, fact)
         } else {
             (&mut head, line)
         };
-        let (key, value) = fact
-            .split_once(": ")
-            .unwrap_or_else(|| panic!("{file}:{}: not `key: value`", number + 1));
-        let old = entry.insert(key.into(), value.into());
-        assert!(old.is_none(), "{file}:{}: `{key}` twice", number + 1);
+        let (key, value) = split(fact);
+        let old = facts.insert(key.clone(), value);
+        assert!(old.is_none(), "{place}: `{key}` twice");
     }
     Publisher {
         name: head["publisher"].clone(),
@@ -72,68 +111,259 @@ fn publishers() -> Vec<Publisher> {
     files.iter().map(|path| read(path)).collect()
 }
 
+/// The names of versions, and how many bits a weight has in the original
+const VERSIONS: &[(&str, u8)] = &[
+    ("f32", 32),
+    ("bf16", 16),
+    ("f16", 16),
+    ("fp8", 8),
+    ("mxfp8", 8),
+    ("int8", 8),
+    ("q8_0", 8),
+    ("nvfp4", 4),
+    ("mxfp4", 4),
+    ("int4", 4),
+    ("q4_0", 4),
+    ("q4_k_m", 4),
+    ("bitnet", 2),
+];
+
+/// Those that a model may have besides its original
+const SMALLER: &[&str] = &["fp8", "q8_0", "q4_0", "q4_k_m"];
+
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// A number such as `4` or `3.5`
+fn is_number(text: &str) -> bool {
+    text.split('.').all(is_digits)
+}
+
+/// How many weights a size stands for, such as `350m`, `1.7b`, `e2b` or `7x7b`
+fn weights(size: &str) -> Option<f64> {
+    let (number, unit) = size.split_at_checked(size.len().checked_sub(1)?)?;
+    let unit = match unit {
+        "m" => 1e6,
+        "b" => 1e9,
+        "t" => 1e12,
+        _ => return None,
+    };
+    let number = number.strip_prefix('e').unwrap_or(number);
+    let factors = number.split('x').map(|factor| {
+        let factor = is_number(factor).then(|| factor.parse::<f64>());
+        factor.and_then(Result::ok)
+    });
+    Some(factors.product::<Option<f64>>()? * unit)
+}
+
+/// The size from the number of parameters, such as `7.3b` from `7.26B`
+fn round(parameters: &str) -> String {
+    let parameters = parameters.to_lowercase();
+    let (number, mut unit) = parameters.split_at(parameters.len() - 1);
+    let mut number: f64 = number.parse().unwrap();
+    if unit == "b" && number >= 1000.0 {
+        (number, unit) = (number / 1000.0, "t");
+    }
+    let digits = usize::from(number < 10.0);
+    let number = format!("{number:.digits$}");
+    format!("{}{unit}", number.strip_suffix(".0").unwrap_or(&number))
+}
+
+/// Our name for a model, from its official one. The README has the rule in words.
+fn name(official: &str, parameters: Option<&str>) -> String {
+    const NOT_IN_NAMES: &[&str] = &["nvidia", "instruct", "it", "chat", "sft", "pt"];
+
+    let official = official.to_lowercase().replace('_', "-");
+    let words: Vec<_> = official.split('-').collect();
+    let mut name: Vec<String> = Vec::new();
+    let mut sizes = Vec::new();
+    for (i, &word) in words.iter().enumerate() {
+        let next = words.get(i + 1).copied().unwrap_or_default();
+        let is_date = is_digits(word) && word.len() >= 4;
+        let is_month = is_digits(word) && word.len() == 2 && next.len() == 4 && is_digits(next);
+        let is_experts = |word: &str| word.strip_suffix('e').is_some_and(is_digits);
+        let is_active = word.strip_prefix('a').and_then(weights).is_some();
+        // BitNet is also the name of a model.
+        let is_version = word != "bitnet" && VERSIONS.iter().any(|(name, _)| *name == word);
+        if NOT_IN_NAMES.contains(&word) || is_version || is_date || is_month {
+            continue;
+        }
+        if is_active || is_experts(word) {
+            continue;
+        }
+        if let Some(count) = weights(word) {
+            // `17b-16e` has 16 experts, and only the size of the active part.
+            if !is_experts(next) {
+                sizes.push((word, count));
+            }
+        } else if is_number(word.strip_suffix('n').unwrap_or(word)) && !name.is_empty() {
+            name.last_mut().unwrap().push_str(word);
+        } else {
+            name.push(word.into());
+        }
+    }
+    let size = match (&*sizes, parameters) {
+        ([(size, _), ..], None) | ([(size, _)], _) => (*size).to_owned(),
+        ([], Some(parameters)) => round(parameters),
+        ([], None) => panic!("{official}: the size is not known"),
+        (sizes, Some(parameters)) => {
+            let real = weights(&parameters.to_lowercase()).unwrap();
+            let far = |count: f64| (count / real).ln().abs();
+            let closest = sizes.iter().min_by(|a, b| far(a.1).total_cmp(&far(b.1)));
+            closest.unwrap().0.to_owned()
+        }
+    };
+    format!("{}:{size}", name.join("-"))
+}
+
+#[test]
+fn names_follow_from_the_official_ones() {
+    for (official, parameters, ours) in [
+        ("Qwen3-8B", None, "qwen3:8b"),
+        ("Qwen3.5-35B-A3B-FP8", None, "qwen3.5:35b"),
+        ("Qwen3-Coder-30B-A3B-Instruct", None, "qwen3-coder:30b"),
+        ("gemma-4-E2B-it", None, "gemma4:e2b"),
+        ("gemma-3n-E4B-it", None, "gemma3n:e4b"),
+        ("Ministral-3-8B-Instruct-2512-BF16", None, "ministral3:8b"),
+        ("NVIDIA-Nemotron-3-Nano-30B-A3B", None, "nemotron3-nano:30b"),
+        ("OLMo-2-0425-1B-Instruct", None, "olmo2:1b"),
+        ("OLMoE-1B-7B-0125-Instruct", Some("6.92B"), "olmoe:7b"),
+        ("FlexOlmo-7x7B-1T", Some("33.3B"), "flexolmo:7x7b"),
+        (
+            "Llama-4-Scout-17B-16E-Instruct",
+            Some("109B"),
+            "llama4-scout:109b",
+        ),
+        (
+            "c4ai-command-a-03-2025",
+            Some("111B"),
+            "c4ai-command-a:111b",
+        ),
+        (
+            "granite-4.0-h-small",
+            Some("32.2B"),
+            "granite4.0-h-small:32b",
+        ),
+        ("Kimi-K2.5", Some("1030B"), "kimi-k2.5:1t"),
+        ("A.X-3.1-Light", Some("7.26B"), "a.x3.1-light:7.3b"),
+    ] {
+        assert_eq!(name(official, parameters), ours);
+    }
+}
+
 const KEYS: &[&str] = &[
     "name",
-    "page",
     "added",
     "type",
     "parameters",
     "context",
     "experts",
     "layers",
-    "weights",
     "gated",
     "support",
     "unknown_settings",
+    "page",
 ];
+
+/// Splits `https://huggingface.co/account/repo/tree/commit`, or the same with `blob`
+/// and a file, into the account, the repo and the file.
+fn split_link(link: &str) -> (&str, &str, Option<&str>) {
+    let parts = link.strip_prefix(HUB).unwrap_or_else(|| panic!("{link}"));
+    let parts: Vec<_> = parts.splitn(5, '/').collect();
+    let (account, repo, commit, file) = match *parts {
+        [account, repo, "tree", commit] => (account, repo, commit, None),
+        [account, repo, "blob", commit, file] => (account, repo, commit, Some(file)),
+        _ => panic!("{link}: not the link of a repo or file"),
+    };
+    let is_commit = commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit());
+    assert!(is_commit, "{link}: not an exact commit");
+    (account, repo, file)
+}
+
+#[test]
+fn every_model_and_version_is_there_once() {
+    let mut names = BTreeSet::new();
+    let mut links = BTreeSet::new();
+    for publisher in publishers() {
+        let is_own = |account: &str| publisher.accounts.iter().any(|own| own == account);
+        for model in &publisher.models {
+            let ours = model.name();
+            assert!(names.insert(ours.to_owned()), "{ours} is there twice");
+            let (account, repo, file) = split_link(model.original());
+            assert_eq!(ours, name(repo, model.get("parameters")), "{repo}");
+            assert!(
+                is_own(account),
+                "{ours}: the original is not the publisher's"
+            );
+            assert!(file.is_none(), "{ours}: the original is a whole repo");
+            assert!(
+                model.versions.is_empty() == model.facts.contains_key("page"),
+                "{ours}: either `versions` or `page`"
+            );
+
+            let mut above = u8::MAX;
+            for (i, (version, link)) in model.versions.iter().enumerate() {
+                assert!(links.insert(link.clone()), "{link} is there twice");
+                let known = VERSIONS.iter().find(|(name, _)| name == version);
+                let (_, bits) = known.unwrap_or_else(|| panic!("{ours}: what is `{version}`?"));
+                assert!(
+                    *bits < above,
+                    "{ours}: one version of each size, large to small"
+                );
+                above = *bits;
+                assert!(i == 0 || SMALLER.contains(&&**version), "{ours}: {version}");
+
+                let (account, _, file) = split_link(link);
+                let is_gguf = version.starts_with('q');
+                assert_eq!(is_gguf, file.is_some(), "{ours}: {link}");
+                assert!(file.is_none_or(|file| file.ends_with(".gguf")), "{link}");
+                assert!(is_own(account) || is_gguf && account == OTHER, "{link}");
+            }
+        }
+    }
+}
 
 #[test]
 fn every_fact_agrees_with_the_code() {
     let types: Vec<_> = MODELS.iter().map(|model| model.model_type).collect();
-    let compared: Vec<_> = MODELS.iter().flat_map(|model| model.compared).collect();
-    let mut pages = BTreeSet::new();
     for publisher in publishers() {
-        let mut names = BTreeSet::new();
         for model in &publisher.models {
-            let page = &model["page"];
-            for key in model.keys() {
-                assert!(KEYS.contains(&key.as_str()), "{page}: what is `{key}`?");
+            let name = model.name();
+            for key in model.facts.keys() {
+                assert!(KEYS.contains(&key.as_str()), "{name}: what is `{key}`?");
             }
-            let account = page.split('/').next().unwrap();
-            assert!(publisher.accounts.iter().any(|a| a == account), "{page}");
-            assert!(pages.insert(page.clone()), "{page} is there twice");
-            assert!(names.insert(&model["name"]), "{page}: name is there twice");
-            assert!(*model["added"] >= *"2025", "{page} is too old");
+            assert!(*model.facts["added"] >= *"2025", "{name} is too old");
 
-            let has_code = model.get("type").is_some_and(|t| types.contains(&&**t));
-            // Another version of the same weights counts, too.
-            let base = page.trim_end_matches("-BF16").trim_end_matches("-bf16");
-            let is_page = |url: &str| {
-                let rest = url.strip_prefix(&format!("https://huggingface.co/{base}"));
-                let ends = ["/", "-FP8/", "-fp8/", "-BF16/", "-bf16/"];
-                rest.is_some_and(|rest| ends.iter().any(|end| rest.starts_with(end)))
-            };
-            let is_compared = compared.iter().any(|url| is_page(url));
-            let is_refused = model.contains_key("unknown_settings");
-            match &*model["support"] {
-                "compared" => assert!(is_compared, "{page} was not compared"),
-                "untested" => assert!(has_code && !is_compared && !is_refused, "{page}"),
+            let has_code = model.get("type").is_some_and(|t| types.contains(&t));
+            let is_compared = model.versions.iter().any(|(_, link)| is_compared(link));
+            let is_refused = model.get("unknown_settings").is_some();
+            match model.support() {
+                "compared" => assert!(is_compared, "{name} was not compared"),
+                "untested" => assert!(has_code && !is_compared && !is_refused, "{name}"),
                 // The settings of a gated model may not be known.
                 "planned" => assert!(
-                    !has_code || is_refused || model.contains_key("gated"),
-                    "{page}: there is code for this type"
+                    !has_code
+                        || is_refused
+                        || model.versions.is_empty()
+                        || model.get("gated").is_some(),
+                    "{name}: there is code for this type"
                 ),
-                other => panic!("{page}: what is `{other}`?"),
+                other => panic!("{name}: what is `{other}`?"),
             }
         }
         assert!(
             publisher
                 .models
-                .is_sorted_by(|a, b| a["added"] >= b["added"]),
+                .is_sorted_by(|a, b| a.facts["added"] >= b.facts["added"]),
             "{}: the newest model comes first",
             publisher.file
         );
     }
+}
+
+fn is_compared(link: &str) -> bool {
+    MODELS.iter().any(|model| model.compared.contains(&link))
 }
 
 #[test]
@@ -152,52 +382,70 @@ fn the_overview_is_up_to_date() {
     }
 }
 
+/// The versions of a model as links, with the compared ones in bold
+fn links(model: &Model) -> String {
+    let links = model.versions.iter().map(|(version, link)| {
+        let bold = if is_compared(link) { "**" } else { "" };
+        let from = if split_link(link).0 == OTHER {
+            " (unsloth)"
+        } else {
+            ""
+        };
+        format!("{bold}[`{version}`]({link}){bold}{from}")
+    });
+    links.collect::<Vec<_>>().join(", ")
+}
+
 fn overview(publishers: &[Publisher]) -> String {
     let mut text = String::new();
     let all = || publishers.iter().flat_map(|p| &p.models);
-    let count = |support: &str| all().filter(|m| m["support"] == support).count();
+    let with = |support: &'static str| all().filter(move |m| m.support() == support);
+    let refused = || all().filter(|m| m.get("unknown_settings").is_some());
     writeln!(
         text,
-        "\n**{} models from {} publishers:** {} compared, {} untested, {} planned.\n",
+        "\n**{} models from {} publishers, in {} versions:** {} models compared, {} untested, \
+         {} planned.\n",
         all().count(),
         publishers.len(),
-        count("compared"),
-        count("untested"),
-        count("planned"),
+        all().map(|model| model.versions.len()).sum::<usize>(),
+        with("compared").count(),
+        with("untested").count(),
+        with("planned").count(),
     )
     .unwrap();
 
-    text += "## With code\n\n| Model | Type | Support |\n|---|---|---|\n";
+    text += "## With code\n\nThe versions in bold were compared. The others were only checked \
+             with a short question, or not at all.\n\n\
+             | Model | Versions | Type | Support |\n|---|---|---|---|\n";
     for support in ["compared", "untested"] {
-        for model in all().filter(|m| m["support"] == support) {
-            let (name, page, kind) = (&model["name"], &model["page"], &model["type"]);
+        for model in with(support) {
+            let (name, kind) = (model.name(), &model.facts["type"]);
             writeln!(
                 text,
-                "| [{name}](https://huggingface.co/{page}) | `{kind}` | {support} |"
+                "| `{name}` | {} | `{kind}` | {support} |",
+                links(model)
             )
             .unwrap();
         }
     }
 
     text += "\n## Refused because of a setting\n\n`llm` has code for the type, but does not \
-             know these settings:\n\n| Model | Type | Settings |\n|---|---|---|\n";
-    for model in all().filter(|m| m.contains_key("unknown_settings")) {
-        let settings = list(&model["unknown_settings"]).join("`, `");
-        let (name, page, kind) = (&model["name"], &model["page"], &model["type"]);
+             know these settings:\n\n| Model | Versions | Type | Settings |\n|---|---|---|---|\n";
+    for model in refused() {
+        let settings = list(&model.facts["unknown_settings"]).join("`, `");
+        let (name, kind) = (model.name(), &model.facts["type"]);
         writeln!(
             text,
-            "| [{name}](https://huggingface.co/{page}) | `{kind}` | `{settings}` |"
+            "| `{name}` | {} | `{kind}` | `{settings}` |",
+            links(model)
         )
         .unwrap();
     }
 
     let mut types: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for model in all().filter(|m| m["support"] == "planned") {
-        if let Some(kind) = model
-            .get("type")
-            .filter(|_| !model.contains_key("unknown_settings"))
-        {
-            types.entry(kind).or_default().push(&model["name"]);
+    for model in with("planned").filter(|m| m.get("unknown_settings").is_none()) {
+        if let Some(kind) = model.get("type") {
+            types.entry(kind).or_default().push(model.name());
         }
     }
     types.retain(|kind, _| MODELS.iter().all(|model| model.model_type != *kind));
@@ -211,13 +459,8 @@ fn overview(publishers: &[Publisher]) -> String {
     )
     .unwrap();
     for (kind, names) in types.iter().filter(|(_, names)| names.len() >= 4) {
-        writeln!(
-            text,
-            "| `{kind}` | {} | {} |",
-            names.len(),
-            names.join(", ")
-        )
-        .unwrap();
+        let list = names.join("`, `");
+        writeln!(text, "| `{kind}` | {} | `{list}` |", names.len()).unwrap();
     }
 
     text += "\n## Publishers\n\n| Publisher | Models | Newest | Added |\n|---|---|---|---|\n";
@@ -228,10 +471,10 @@ fn overview(publishers: &[Publisher]) -> String {
         let newest = &models[0];
         writeln!(
             text,
-            "| [{name}]({file}) | {} | {} | {} |",
+            "| [{name}]({file}) | {} | `{}` | {} |",
             models.len(),
-            newest["name"],
-            newest["added"]
+            newest.name(),
+            newest.facts["added"]
         )
         .unwrap();
     }

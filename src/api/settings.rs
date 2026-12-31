@@ -10,13 +10,13 @@ pub(super) struct Settings {
     pub temperature: f32,
     pub top_k: usize,
     pub top_p: f32,
+    pub repetition_penalty: f32,
 }
 
 const FILE: &str = "generation_config.json";
 
 /// Settings that change the result, and what they are when they do nothing
 const UNSUPPORTED: &[(&str, f64)] = &[
-    ("repetition_penalty", 1.0),
     ("no_repeat_ngram_size", 0.0),
     ("min_p", 0.0),
     ("typical_p", 1.0),
@@ -36,17 +36,21 @@ impl Settings {
                 return Err(Error::Settings(message));
             }
         }
+        // This one counts without `do_sample` too.
+        let repetition_penalty = number(file, "repetition_penalty")?.unwrap_or(1.0) as f32;
         if file["do_sample"] != true {
             return Ok(Self {
                 temperature: 0.0,
                 top_k: 0,
                 top_p: 1.0,
+                repetition_penalty,
             });
         }
         Ok(Self {
             temperature: number(file, "temperature")?.unwrap_or(1.0) as f32,
             top_k: number(file, "top_k")?.unwrap_or(0.0) as usize,
             top_p: number(file, "top_p")?.unwrap_or(1.0) as f32,
+            repetition_penalty,
         })
     }
 }
@@ -74,6 +78,7 @@ mod tests {
             temperature,
             top_k,
             top_p,
+            repetition_penalty: 1.0,
         };
         let qwen = json!({"do_sample": true, "temperature": 0.6, "top_k": 20, "top_p": 0.95});
         assert_eq!(read(qwen).unwrap(), settings(0.6, 20, 0.95));
@@ -83,7 +88,9 @@ mod tests {
         let greedy = json!({"temperature": 0.7, "repetition_penalty": 1.0});
         assert_eq!(read(greedy).unwrap(), settings(0.0, 0, 1.0));
         assert_eq!(read(Value::Null).unwrap(), settings(0.0, 0, 1.0));
-        assert!(read(json!({"repetition_penalty": 1.1})).is_err());
+        let penalty = read(json!({"repetition_penalty": 1.1})).unwrap();
+        assert_eq!(penalty.repetition_penalty, 1.1);
+        assert!(read(json!({"min_p": 0.1})).is_err());
         assert!(read(json!({"do_sample": true, "top_p": "high"})).is_err());
     }
 }

@@ -1,41 +1,41 @@
 publisher: Naver
 accounts: [naver-hyperclovax]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: HyperCLOVAX-SEED-Think-32B
-    page: naver-hyperclovax/HyperCLOVAX-SEED-Think-32B
+  - name: hyperclovax-seed-think:32b
     added: 2025-12-23
     type: hyperclovax
     parameters: 33.3B
     context: 131072
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-32B/tree/3c2b6338613c4e5ede30788d868363125a262934
 
-  - name: HyperCLOVAX-SEED-Think-14B
-    page: naver-hyperclovax/HyperCLOVAX-SEED-Think-14B
+  - name: hyperclovax-seed-think:14b
     added: 2025-07-21
     type: hyperclovax
     parameters: 14.7B
     context: 131072
-    weights: [F32]
     support: planned
+    versions:
+      f32: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-14B/tree/9b74e35d4c7e4ffec489f4171273caca8948a2b9
 
-  - name: HyperCLOVAX-SEED-Text-Instruct-1.5B
-    page: naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-1.5B
+  - name: hyperclovax-seed-text:1.5b
     added: 2025-04-22
     type: llama
     parameters: 1.59B
-    weights: [BF16]
     gated: true
     support: planned
+    versions:
+      bf16: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-1.5B/tree/0728a47d632019a8da5f53b663db1c175dc04115
 
-  - name: HyperCLOVAX-SEED-Text-Instruct-0.5B
-    page: naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B
+  - name: hyperclovax-seed-text:0.5b
     added: 2025-04-22
     type: llama
     parameters: 566M
     context: 8192
-    weights: [BF16]
     support: planned
     unknown_settings: [end_token_id]
+    versions:
+      bf16: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Text-Instruct-0.5B/tree/3da5046fb0195d14f2497de198136987d35fd644

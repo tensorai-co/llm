@@ -81,4 +81,26 @@ impl Config {
             factors,
         })
     }
+
+    /// For GGUF files, which have the weights already multiplied.
+    pub fn without_factors(mut self) -> Self {
+        let factors = &mut self.sizes.factors;
+        // One weight cannot have both factors.
+        factors.scores = if self.sizes.tied {
+            factors.scores / factors.embedding
+        } else {
+            1.0
+        };
+        factors.embedding = 1.0;
+        self.attention.scale = None;
+        self.state_space.factors = None;
+        self.factors = Factors {
+            attention_in: 1.0,
+            attention: 1.0,
+            state_space: 1.0,
+            gate: 1.0,
+            feed_forward: 1.0,
+        };
+        self
+    }
 }

@@ -1,6 +1,11 @@
+mod blocks;
+mod gguf;
+
 use std::{cell::RefCell, collections::BTreeSet, ops::Range, path::Path};
 
-use nn::{DType, Device, Format, Linear, Quantized, RmsNorm, Tensor, Weight, affine};
+use nn::{
+    DType, Device, Embedding, Format, Linear, Quantized, RmsNorm, Tensor, Weight, affine, exp,
+};
 use safetensors::{Checkpoint, Dtype};
 
 use crate::{
@@ -8,9 +13,16 @@ use crate::{
     config::{Fp8, Norm},
 };
 
+pub(crate) use self::gguf::Names;
+
+enum Files {
+    Safetensors(Checkpoint),
+    Gguf(gguf::File),
+}
+
 /// The weights of a model, copied to the device one by one.
 pub(crate) struct Weights<'a> {
-    files: Checkpoint,
+    files: Files,
     device: &'a Device,
     dtype: DType,
     /// Which values share a scale in FP8 weights
@@ -29,13 +41,32 @@ impl<'a> Weights<'a> {
         let unused = names.filter(|name| !is_for_cache(name)).map(str::to_owned);
         let unused = unused.collect();
         Ok(Self {
-            files,
+            files: Files::Safetensors(files),
             device,
             dtype,
             fp8,
             unused: RefCell::new(unused),
             renamed: RefCell::default(),
         })
+    }
+
+    /// Opens a GGUF file, or the first of several.
+    pub fn open_gguf(path: &Path, names: &Names, dtype: DType, device: &'a Device) -> Result<Self> {
+        let file = gguf::File::open(path, names)?;
+        Ok(Self {
+            unused: RefCell::new(file.names()),
+            files: Files::Gguf(file),
+            device,
+            dtype,
+            fp8: None,
+            renamed: RefCell::default(),
+        })
+    }
+
+    /// Whether the weights are from a GGUF file. Some of them are stored after a part of
+    /// the calculation.
+    pub fn is_gguf(&self) -> bool {
+        matches!(self.files, Files::Gguf(_))
     }
 
     pub fn device(&self) -> &Device {
@@ -54,12 +85,15 @@ impl<'a> Weights<'a> {
     }
 
     /// The name of a weight in the files. The text part of a larger model has a name
-    /// of its own there.
+    /// of its own there. GGUF files always have the names from here.
     fn place(&self, name: &str) -> String {
+        let Files::Safetensors(files) = &self.files else {
+            return name.to_owned();
+        };
         let renamed = self.renamed.borrow();
         let rename = |name: String, (from, to): &(&str, &str)| name.replace(from, to);
         let renamed = renamed.iter().fold(name.to_owned(), rename);
-        if self.files.get(&renamed).is_some() {
+        if files.get(&renamed).is_some() {
             return renamed;
         }
         let after = |rest| format!("model.language_model.{rest}");
@@ -67,23 +101,32 @@ impl<'a> Weights<'a> {
         // An older form
         let before = Some(format!("language_model.{name}"));
         let mut places = [inside, before].into_iter().flatten();
-        let place = places.find(|place| self.files.get(place).is_some());
+        let place = places.find(|place| files.get(place).is_some());
         place.unwrap_or_else(|| name.to_owned())
     }
 
     /// Whether the files have this weight.
     pub fn has(&self, name: &str) -> bool {
-        self.files.get(&self.place(name)).is_some()
+        match &self.files {
+            Files::Safetensors(files) => files.get(&self.place(name)).is_some(),
+            Files::Gguf(file) => file.has(name),
+        }
     }
 
     /// Several weights of the same type, as they are in the file, one after the
     /// other.
     fn read(&self, weights: &[(String, Vec<usize>)]) -> Result<(Vec<u8>, Dtype)> {
+        let Files::Safetensors(files) = &self.files else {
+            let name = weights.first().map_or("", |(name, _)| name);
+            return Err(Error::Weight(format!(
+                "the weight `{name}` cannot come from a GGUF file"
+            )));
+        };
         let (mut bytes, mut dtype) = (Vec::new(), None);
         for (name, shape) in weights {
             let missing = || Error::Weight(format!("the weight `{name}` is missing"));
             let place = self.place(name);
-            let info = self.files.get(&place).ok_or_else(missing)?;
+            let info = files.get(&place).ok_or_else(missing)?;
             if info.shape != *shape {
                 let found = &info.shape;
                 return Err(Error::Weight(format!(
@@ -98,11 +141,31 @@ impl<'a> Weights<'a> {
                 bytes.reserve_exact(info.byte_len() as usize * weights.len());
             }
             bytes.resize(start + info.byte_len() as usize, 0);
-            self.files.read_into(&place, &mut bytes[start..])?;
+            files.read_into(&place, &mut bytes[start..])?;
             self.ignore(&place);
         }
         let dtype = dtype.ok_or_else(|| Error::Weight("there are no weights to read".into()))?;
         Ok((bytes, dtype))
+    }
+
+    /// Several weights, one after the other, as one tensor of plain values.
+    fn values(
+        &self,
+        weights: &[(String, Vec<usize>)],
+        shape: &[usize],
+        dtype: DType,
+    ) -> Result<Tensor> {
+        let Files::Gguf(file) = &self.files else {
+            let (bytes, found) = self.read(weights)?;
+            let stored = float(found).ok_or_else(|| unsupported(&weights[0].0, found))?;
+            return Ok(Tensor::from_bytes(&bytes, stored, shape, self.device)?.cast(dtype)?);
+        };
+        let mut values = Vec::new();
+        for (name, shape) in weights {
+            values.extend(file.values(name, shape)?);
+            self.ignore(name);
+        }
+        Ok(Tensor::from_slice(&values, shape, self.device)?.cast(dtype)?)
     }
 
     /// A weight, converted to the type the model runs in.
@@ -112,9 +175,27 @@ impl<'a> Weights<'a> {
 
     /// A weight, converted to a type.
     pub fn tensor_as(&self, name: &str, shape: &[usize], dtype: DType) -> Result<Tensor> {
-        let (bytes, found) = self.read(&[(name.to_owned(), shape.to_vec())])?;
-        let stored = float(found).ok_or_else(|| unsupported(name, found))?;
-        Ok(Tensor::from_bytes(&bytes, stored, shape, self.device)?.cast(dtype)?)
+        self.values(&[(name.to_owned(), shape.to_vec())], shape, dtype)
+    }
+
+    /// A weight that is a single number.
+    pub fn number(&self, name: &str) -> Result<f32> {
+        if let Files::Gguf(file) = &self.files {
+            let missing = || Error::Weight(format!("the number `{name}` is missing"));
+            return file.number(name).ok_or_else(missing);
+        }
+        let values = self.tensor_as(name, &self.number_shape(name), DType::F32)?;
+        Ok(values.to_vec::<f32>()?[0])
+    }
+
+    /// The shape of a single number, which files have with or without a dimension.
+    fn number_shape(&self, name: &str) -> Vec<usize> {
+        let Files::Safetensors(files) = &self.files else {
+            return Vec::new();
+        };
+        let info = files.get(&self.place(name));
+        let shape = info.map(|info| info.shape.clone()).unwrap_or_default();
+        if shape == [1] { shape } else { Vec::new() }
     }
 
     /// A weight of one-byte integers.
@@ -123,6 +204,21 @@ impl<'a> Weights<'a> {
             (bytes, Dtype::U8) => Ok(bytes),
             (_, dtype) => Err(unsupported(name, dtype)),
         }
+    }
+
+    /// A table with a row for each token, in `{name}.weight`. It can also be the layer that
+    /// gives the scores of the tokens.
+    pub fn embedding(&self, name: &str, shape: [usize; 2]) -> Result<(Embedding, Linear)> {
+        if !self.is_gguf() {
+            let table = self.tensor(&format!("{name}.weight"), &shape)?;
+            return Ok((Embedding::new(table.clone()), Linear::new(table, None)));
+        }
+        let table = self.matrix(&[(name.to_owned(), shape[0])], &[], shape[1], None)?;
+        let embedding = match &table {
+            Weight::Dense(table) => Embedding::new(table.clone()),
+            Weight::Quantized(table) => Embedding::quantized(*table.clone(), self.dtype),
+        };
+        Ok((embedding, Linear::new(table, None)))
     }
 
     /// `[out, in]` values in each of `{name}.weight`, as one weight of
@@ -175,6 +271,19 @@ impl<'a> Weights<'a> {
         Ok(Linear::new(weight, None))
     }
 
+    /// Whether all layers can be [joined](Self::joined). In some FP8 files, small ones have
+    /// plain values.
+    pub fn can_join(&self, parts: &[(String, usize)]) -> bool {
+        let Files::Safetensors(files) = &self.files else {
+            return true;
+        };
+        let dtype = |(name, _): &(String, usize)| {
+            let info = files.get(&self.place(&format!("{name}.weight")));
+            info.map(|info| info.dtype)
+        };
+        parts.windows(2).all(|two| dtype(&two[0]) == dtype(&two[1]))
+    }
+
     /// `[out, in]` values in `{name}.weight`, and `{name}.bias` if there is one.
     /// FP8 stays small.
     pub fn linear(&self, name: &str, out: usize, r#in: usize, bias: bool) -> Result<Linear> {
@@ -193,11 +302,9 @@ impl<'a> Weights<'a> {
             .iter()
             .map(|(name, out)| (format!("{name}.bias"), vec![*out]));
         let shapes: Vec<_> = shapes.collect();
-        let (bytes, dtype) = self.read(&shapes)?;
-        let stored = float(dtype).ok_or_else(|| unsupported(&shapes[0].0, dtype))?;
         let out = parts.iter().map(|(_, out)| out).sum::<usize>();
-        let bias = Tensor::from_bytes(&bytes, stored, [out], self.device)?;
-        Ok(Linear::new(weight, Some(bias.cast(self.dtype)?)))
+        let bias = self.values(&shapes, &[out], self.dtype)?;
+        Ok(Linear::new(weight, Some(bias)))
     }
 
     /// The matrices of all parts. With `first`, they become a stack of this many,
@@ -220,6 +327,17 @@ impl<'a> Weights<'a> {
             .map(|(name, out)| (format!("{name}.weight"), vec![*out, r#in]));
         let shapes: Vec<_> = shapes.collect();
         let shape = whole(&rows, r#in);
+        if let Files::Gguf(file) = &self.files
+            && order.is_none()
+        {
+            return match file.quantized(&shapes, &shape, self.device)? {
+                Some(weight) => {
+                    shapes.iter().for_each(|(name, _)| self.ignore(name));
+                    Ok(weight.into())
+                }
+                None => Ok(self.values(&shapes, &shape, self.dtype)?.into()),
+            };
+        }
         let (mut bytes, dtype) = self.read(&shapes)?;
         if let Some(order) = order {
             bytes = reorder(&bytes, rows.iter().sum(), order.iter().cloned());
@@ -259,7 +377,7 @@ impl<'a> Weights<'a> {
             }
             let shape = match fp8 {
                 Fp8::Block(_) | Fp8::Row => vec![*rows, columns],
-                Fp8::Matrix => vec![],
+                Fp8::Matrix => self.number_shape(&name),
             };
             (name, shape)
         });
@@ -299,10 +417,8 @@ impl<'a> Weights<'a> {
             (format!("{name}.weight"), vec![*channels, 1, window])
         };
         let shapes: Vec<_> = parts.iter().map(whole).collect();
-        let (bytes, dtype) = self.read(&shapes)?;
-        let stored = float(dtype).ok_or_else(|| unsupported(&shapes[0].0, dtype))?;
-        let weight = Tensor::from_bytes(&bytes, stored, [channels, window], self.device)?;
-        let weight = weight.cast(self.dtype)?.transpose(0, 1)?;
+        let weight = self.values(&shapes, &[channels, window], self.dtype)?;
+        let weight = weight.transpose(0, 1)?;
         let packed = Tensor::zeros([window, channels], self.dtype, self.device)?;
         packed.copy_from(&weight)?;
         Ok(packed)
@@ -311,13 +427,48 @@ impl<'a> Weights<'a> {
     /// `size` values in `{name}.weight`.
     pub fn rms_norm(&self, name: &str, size: usize, norm: Norm) -> Result<RmsNorm> {
         let name = format!("{name}.weight");
-        let weight = if norm.from_one {
+        // GGUF files have the sum.
+        let weight = if norm.from_one && !self.is_gguf() {
             // `BF16` has too few digits for the sum.
             affine(&self.tensor_as(&name, &[size], DType::F32)?, 1.0, 1.0)?
         } else {
             self.tensor(&name, &[size])?
         };
         Ok(RmsNorm::new(weight, norm.eps))
+    }
+
+    /// How fast each head of a layer with states forgets, below 0. Most files have the
+    /// logarithm.
+    pub fn forget_scale(&self, name: &str, heads: usize) -> Result<Tensor> {
+        // Small changes add up from step to step.
+        let scale = self.tensor_as(name, &[heads], DType::F32)?;
+        if self.is_gguf() {
+            return Ok(scale);
+        }
+        Ok(affine(&exp(&scale)?, -1.0, 0.0)?)
+    }
+
+    /// For queries or keys that turn with their position. Some GGUF files have the values
+    /// of each head in another order.
+    pub fn turn_heads(&self, name: &str, heads: usize, size: usize) {
+        if let Files::Gguf(file) = &self.files {
+            file.turn_heads(&format!("{name}.weight"), heads, size);
+            file.turn_heads(&format!("{name}.bias"), heads, size);
+        }
+    }
+
+    /// Where a GGUF file has each group of rows, if it is not the usual place.
+    pub fn order_rows(&self, name: &str, ranges: &[Range<usize>]) {
+        if let Files::Gguf(file) = &self.files {
+            file.order_rows(name, ranges);
+        }
+    }
+
+    /// The same for columns.
+    pub fn order_columns(&self, name: &str, ranges: &[Range<usize>]) {
+        if let Files::Gguf(file) = &self.files {
+            file.order_columns(name, ranges);
+        }
     }
 
     /// For weights that may be in the file, but have no effect.

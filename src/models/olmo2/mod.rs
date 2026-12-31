@@ -8,10 +8,16 @@ use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
-    decoder::{BEFORE, Common, FeedForward, Mixer, NormNames},
+    decoder::{AFTER, BEFORE, Common, FeedForward, Mixer},
     layers::{Attention, Experts, Gated, GatedDelta},
-    weights::Weights,
+    weights::{Names, Weights},
 };
+
+/// Parts of a layer in GGUF files and here
+pub(super) const PARTS: &[(&str, &str)] = &[
+    ("post_attention_norm", "post_attention_layernorm"),
+    ("post_ffw_norm", "post_feedforward_layernorm"),
+];
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "olmo2",
@@ -19,19 +25,13 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct/tree/48d788eca847d4d7548f375ad03d3c9312f6139e",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["olmo2"],
+        parts: PARTS,
+        is_turned: false,
+    }),
     format: think,
 };
-
-const AFTER: [NormNames; 2] = [
-    NormNames {
-        before: None,
-        after: Some("post_attention_layernorm"),
-    },
-    NormNames {
-        before: None,
-        after: Some("post_feedforward_layernorm"),
-    },
-];
 
 /// Builds any model of Ai2.
 pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {

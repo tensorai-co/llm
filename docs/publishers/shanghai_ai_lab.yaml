@@ -1,22 +1,24 @@
 publisher: Shanghai AI Lab
 accounts: [internlm]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Sage-NCP-Preview-9B
-    page: internlm/Sage-NCP-Preview-9B-Instruct
+  - name: sage-ncp-preview:9b
     added: 2026-12-23
     type: sage_ncp
     parameters: 8.9B
     context: 262144
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Instruct/tree/f0e1098a4e23dda6a0d7ad326cb4bd994b79cf5a
 
-  - name: internlm3-8b
-    page: internlm/internlm3-8b-instruct
+  - name: internlm3:8b
     added: 2025-01-13
     type: internlm3
     parameters: 8.8B
     context: 32768
-    weights: [BF16, GGUF, GPTQ, AWQ]
     support: planned
+    versions:
+      bf16: https://huggingface.co/internlm/internlm3-8b-instruct/tree/28c99415adaf61767bd1c619f4f99f308fdfd223
+      q8_0: https://huggingface.co/internlm/internlm3-8b-instruct-gguf/blob/da5c6e82dacd20a4914fd304658e17d119b02ed5/internlm3-8b-instruct-q8_0.gguf
+      q4_k_m: https://huggingface.co/internlm/internlm3-8b-instruct-gguf/blob/da5c6e82dacd20a4914fd304658e17d119b02ed5/internlm3-8b-instruct-q4_k_m.gguf

@@ -20,8 +20,19 @@ use crate::{
     config::Settings,
     decoder::{FeedForward, Layer, LayerCache, Room, Step, Sum, times},
     layers::{Activation, Gated},
-    weights::Weights,
+    weights::{Names, Weights},
 };
+
+/// Parts of a layer in GGUF files and here
+const PARTS: &[(&str, &str)] = &[
+    ("ffn_norm", "pre_feedforward_layernorm"),
+    ("post_ffw_norm", "post_feedforward_layernorm"),
+    ("post_attention_norm", "post_attention_layernorm"),
+    ("inp_gate", "per_layer_input_gate"),
+    ("proj", "per_layer_projection"),
+    ("post_norm", "post_per_layer_input_norm"),
+    ("layer_output_scale.weight", "layer_scalar"),
+];
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "gemma4",
@@ -30,6 +41,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["gemma4"],
+        parts: PARTS,
+        is_turned: false,
+    }),
     format: |tokenizer| between(tokenizer, ["<|channel>", "<channel|>"], true),
 };
 

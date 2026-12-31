@@ -49,7 +49,7 @@ impl Files {
 
     fn open(&self) -> llm::Result<Model> {
         let options = Model::options().device(&Device::cpu()).dtype(DType::F32);
-        options.open(self.0.path())
+        options.open_files(self.0.path(), None)
     }
 }
 
@@ -240,10 +240,7 @@ fn says_what_is_wrong() {
     );
     assert!(matches!(files.open(), Err(Error::Template(_))));
     files.write("tokenizer_config.json", &json!({}));
-    files.write(
-        "generation_config.json",
-        &json!({"repetition_penalty": 1.2}),
-    );
+    files.write("generation_config.json", &json!({"min_p": 0.1}));
     assert!(matches!(files.open(), Err(Error::Settings(_))));
     fs::remove_file(files.0.path().join("tokenizer.json")).unwrap();
     files.write("generation_config.json", &json!({}));

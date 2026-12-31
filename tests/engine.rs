@@ -22,11 +22,16 @@ fn devices() -> Vec<Device> {
 fn open(model: &str, device: &Device) -> Decoder {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
     let options = Decoder::options().dtype(DType::F32).device(device);
-    options.open(data.join(model)).unwrap()
+    options.open_files(data.join(model), None).unwrap()
 }
 
 /// The most likely tokens after a prompt, one step at a time.
 fn alone(decoder: &Decoder, prompt: &[u32], count: usize) -> Vec<u32> {
+    alone_with(decoder, prompt, count, 1.0)
+}
+
+/// The same with a repetition penalty.
+fn alone_with(decoder: &Decoder, prompt: &[u32], count: usize, penalty: f32) -> Vec<u32> {
     let device = decoder.device();
     let cache = decoder.cache(256, 1).unwrap();
     let mut new: Vec<_> = prompt.iter().map(|&token| token as i32).collect();
@@ -44,6 +49,14 @@ fn alone(decoder: &Decoder, prompt: &[u32], count: usize) -> Vec<u32> {
         let last = Tensor::from_slice(&[new.len() as i32 - 1], [1], device).unwrap();
         let scores = decoder.scores(&embedding(&last, &rows).unwrap()).unwrap();
         cached += new.len();
+        let mut scores = scores.to_vec::<f32>().unwrap();
+        for (token, score) in scores.iter_mut().enumerate() {
+            let token = token as u32;
+            if prompt.contains(&token) || tokens.contains(&token) {
+                *score *= if *score > 0.0 { 1.0 / penalty } else { penalty };
+            }
+        }
+        let scores = Tensor::from_slice(&scores, [1, scores.len()], device).unwrap();
         new = argmax(&scores).unwrap().to_vec().unwrap();
         tokens.push(new[0] as u32);
     }
@@ -83,6 +96,32 @@ fn many_requests_give_the_same_tokens_as_one() {
                     assert_eq!(output.finish, Finish::Length);
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn repeats_less_with_a_penalty() {
+    for device in devices() {
+        let decoder = open("qwen3", &device);
+        let prompts = prompts(decoder.vocabulary());
+        // Every other request has none.
+        let penalty = |i: usize| if i.is_multiple_of(2) { 1.3 } else { 1.0 };
+        let expected = prompts.iter().enumerate();
+        let expected = expected.map(|(i, prompt)| alone_with(&decoder, prompt, 20, penalty(i)));
+        let expected: Vec<_> = expected.collect();
+        let plain = alone(&decoder, &prompts[0], 20);
+        assert_ne!(expected[0], plain, "the penalty changes nothing");
+        let engine = Engine::options().cache_tokens(8192).start(decoder).unwrap();
+        let start = |(i, prompt): (usize, &Vec<u32>)| {
+            let request = Request::new(prompt.clone()).max_tokens(20);
+            let request = request.repetition_penalty(penalty(i));
+            engine.generate(request).unwrap()
+        };
+        let running: Vec<_> = prompts.iter().enumerate().map(start).collect();
+        for (i, generation) in running.into_iter().enumerate() {
+            let tokens = generation.wait().unwrap().tokens;
+            assert_eq!(tokens, expected[i], "{device}: {i}");
         }
     }
 }

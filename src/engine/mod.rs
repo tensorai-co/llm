@@ -1,6 +1,7 @@
 //! Many requests, one model.
 
 mod generation;
+mod handle;
 mod request;
 mod sampler;
 mod scheduler;
@@ -8,14 +9,18 @@ mod scheduler;
 use std::{
     collections::HashMap,
     fmt,
-    sync::mpsc::{self, Receiver, Sender, TryRecvError},
+    sync::{
+        Arc,
+        mpsc::{self, Receiver, TryRecvError},
+    },
     thread,
 };
 
-use nn::{DType, Pages, Reading, Tensor, embedding};
+use nn::{DType, Pages, Reading, Tensor, cat, embedding};
 
 use self::{
     generation::Writer,
+    handle::Handle,
     scheduler::{Choice, Limits, Scheduler, Step},
 };
 use crate::{Cache, Decoder, Error, Result, decoder::Per};
@@ -32,6 +37,9 @@ const CPU_STATES: usize = 16;
 /// If memory is short, there are as many requests at once as fit with this many tokens
 /// each. Some will need more, and others less.
 const REQUEST_TOKENS: usize = 1024;
+
+/// A new request, where it ends at the latest, and where its tokens go
+type New = (Request, usize, Writer);
 
 /// Settings for an [`Engine`]. Start with [`Engine::options`].
 #[derive(Debug, Clone)]
@@ -106,9 +114,9 @@ impl EngineOptions {
         };
         let thread = thread::Builder::new().name("llm-engine".into());
         let started = thread.spawn(move || worker.run(&receiver));
-        started.map_err(|error| Error::Engine(error.to_string()))?;
+        let thread = started.map_err(|error| Error::Engine(error.to_string()))?;
         Ok(Engine {
-            requests,
+            handle: Arc::new(Handle::new(requests, thread)),
             vocabulary,
             context,
             cache_tokens: pages * PAGE,
@@ -185,13 +193,14 @@ impl EngineOptions {
 ///
 /// New requests join at any time. In each step, every request gets its next token,
 /// or reads a piece of its prompt. The work happens on a thread of its own. Clones
-/// use the same engine, and it stops when they and all requests are gone.
+/// use the same engine, and it stops when they and all requests are gone. Dropping the last
+/// of them waits until the device is done, which takes no longer than a step.
 ///
 /// ```no_run
 /// use llm::{Decoder, Engine, Request};
 ///
 /// # fn main() -> llm::Result<()> {
-/// let engine = Engine::start(Decoder::open("models/Qwen3-0.6B")?)?;
+/// let engine = Engine::start(Decoder::open("qwen3:0.6b")?)?;
 /// let request = Request::new([785, 6722, 315, 9625, 374]).max_tokens(20);
 /// for token in engine.generate(request)? {
 ///     println!("{}", token?);
@@ -201,7 +210,7 @@ impl EngineOptions {
 /// ```
 #[derive(Clone)]
 pub struct Engine {
-    requests: Sender<(Request, usize, Writer)>,
+    handle: Arc<Handle>,
     vocabulary: usize,
     context: usize,
     cache_tokens: usize,
@@ -246,9 +255,10 @@ impl Engine {
             return bad(format!("the model has no token {token}"));
         }
         let end = prompt.saturating_add(request.max_tokens).min(limit);
-        let (writer, generation) = Generation::new();
-        let sent = self.requests.send((request, end, writer));
-        sent.map_err(|_| Error::Engine("the engine has stopped".into()))?;
+        let (writer, generation) = Generation::new(Some(self.handle.clone()));
+        if !self.handle.send((request, end, writer)) {
+            return Err(Error::Engine("the engine has stopped".into()));
+        }
         Ok(generation)
     }
 
@@ -288,7 +298,7 @@ struct Worker {
 }
 
 impl Worker {
-    fn run(mut self, requests: &Receiver<(Request, usize, Writer)>) {
+    fn run(mut self, requests: &Receiver<New>) {
         let mut running: Option<Running> = None;
         while self.receive(requests, running.is_some()) {
             // The next step starts before the results of the last one are here. So
@@ -308,7 +318,7 @@ impl Worker {
 
     /// Takes new requests, and waits for one if there is nothing else to do.
     /// Returns whether there will be more work.
-    fn receive(&mut self, requests: &Receiver<(Request, usize, Writer)>, is_running: bool) -> bool {
+    fn receive(&mut self, requests: &Receiver<New>, is_running: bool) -> bool {
         // Nobody is listening to these anymore.
         self.writers.retain(|&id, writer| {
             let is_abandoned = writer.is_abandoned();
@@ -355,8 +365,19 @@ impl Worker {
         let tokens = if choices.is_empty() {
             Tensor::zeros([0], DType::I32, device)?
         } else {
+            let scores = self.decoder.scores(&rows)?;
+            for (place, known) in &step.penalties {
+                let Choice { row, draw, .. } = choices[*place];
+                // The device may be the only one that knows the last token.
+                let last = tokens.slice(0, row..row + 1)?;
+                let known: Vec<_> = known.iter().map(|&token| token as i32).collect();
+                let known = Tensor::from_slice(&known, [known.len()], device)?;
+                let seen = cat(&[&known, &last], 0)?;
+                let scores = scores.slice(0, *place..place + 1)?;
+                sampler::penalize(&scores, &seen, draw.sampling.repetition_penalty)?;
+            }
             let draws: Vec<_> = choices.iter().map(|choice| choice.draw).collect();
-            sampler::sample(&self.decoder.scores(&rows)?, &draws)?
+            sampler::sample(&scores, &draws)?
         };
         Ok(Some(Running {
             choices,

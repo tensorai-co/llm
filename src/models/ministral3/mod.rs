@@ -3,6 +3,7 @@
 use super::{ModelKind, mistral};
 use crate::chat::between;
 
+use crate::weights::Names;
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "ministral3",
     compared: &[
@@ -12,5 +13,10 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512/tree/d5c22c88d8d86ab6a1eb7a0a804720a111810dee",
     ],
     build: mistral::build,
+    gguf: Some(Names {
+        arch: &["mistral3"],
+        parts: &[],
+        is_turned: true,
+    }),
     format: |tokenizer| between(tokenizer, ["[THINK]", "[/THINK]"], false),
 };

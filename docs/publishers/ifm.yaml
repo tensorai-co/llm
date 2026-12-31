@@ -1,67 +1,79 @@
 publisher: IFM
 accounts: [IFM]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: K2-Horizon-MoVA-36B-A4B
-    page: IFM/K2-Horizon-MoVA-36B-A4B
+  - name: k2-horizon-mova:36b
     added: 2026-09-01
     type: k2_horizon
     parameters: 37.4B
     context: 524288
     experts: 100
-    weights: [BF16, FP8, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B/tree/920c221b923a368a4d293c4652f6686b4c7fdb13
+      fp8: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B-FP8/tree/870e59892cb5385062af158434b749ce6a839d9f
+      q4_k_m: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B-GGUF/blob/0dcdc277c72c7e6d9c8fae582c63d658f030f2d1/K2-Horizon-MoVA-36B-A4B-Q4_K_M.gguf
 
-  - name: K2-Horizon-7B
-    page: IFM/K2-Horizon-7B
+  - name: k2-horizon:7b
     added: 2026-09-01
     type: k2_horizon
     parameters: 9B
     context: 524288
-    weights: [BF16, GGUF, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/IFM/K2-Horizon-7B/tree/5f69be4e0de6f98024536b997f19ec19b547d852
+      fp8: https://huggingface.co/IFM/K2-Horizon-7B-FP8/tree/b28e154a3386d42efb5dc4e28f2f4bd981429865
+      q4_k_m: https://huggingface.co/IFM/K2-Horizon-7B-GGUF/blob/e8af51bf1a8cd34d52cd3c824301cfcb8565324b/K2-Horizon-7B-Q4_K_M.gguf
 
-  - name: K2-Horizon-375B-A23B
-    page: IFM/K2-Horizon-375B-A23B
+  - name: k2-horizon:375b
     added: 2026-09-01
     type: k2_horizon
     parameters: 379B
     context: 524288
     experts: 192
-    weights: [BF16, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/IFM/K2-Horizon-375B-A23B/tree/4e365bf667895ab23ed4a052b63c0a4fde474bef
+      fp8: https://huggingface.co/IFM/K2-Horizon-375B-A23B-FP8/tree/22ce13112e2020facf758fbaa3dcf81b4272eef2
 
-  - name: K2-Horizon-32B
-    page: IFM/K2-Horizon-32B
+  - name: k2-horizon:32b
     added: 2026-09-01
     type: k2_horizon
     parameters: 34.8B
     context: 524288
-    weights: [BF16, NVFP4, GGUF, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/IFM/K2-Horizon-32B/tree/9ab212bfa8bb1861198e3085637dd166e614a538
+      fp8: https://huggingface.co/IFM/K2-Horizon-32B-FP8/tree/77325fe62810ee52cab0f417f6c19cf8002a02be
+      q4_k_m: https://huggingface.co/IFM/K2-Horizon-32B-GGUF/blob/8e8e7665875e07e2b6bc059b042c701ecac94a59/K2-Horizon-32B-Q4_K_M.gguf
 
-  - name: K2-Horizon-3.7B
-    page: IFM/K2-Horizon-3.7B
+  - name: k2-horizon:3.7b
     added: 2026-09-01
     type: k2_horizon
     parameters: 5.06B
     context: 524288
-    weights: [BF16, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/IFM/K2-Horizon-3.7B/tree/be17816c7c029f94a87ffd45602019cc1dfc750c
+      q8_0: https://huggingface.co/IFM/K2-Horizon-3.7B-GGUF/blob/74c97de35ddd0fbbd6f32dbfd8b39b18cf69e04b/K2-Horizon-4B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/IFM/K2-Horizon-3.7B-GGUF/blob/74c97de35ddd0fbbd6f32dbfd8b39b18cf69e04b/K2-Horizon-4B-Q4_K_M.gguf
 
-  - name: K2-Horizon-0.9B
-    page: IFM/K2-Horizon-0.9B
+  - name: k2-horizon:0.9b
     added: 2026-09-01
     type: k2_horizon
     parameters: 1.08B
     context: 131072
-    weights: [BF16, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/IFM/K2-Horizon-0.9B/tree/d667db32e733f611f7451679bda97bbd1baa710f
+      q8_0: https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/blob/8935f25e917bdae94fb0878ca73811cf5503ffd1/K2-Horizon-1B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/IFM/K2-Horizon-0.9B-GGUF/blob/8935f25e917bdae94fb0878ca73811cf5503ffd1/K2-Horizon-1B-Q4_K_M.gguf
 
-  - name: K2-V2
-    page: IFM/K2-V2-Instruct
+  - name: k2-v2:73b
     added: 2025-12-03
     type: llama
+    parameters: 72.6B
     context: 524288
-    support: untested
+    support: planned
+    page: https://huggingface.co/IFM/K2-V2-Instruct/tree/6ef3e31ccda25fa16bf0f5e4d8cb8273edde7d18

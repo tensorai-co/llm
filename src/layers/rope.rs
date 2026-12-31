@@ -20,6 +20,9 @@ pub(crate) struct Rope {
     /// Whether each value turns together with the one next to it, and not with the one
     /// half of the size further
     neighbors: bool,
+    /// Factors for each value of the queries, if only some of them turn. They keep
+    /// `scale` away from the others.
+    rest: Option<Tensor>,
     /// One more factor for the queries at each position
     sharpness: Option<Embedding>,
 }
@@ -39,6 +42,14 @@ impl Rope {
                 // Pictures have a position in each of three directions. For text, all
                 // three are the same, so it does not matter how they are mixed.
                 group.ignore(&["mrope_section", "mrope_interleaved"]);
+                // Microsoft has this outside of the group.
+                const ORIGINAL: &str = "original_max_position_embeddings";
+                let is_long = |name| group.is(name, "longrope");
+                if (is_long("rope_type") || is_long("type"))
+                    && let Some(original) = settings.optional::<usize>(ORIGINAL)?
+                {
+                    group.default(ORIGINAL, original);
+                }
                 scaling = Some(group);
             }
         }
@@ -49,16 +60,30 @@ impl Rope {
             .map(|group| sharpness(group, sizes, device));
         let sharpness = sharpness.transpose()?.flatten();
         let (frequencies, scale, score_scale) = match scaling {
-            Some(scaling) => scaled(scaling, dim, base)?,
+            Some(scaling) => scaled(scaling, dim, base, sizes.context)?,
             None => (plain(dim, base), 1.0, 1.0),
         };
         let frequencies: Vec<_> = frequencies.into_iter().map(|value| value as f32).collect();
+        let rest = if scale != 1.0 && dim < sizes.head_dim {
+            let factor = |value| {
+                if value < dim {
+                    1.0
+                } else {
+                    (scale * scale).recip() as f32
+                }
+            };
+            let factors: Vec<_> = (0..sizes.head_dim).map(factor).collect();
+            Some(Tensor::from_slice(&factors, [factors.len()], device)?)
+        } else {
+            None
+        };
         Ok(Self {
             base,
             frequencies: Tensor::from_slice(&frequencies, [frequencies.len()], device)?,
             scale: scale as f32,
             score_scale: score_scale as f32,
             neighbors,
+            rest,
             sharpness,
         })
     }
@@ -87,6 +112,7 @@ impl Rope {
             scale: 1.0,
             score_scale: 1.0,
             neighbors: false,
+            rest: None,
             sharpness: None,
         })
     }
@@ -105,7 +131,7 @@ impl Rope {
     /// The frequencies, if a plain [`rope`] is all that [`turn_queries`](Self::turn_queries)
     /// and [`turn`](Self::turn) do.
     pub fn plain(&self) -> Option<&Tensor> {
-        let is_plain = !self.neighbors && self.sharpness.is_none();
+        let is_plain = !self.neighbors && self.rest.is_none() && self.sharpness.is_none();
         is_plain.then_some(&self.frequencies)
     }
 
@@ -126,7 +152,10 @@ impl Rope {
 
     /// The same as [`forward_queries`](Self::forward_queries), without [`scale`](Self::scale).
     pub fn turn_queries(&self, x: &Tensor, positions: &Tensor) -> nn::Result<Tensor> {
-        let y = self.turn(x, positions)?;
+        let mut y = self.turn(x, positions)?;
+        if let Some(factors) = &self.rest {
+            y = mul(&y, &factors.cast(y.dtype())?)?;
+        }
         match &self.sharpness {
             Some(factors) => mul(&y, &factors.forward(positions)?.cast(y.dtype())?),
             None => Ok(y),
@@ -186,7 +215,12 @@ fn sharpness(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<
 
 /// Slower turns, for more positions than the model was first trained on. And the factors
 /// for what is turned, and for the scores.
-fn scaled(mut settings: Settings, head_dim: usize, base: f64) -> Result<(Vec<f64>, f64, f64)> {
+fn scaled(
+    mut settings: Settings,
+    head_dim: usize,
+    base: f64,
+    longest: usize,
+) -> Result<(Vec<f64>, f64, f64)> {
     let mut frequencies = plain(head_dim, base);
     let old_name: Option<String> = settings.optional("type")?;
     let kind = settings.optional("rope_type")?.or(old_name);
@@ -237,6 +271,41 @@ fn scaled(mut settings: Settings, head_dim: usize, base: f64) -> Result<(Vec<f64
             for (pair, frequency) in frequencies.iter_mut().enumerate() {
                 let keep = 1.0 - ((pair as f64 - first) / (last - first)).clamp(0.0, 1.0);
                 *frequency *= keep + (1.0 - keep) / factor;
+            }
+        }
+        // Tencent calls it dynamic, but this only changes the base.
+        Some("dynamic") if settings.has("alpha") => {
+            let alpha: f64 = settings.required("alpha")?;
+            let dim = head_dim as f64;
+            frequencies = plain(head_dim, base * alpha.powf(dim / (dim - 2.0)));
+            settings.only("factor", 1.0)?;
+            settings.ignore(&["beta_fast", "beta_slow", "mscale", "mscale_all_dim"]);
+        }
+        Some("longrope") => {
+            let context: f64 = settings.required("original_max_position_embeddings")?;
+            let factor = settings
+                .optional("factor")?
+                .unwrap_or(longest as f64 / context);
+            let default = match factor {
+                ..=1.0 => 1.0,
+                factor => (1.0 + factor.ln() / context.ln()).sqrt(),
+            };
+            scale = settings.optional("attention_factor")?.unwrap_or(default);
+            let long: Vec<f64> = settings.required("long_factor")?;
+            let short: Vec<f64> = settings.required("short_factor")?;
+            // Which factors apply depends on the length of the text. A cache cannot change
+            // from one to the other, so all texts get those for the longest ones.
+            let factors = if longest as f64 > context {
+                long
+            } else {
+                short
+            };
+            if factors.len() != frequencies.len() {
+                let message = "`long_factor` or `short_factor` does not fit the head size";
+                return Err(Error::Config(message.into()));
+            }
+            for (frequency, factor) in frequencies.iter_mut().zip(factors) {
+                *frequency /= factor;
             }
         }
         Some(other) => {

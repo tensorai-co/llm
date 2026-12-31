@@ -13,8 +13,23 @@ use crate::{
     config::Settings,
     decoder::{Layer, LayerCache, Mixer, Room, Step, Sum, times},
     layers::{Attention, StateSpace},
-    weights::Weights,
+    weights::{Names, Weights},
 };
+
+/// Parts of a layer in GGUF files and here
+const PARTS: &[(&str, &str)] = &[
+    ("ffn_norm", "pre_ff_layernorm.weight"),
+    ("ffn_gate", "feed_forward.gate_proj"),
+    ("ffn_up", "feed_forward.up_proj"),
+    ("ffn_down", "feed_forward.down_proj"),
+    ("ssm_in", "mamba.in_proj"),
+    ("ssm_conv1d", "mamba.conv1d"),
+    ("ssm_dt.bias", "mamba.dt_bias"),
+    ("ssm_a", "mamba.A_log"),
+    ("ssm_d", "mamba.D"),
+    ("ssm_norm", "mamba.norm"),
+    ("ssm_out", "mamba.out_proj"),
+];
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "falcon_h1",
@@ -27,6 +42,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/tiiuae/Falcon-H1-0.5B-Instruct/tree/8f2587ca06bff78d8fa1adfccbe8c24d5f86b368",
     ],
     build,
+    gguf: Some(Names {
+        arch: &["falcon-h1"],
+        parts: PARTS,
+        is_turned: false,
+    }),
     format: think,
 };
 
@@ -106,7 +126,10 @@ impl Layer for Falcon {
 }
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
-    let config = Config::read(settings, weights.device())?;
+    let mut config = Config::read(settings, weights.device())?;
+    if weights.is_gguf() {
+        config = config.without_factors();
+    }
     weights.rename(&[("model.norm.", "model.final_layernorm.")]);
     Decoder::build_layers(&config.sizes, weights, |_, name| {
         Ok(Box::new(Falcon::open(weights, name, &config)?))

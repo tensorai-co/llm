@@ -28,11 +28,15 @@ pub enum Error {
     Tokenizer(tokenizer::Error),
     /// A weight file is not valid.
     Safetensors(safetensors::Error),
+    /// A GGUF file is not valid.
+    Gguf(gguf::Error),
     /// An operation failed, for example because the device is out of memory.
     Nn(nn::Error),
-    /// The model could not be found or downloaded.
-    #[cfg(feature = "hf")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "hf")))]
+    /// There is no model with this name in the [list](crate::catalog).
+    Name(String),
+    /// The model with this name has to be downloaded first.
+    NotHere(String),
+    /// The model could not be downloaded.
     Hf(hf::Error),
 }
 
@@ -45,15 +49,18 @@ impl fmt::Display for Error {
             Self::Io { path, .. } => write!(f, "cannot read {}", path.display()),
             Self::Config(message) => write!(f, "config.json: {message}"),
             Self::Template(message) => write!(f, "chat template: {message}"),
-            Self::Settings(message)
+            Self::NotHere(name) => {
+                write!(f, "{name} is not on this computer. `llm::download` gets it")
+            }
+            Self::Name(message)
+            | Self::Settings(message)
             | Self::Weight(message)
             | Self::Input(message)
             | Self::Engine(message) => f.write_str(message),
             Self::Tokenizer(_) => f.write_str("cannot use the tokenizer"),
-            Self::Safetensors(_) => f.write_str("cannot read the weights"),
+            Self::Safetensors(_) | Self::Gguf(_) => f.write_str("cannot read the weights"),
             Self::Nn(_) => f.write_str("cannot run the model"),
-            #[cfg(feature = "hf")]
-            Self::Hf(_) => f.write_str("cannot get the model from Hugging Face"),
+            Self::Hf(_) => f.write_str("cannot get the model"),
         }
     }
 }
@@ -64,10 +71,12 @@ impl std::error::Error for Error {
             Self::Io { source, .. } => Some(source),
             Self::Tokenizer(source) => Some(source),
             Self::Safetensors(source) => Some(source),
+            Self::Gguf(source) => Some(source),
             Self::Nn(source) => Some(source),
-            #[cfg(feature = "hf")]
             Self::Hf(source) => Some(source),
-            Self::Config(_)
+            Self::Name(_)
+            | Self::NotHere(_)
+            | Self::Config(_)
             | Self::Settings(_)
             | Self::Weight(_)
             | Self::Input(_)
@@ -83,6 +92,12 @@ impl From<safetensors::Error> for Error {
     }
 }
 
+impl From<gguf::Error> for Error {
+    fn from(error: gguf::Error) -> Self {
+        Self::Gguf(error)
+    }
+}
+
 impl From<tokenizer::Error> for Error {
     fn from(error: tokenizer::Error) -> Self {
         Self::Tokenizer(error)
@@ -95,7 +110,6 @@ impl From<nn::Error> for Error {
     }
 }
 
-#[cfg(feature = "hf")]
 impl From<hf::Error> for Error {
     fn from(error: hf::Error) -> Self {
         Self::Hf(error)

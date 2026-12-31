@@ -1,44 +1,46 @@
 publisher: Thinking Machines
 accounts: [thinkingmachines]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Inkling-2-Mini
-    page: thinkingmachines/Inkling-2-Mini
+  - name: inkling2-mini:26b
     added: 2026-11-17
     type: inkling2_loop
     parameters: 26.4B
     context: 1048576
     experts: 128
-    weights: [NVFP4]
     support: planned
+    versions:
+      nvfp4: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
 
-  - name: Inkling-2-Small
-    page: thinkingmachines/Inkling-2-Small
+  - name: inkling2-small:594b
     added: 2026-11-04
     type: inkling2
     parameters: 594B
     context: 1048576
     experts: 384
-    weights: [NVFP4, MXFP8]
     support: planned
+    versions:
+      mxfp8: https://huggingface.co/thinkingmachines/Inkling-2-Small-MXFP8/tree/14f2cb29a5d0f4c1fda8f645fa339e936c2147a2
 
-  - name: Inkling-Small
-    page: thinkingmachines/Inkling-Small
+  - name: inkling-small:266b
     added: 2026-07-27
     type: inkling_mm_model
     parameters: 266B
     context: 1048576
     experts: 256
-    weights: [BF16, NVFP4]
     support: planned
+    versions:
+      bf16: https://huggingface.co/thinkingmachines/Inkling-Small/tree/8cc5877b44d343f88b92086aa1fb72897950f06a
+      q8_0: https://huggingface.co/unsloth/Inkling-Small-GGUF/blob/1a19ef82883cb7b9c581b93c30ea252dabbf658d/Q8_0/Inkling-Small-Q8_0-00001-of-00007.gguf
 
-  - name: Inkling
-    page: thinkingmachines/Inkling
+  - name: inkling:952b
     added: 2026-07-14
     type: inkling_mm_model
     parameters: 952B
     context: 1048576
     experts: 256
-    weights: [BF16, NVFP4]
     support: planned
+    versions:
+      bf16: https://huggingface.co/thinkingmachines/Inkling/tree/828496eeae4c243ff1a22f7f28ff83694f2f7bc9
+      q8_0: https://huggingface.co/unsloth/inkling-GGUF/blob/d3e9ffca48751dbe8b59dab5cfa364621257c682/Q8_0/inkling-GGUF-Q8_0-00001-of-00019.gguf

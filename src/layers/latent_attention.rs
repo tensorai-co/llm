@@ -72,11 +72,20 @@ impl LatentAttention {
         };
         let second = (name("kv_a_proj_with_mqa"), compressed + turning);
         let both = heads * (still + value);
+        let keys_values = if weights.is_gguf() {
+            // There, the first of two weights has its last dimensions the other way round.
+            let keys = weights.tensor(&name("k_b_proj.weight"), &[heads, compressed, still])?;
+            let values = weights.tensor(&name("v_b_proj.weight"), &[heads, value, compressed])?;
+            let weight = cat(&[&keys.transpose(1, 2)?, &values], 1)?;
+            Linear::new(weight.reshape([both, compressed])?, None)
+        } else {
+            weights.linear(&name("kv_b_proj"), both, compressed, false)?
+        };
         Ok(Self {
             input: weights.joined(&[first, second], hidden, false)?,
             queries,
             norm: weights.rms_norm(&name("kv_a_layernorm"), compressed, norm)?,
-            keys_values: weights.linear(&name("kv_b_proj"), both, compressed, false)?,
+            keys_values,
             output: weights.linear(&name("o_proj"), hidden, heads * value, false)?,
             device: weights.device().clone(),
             dtype: weights.dtype(),

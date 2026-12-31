@@ -1,46 +1,54 @@
 publisher: Arcee
 accounts: [arcee-ai]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Trinity-Large
-    page: arcee-ai/Trinity-Large-Thinking
+  - name: trinity-large-thinking:399b
     added: 2026-04-01
     type: afmoe
     parameters: 399B
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
-    weights: [BF16, NVFP4, INT4, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/arcee-ai/Trinity-Large-Thinking/tree/6d0ca02131d134c9a94d8964ed57b6d088e9e655
+      q8_0: https://huggingface.co/arcee-ai/Trinity-Large-Thinking-GGUF/blob/352ed5f50f0148466e596950c29aecb51bed4cb3/Trinity-Large-Thinking-Q8_0/Trinity-Large-Thinking-Q8_0-00001-of-00011.gguf
+      q4_k_m: https://huggingface.co/arcee-ai/Trinity-Large-Thinking-GGUF/blob/352ed5f50f0148466e596950c29aecb51bed4cb3/Trinity-Large-Thinking-Q4_K_M/Trinity-Large-Thinking-Q4_K_M-00001-of-00007.gguf
 
-  - name: Trinity-Nano
-    page: arcee-ai/Trinity-Nano-Preview
+  - name: trinity-nano-preview:6.1b
     added: 2025-12-01
     type: afmoe
     parameters: 6.12B
     context: 131072
     experts: 128
     layers: [full_attention, sliding_attention]
-    weights: [BF16, NVFP4, INT4, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/arcee-ai/Trinity-Nano-Preview/tree/e2ef4a3bebfb265283736454a24c8fb07cd30e75
+      q8_0: https://huggingface.co/arcee-ai/Trinity-Nano-Preview-GGUF/blob/2aa08593b79242d224da0215fb36924dcc0f87ea/Trinity-Nano-Preview-Q8_0.gguf
+      q4_k_m: https://huggingface.co/arcee-ai/Trinity-Nano-Preview-GGUF/blob/2aa08593b79242d224da0215fb36924dcc0f87ea/Trinity-Nano-Preview-Q4_K_M.gguf
 
-  - name: Trinity-Mini
-    page: arcee-ai/Trinity-Mini
+  - name: trinity-mini:26b
     added: 2025-12-01
     type: afmoe
     parameters: 26.1B
     context: 131072
     experts: 128
     layers: [full_attention, sliding_attention]
-    weights: [BF16, NVFP4, INT4, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/arcee-ai/Trinity-Mini/tree/e7fa016763d03089ab547c9ee19044980073669b
+      q8_0: https://huggingface.co/arcee-ai/Trinity-Mini-GGUF/blob/a11737ef4b6f89d958d3f6ab670a9aa26e4b8ad7/Trinity-Mini-Q8_0.gguf
+      q4_k_m: https://huggingface.co/arcee-ai/Trinity-Mini-GGUF/blob/a11737ef4b6f89d958d3f6ab670a9aa26e4b8ad7/Trinity-Mini-Q4_K_M.gguf
 
-  - name: AFM-4.5B
-    page: arcee-ai/AFM-4.5B
+  - name: afm:4.5b
     added: 2025-07-29
     type: arcee
     parameters: 4.62B
     context: 65536
-    weights: [BF16, GGUF]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/arcee-ai/AFM-4.5B/tree/e84d19711eca5817c1608cb344d931bf05c966dd
+      q8_0: https://huggingface.co/arcee-ai/AFM-4.5B-GGUF/blob/741fded55739927f94be7934a174c2bcfc751969/AFM-4.5B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/arcee-ai/AFM-4.5B-GGUF/blob/741fded55739927f94be7934a174c2bcfc751969/AFM-4.5B-Q4_K_M.gguf

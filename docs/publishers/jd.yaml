@@ -1,14 +1,15 @@
 publisher: JD
 accounts: [jdopensource]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: JoyAI-LLM-Flash
-    page: jdopensource/JoyAI-LLM-Flash
+  - name: joyai-llm-flash:49b
     added: 2026-02-14
     type: joyai_llm_flash
     parameters: 49.3B
     context: 131072
     experts: 256
-    weights: [BF16, INT8, GGUF, INT4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/jdopensource/JoyAI-LLM-Flash/tree/8d31d53f43de15f3bd5e34fea03bd8e186611fc8
+      fp8: https://huggingface.co/jdopensource/JoyAI-LLM-Flash-FP8/tree/b8fbd0987c0b9ef6a7e9bdaeabe219d0bfd3907b

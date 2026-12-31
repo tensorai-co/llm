@@ -1,84 +1,88 @@
 publisher: MiniMax
 accounts: [MiniMaxAI]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: MiniMax-M3.1-Flash
-    page: MiniMaxAI/MiniMax-M3.1-Flash
+  - name: minimax-m3.1-flash:220b
     added: 2026-10-17
     type: minimax_m3_vl
     parameters: 220B
     context: 1048576
     experts: 128
-    weights: [MXFP8]
     support: planned
+    versions:
+      mxfp8: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/tree/ce7f4df87d2e05262f5775f373dac4772f134041
 
-  - name: MiniMax-M3
-    page: MiniMaxAI/MiniMax-M3
+  - name: minimax-m3:427b
     added: 2026-06-02
     type: minimax_m3_vl
     parameters: 427B
     context: 1048576
     experts: 128
-    weights: [BF16, MXFP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/MiniMaxAI/MiniMax-M3/tree/8f11016727d9e05be3ca12d45ce8ad88ccb2bafe
+      q8_0: https://huggingface.co/unsloth/MiniMax-M3-GGUF/blob/abdce34b5ab2e7dd9260130415c01a1f25561210/Q8_0/MiniMax-M3-Q8_0-00001-of-00011.gguf
 
-  - name: MiniMax-M2.7
-    page: MiniMaxAI/MiniMax-M2.7
+  - name: minimax-m2.7:229b
     added: 2026-04-09
     type: minimax_m2
     parameters: 229B
     context: 204800
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2.7/tree/0a6536713b0b03f3be97494e5cf8d22f668a3164
 
-  - name: MiniMax-M2.5
-    page: MiniMaxAI/MiniMax-M2.5
+  - name: minimax-m2.5:229b
     added: 2026-02-12
     type: minimax_m2
     parameters: 229B
     context: 196608
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2.5/tree/36f171c15db66576b4b40a4011eb77fe9ac770c2
+      q4_k_m: https://huggingface.co/unsloth/MiniMax-M2.5-GGUF/blob/7c50dca0e5592483ad308ecffc876aecac725660/Q4_K_M/MiniMax-M2.5-Q4_K_M-00001-of-00004.gguf
 
-  - name: MiniMax-M2.1
-    page: MiniMaxAI/MiniMax-M2.1
+  - name: minimax-m2.1:229b
     added: 2025-12-20
     type: minimax_m2
     parameters: 229B
     context: 196608
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2.1/tree/369ab97103ad5fa93f79081d1733529520d408fa
+      q4_k_m: https://huggingface.co/unsloth/MiniMax-M2.1-GGUF/blob/8ffdd68efe5bc49af9e6c5c939d2e0331d17804b/Q4_K_M/MiniMax-M2.1-Q4_K_M-00001-of-00003.gguf
 
-  - name: MiniMax-M2
-    page: MiniMaxAI/MiniMax-M2
+  - name: minimax-m2:229b
     added: 2025-10-22
     type: minimax_m2
     parameters: 229B
     context: 196608
     experts: 256
-    weights: [FP8]
     support: planned
+    versions:
+      fp8: https://huggingface.co/MiniMaxAI/MiniMax-M2/tree/2a6104622dd83ee7e424e7d218736021a56745bd
+      q4_k_m: https://huggingface.co/unsloth/MiniMax-M2-GGUF/blob/06e952eab9e8e136847e9df067a0032582696778/Q4_K_M/MiniMax-M2-Q4_K_M-00001-of-00003.gguf
 
-  - name: MiniMax-M1-80k
-    page: MiniMaxAI/MiniMax-M1-80k
+  - name: minimax-m1-80k:456b
     added: 2025-06-13
     type: minimax_m1
     parameters: 456B
     context: 10240000
     experts: 32
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/MiniMaxAI/MiniMax-M1-80k/tree/8d1494b1a260e22040d5b9b2eb332eb44500b34d
 
-  - name: MiniMax-Text-01
-    page: MiniMaxAI/MiniMax-Text-01
+  - name: minimax-text01:456b
     added: 2025-01-12
     type: minimax_text_01
     parameters: 456B
     context: 10240000
     experts: 32
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/MiniMaxAI/MiniMax-Text-01/tree/a7351bf2bee0e1253919d349f1ad304e6dac13e9

@@ -1,69 +1,74 @@
 publisher: Microsoft
 accounts: [microsoft]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Aion-1.0-Instruct-2.3B
-    page: microsoft/Aion-1.0-Instruct-2.3B
+  - name: aion1.0:2.3b
     added: 2026-11-18
     type: aion_instruct
     parameters: 2.29B
     context: 32768
     layers: [full_attention, sliding_attention]
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/tree/f0323e118c5b811e53e48601a887d40d00e4acf9
 
-  - name: Phi-tiny-MoE
-    page: microsoft/Phi-tiny-MoE-instruct
+  - name: phi-tiny-moe:3.8b
     added: 2025-06-23
     type: phimoe
     parameters: 3.76B
     context: 4096
     experts: 16
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/microsoft/Phi-tiny-MoE-instruct/tree/2fe50e88d0e2a5a132563815686ea0dcc8e252b5
 
-  - name: Phi-mini-MoE
-    page: microsoft/Phi-mini-MoE-instruct
+  - name: phi-mini-moe:7.7b
     added: 2025-06-23
     type: phimoe
     parameters: 7.65B
     context: 4096
     experts: 16
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/microsoft/Phi-mini-MoE-instruct/tree/f620b32c0d3e8f7e76f57ccdaa88e0df8bc8bfcd
 
-  - name: Phi-4-mini-flash-reasoning
-    page: microsoft/Phi-4-mini-flash-reasoning
+  - name: phi4-mini-flash-reasoning:3.9b
     added: 2025-06-19
     type: phi4flash
     parameters: 3.85B
     context: 262144
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/microsoft/Phi-4-mini-flash-reasoning/tree/1dff8163d28ec880ca2411c474ddc0a927792810
 
-  - name: bitnet-b1.58-2B-4T
-    page: microsoft/bitnet-b1.58-2B-4T
+  - name: bitnet-b1.58:2b
     added: 2025-04-15
     type: bitnet
+    parameters: 2.41B
     context: 4096
-    weights: [BitNet, GGUF]
     support: planned
+    versions:
+      bitnet: https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/tree/04c3b9ad9361b824064a1f25ea60a8be9599b127
 
-  - name: Phi-4-reasoning
-    page: microsoft/Phi-4-reasoning
+  - name: phi4-reasoning:15b
     added: 2025-04-09
     type: phi3
     parameters: 14.7B
     context: 32768
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/microsoft/Phi-4-reasoning/tree/1de18ec97600877ce63dbf60c73b998da99f0195
+      q8_0: https://huggingface.co/unsloth/Phi-4-reasoning-GGUF/blob/4c494568ce4da7215fc0318e624210000c0b9604/phi-4-reasoning-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Phi-4-reasoning-GGUF/blob/4c494568ce4da7215fc0318e624210000c0b9604/phi-4-reasoning-Q4_K_M.gguf
 
-  - name: Phi-4-mini
-    page: microsoft/Phi-4-mini-instruct
+  - name: phi4-mini:3.8b
     added: 2025-02-19
     type: phi3
     parameters: 3.84B
     context: 131072
-    weights: [BF16]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/microsoft/Phi-4-mini-instruct/tree/cfbefacb99257ffa30c83adab238a50856ac3083
+      q8_0: https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/blob/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct.Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/blob/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct-Q4_K_M.gguf

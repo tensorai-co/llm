@@ -1,6 +1,6 @@
 //! Measures how fast an engine is with many requests.
 //!
-//! `cargo run --release --features cuda,fetch --example speed -- <folder>`
+//! `cargo run --release --features cuda,fetch --example speed -- qwen3.5:4b`
 
 use std::time::Instant;
 
@@ -15,9 +15,9 @@ const LOADS: [(usize, usize, usize); 4] = [
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let folder = std::env::args_os().nth(1).ok_or("which folder?")?;
+    let name = std::env::args().nth(1).ok_or("which model?")?;
     let start = Instant::now();
-    let engine = Engine::start(Decoder::open(folder)?)?;
+    let engine = Engine::start(Decoder::open(&name)?)?;
     let room = engine.cache_tokens();
     println!(
         "ready after {:.1?}, room for {room} tokens and {} requests at once",

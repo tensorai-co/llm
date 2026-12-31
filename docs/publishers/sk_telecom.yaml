@@ -1,42 +1,42 @@
 publisher: SK Telecom
 accounts: [skt]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: A.X-K2
-    page: skt/A.X-K2
+  - name: a.x-k2:692b
     added: 2026-07-28
     type: axk2
     parameters: 692B
     context: 262144
     experts: 256
-    weights: [FP8, GGUF, NVFP4]
     support: planned
+    versions:
+      fp8: https://huggingface.co/skt/A.X-K2/tree/52db6630c21d47cee9abdf126d121d4d3abefb33
 
-  - name: A.X-K1
-    page: skt/A.X-K1
+  - name: a.x-k1:519b
     added: 2025-12-29
     type: axk1
     parameters: 519B
     context: 131072
     experts: 192
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/skt/A.X-K1/tree/de35cff14d27295fd58f81d6876547e540177ad3
 
-  - name: A.X-3.1
-    page: skt/A.X-3.1
+  - name: a.x3.1:35b
     added: 2025-07-23
     type: llama
     parameters: 34.7B
     context: 32768
-    weights: [BF16]
     support: untested
+    versions:
+      bf16: https://huggingface.co/skt/A.X-3.1/tree/1d994491339bc7087a7735796bb1dda40c2b0826
 
-  - name: A.X-3.1-Light
-    page: skt/A.X-3.1-Light
+  - name: a.x3.1-light:7.3b
     added: 2025-07-10
     type: llama
     parameters: 7.26B
     context: 32768
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/skt/A.X-3.1-Light/tree/9b41bb2406472634d8812c0b8931fa40fa9a6c3a

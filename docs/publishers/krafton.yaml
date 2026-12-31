@@ -1,23 +1,26 @@
 publisher: KRAFTON
 accounts: [KRAFTON]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Raon-1-mini
-    page: KRAFTON/Raon-1-mini
+  - name: raon1-mini:29b
     added: 2026-11-24
     type: raon1_mini
     parameters: 28.8B
     context: 262144
     experts: 128
-    weights: [MXFP8, GGUF, NVFP4]
     support: planned
+    versions:
+      mxfp8: https://huggingface.co/KRAFTON/Raon-1-mini/tree/cbb5887d8e04eb8f24b587f23e4947abb8f9bb9c
+      q4_k_m: https://huggingface.co/KRAFTON/Raon-1-mini-gguf/blob/ff44f2890c82a1e6090bce0a54804edc8b0a47cb/raon-1-mini-Q4_K_M.gguf
 
-  - name: Raon-1-nano
-    page: KRAFTON/Raon-1-nano
+  - name: raon1-nano:3.5b
     added: 2026-10-29
     type: raon1_nano
     parameters: 3.53B
     context: 262144
-    weights: [BF16, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/KRAFTON/Raon-1-nano/tree/b2ad9e4ba2e3462e903b9b60cb2068c5ecd63bbb
+      q8_0: https://huggingface.co/KRAFTON/Raon-1-nano-gguf/blob/680b8f82004a5de0a0726c8611739baeb20bea3a/raon-1-nano-Q8_0.gguf
+      q4_k_m: https://huggingface.co/KRAFTON/Raon-1-nano-gguf/blob/680b8f82004a5de0a0726c8611739baeb20bea3a/raon-1-nano-Q4_K_M.gguf

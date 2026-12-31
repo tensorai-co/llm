@@ -1,102 +1,111 @@
 publisher: Tencent
 accounts: [tencent]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Hy4.1-flash
-    page: tencent/Hy4.1-flash
+  - name: hy4.1-flash:220b
     added: 2026-12-22
     type: hy_v4_flash
     parameters: 220B
     context: 1048576
     experts: 512
     layers: [deepseek_sparse_attention, sliding_attention]
-    weights: [BF16, INT4]
     support: planned
+    versions:
+      bf16: https://huggingface.co/tencent/Hy4.1-flash/tree/e08355106a4203e212bc512c809912a28d2509ff
 
-  - name: Hy4-flash
-    page: tencent/Hy4-flash
+  - name: hy4-flash:220b
     added: 2026-11-17
     type: hy_v4_flash
     parameters: 220B
     context: 1048576
     experts: 512
     layers: [deepseek_sparse_attention, sliding_attention]
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/tencent/Hy4-flash/tree/2c4299ecfbd53930f020d0ce4068d6682bf6e41d
+      fp8: https://huggingface.co/tencent/Hy4-flash-FP8/tree/c658d020bd502f2d388328caf73dbda42668de54
 
-  - name: Hy4
-    page: tencent/Hy4
+  - name: hy4:774b
     added: 2026-10-29
     type: hy_v4
     parameters: 774B
     context: 1048576
     experts: 256
     layers: [deepseek_sparse_attention]
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/tencent/Hy4/tree/d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d
+      fp8: https://huggingface.co/tencent/Hy4-FP8/tree/78037597c0ed338334957bd94f881f6853cf5dc5
 
-  - name: Hy3
-    page: tencent/Hy3
+  - name: hy3:299b
     added: 2026-07-02
     type: hy_v3
     parameters: 299B
     context: 262144
     experts: 192
-    weights: [BF16, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/tencent/Hy3/tree/a960ebc3da325ba167f069f76c41eb62c9280d22
+      fp8: https://huggingface.co/tencent/Hy3-FP8/tree/ecc1d8e194e093f33177f2f0ef7ce8f397b2d68b
 
-  - name: Youtu-LLM-2B
-    page: tencent/Youtu-LLM-2B
+  - name: youtu-llm:2b
     added: 2025-12-31
     type: youtu
     parameters: 1.96B
     context: 131072
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/tencent/Youtu-LLM-2B/tree/d69af0fc88814aafe7528eda55b63283c7790931
 
-  - name: Hunyuan-7B
-    page: tencent/Hunyuan-7B-Instruct
+  - name: hunyuan:7b
     added: 2025-07-30
     type: hunyuan_v1_dense
     parameters: 7.5B
     context: 32768
-    weights: [BF16, AWQ, GPTQ, FP8]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/tencent/Hunyuan-7B-Instruct/tree/6fd6ecb05e76589bc43b79f49e3619445c6b4593
+      fp8: https://huggingface.co/tencent/Hunyuan-7B-Instruct-FP8/tree/812f642094151c8d7ce8812cff98e01c39586172
 
-  - name: Hunyuan-4B
-    page: tencent/Hunyuan-4B-Instruct
+  - name: hunyuan:4b
     added: 2025-07-30
     type: hunyuan_v1_dense
     parameters: 4.22B
     context: 262144
-    weights: [BF16, AWQ, GPTQ, FP8]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/tencent/Hunyuan-4B-Instruct/tree/167d1128f3f49ab2b644afe494428526309f12cb
+      fp8: https://huggingface.co/tencent/Hunyuan-4B-Instruct-FP8/tree/6a0dc63464084dacf7604af64f66933da8149bad
 
-  - name: Hunyuan-1.8B
-    page: tencent/Hunyuan-1.8B-Instruct
+  - name: hunyuan:1.8b
     added: 2025-07-30
     type: hunyuan_v1_dense
     parameters: 1.79B
     context: 262144
-    weights: [BF16, AWQ, GPTQ, FP8]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/tencent/Hunyuan-1.8B-Instruct/tree/de940610ab5d45b4fedbd37e08444d0dc502837c
+      fp8: https://huggingface.co/tencent/Hunyuan-1.8B-Instruct-FP8/tree/b5ee80f9b3dbb471af578b0573b21359a65933eb
 
-  - name: Hunyuan-0.5B
-    page: tencent/Hunyuan-0.5B-Instruct
+  - name: hunyuan:0.5b
     added: 2025-07-30
     type: hunyuan_v1_dense
     parameters: 539M
     context: 262144
-    weights: [BF16, AWQ, GPTQ, FP8]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/tencent/Hunyuan-0.5B-Instruct/tree/2359fb220c010e9d6d62c62d466f0eda179c2cf3
+      fp8: https://huggingface.co/tencent/Hunyuan-0.5B-Instruct-FP8/tree/5735d418a5cea3ba75ac9e92ff22325f9fc3cb80
 
-  - name: Hunyuan-A13B
-    page: tencent/Hunyuan-A13B-Instruct
+  - name: hunyuan:80b
     added: 2025-06-25
     type: hunyuan_v1_moe
     parameters: 80.4B
     context: 32768
     experts: 64
-    weights: [BF16, GGUF, FP8, GPTQ]
     support: planned
+    versions:
+      bf16: https://huggingface.co/tencent/Hunyuan-A13B-Instruct/tree/290ddb9a56ed23c2c83a1c8081533e58925df952
+      fp8: https://huggingface.co/tencent/Hunyuan-A13B-Instruct-FP8/tree/b56026567708b2b41e62c5d595c6f10a51640820
+      q4_k_m: https://huggingface.co/tencent/Hunyuan-A13B-Instruct-GGUF/blob/fab91edee31364882a57e601f4b16f12956a2418/Hunyuan-A13B-Instruct-Q4_K_M.gguf

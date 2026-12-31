@@ -1,32 +1,36 @@
 publisher: ByteDance
 accounts: [ByteDance-Seed]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Seed-OSS-36B
-    page: ByteDance-Seed/Seed-OSS-36B-Instruct
+  - name: seed-oss:36b
     added: 2025-08-20
     type: seed_oss
     parameters: 36.2B
     context: 524288
-    weights: [BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct/tree/811c816cef800da6502fd2d8c6e2f133a62d8e91
+      q8_0: https://huggingface.co/unsloth/Seed-OSS-36B-Instruct-GGUF/blob/6403aa019fffb2d698433e3aed271d8962e28a58/Seed-OSS-36B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Seed-OSS-36B-Instruct-GGUF/blob/6403aa019fffb2d698433e3aed271d8962e28a58/Seed-OSS-36B-Instruct-Q4_K_M.gguf
 
-  - name: Seed-Coder-8B
-    page: ByteDance-Seed/Seed-Coder-8B-Instruct
+  - name: seed-coder:8b
     added: 2025-04-27
     type: llama
     parameters: 8.25B
     context: 32768
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct/tree/1c5af72afa21c22c9272a0b60a3a404195e88fcd
+      q8_0: https://huggingface.co/unsloth/Seed-Coder-8B-Instruct-GGUF/blob/d94c768a507fc138c3b792b7a65a4db8938a0f15/Seed-Coder-8B-Instruct-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Seed-Coder-8B-Instruct-GGUF/blob/d94c768a507fc138c3b792b7a65a4db8938a0f15/Seed-Coder-8B-Instruct-Q4_K_M.gguf
 
-  - name: academic-ds-9B
-    page: ByteDance-Seed/academic-ds-9B
+  - name: academic-ds:9b
     added: 2025-04-09
     type: deepseek_v3
     parameters: 9.37B
     context: 8192
     experts: 64
-    weights: [BF16]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ByteDance-Seed/academic-ds-9B/tree/2a205727f616995ad4aba57806f8e2d0d2f28743

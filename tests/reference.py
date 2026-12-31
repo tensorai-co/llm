@@ -18,20 +18,26 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import load_file, save_file
 from transformers import (
+    ApertusConfig,
+    ArceeConfig,
     AutoConfig,
     AutoModelForCausalLM,
     AutoTokenizer,
     DeepseekV3Config,
+    Ernie4_5Config,
+    Exaone4Config,
     FalconH1Config,
     FlexOlmoConfig,
     FineGrainedFP8Config,
     Gemma4TextConfig,
     Gemma4UnifiedTextConfig,
+    Glm4Config,
     GptOssConfig,
     GraniteConfig,
     GraniteMoeHybridConfig,
     GraniteMoeSWAConfig,
     GraniteSWAConfig,
+    HunYuanDenseV1Config,
     Lfm2Config,
     Lfm2MoeConfig,
     Lfm3Config,
@@ -44,12 +50,14 @@ from transformers import (
     Olmo3Config,
     OlmoeConfig,
     OlmoHybridConfig,
+    Phi3Config,
     Qwen2Config,
     Qwen3_5MoeTextConfig,
     Qwen3_5TextConfig,
     Qwen3Config,
     Qwen3MoeConfig,
     Qwen3NextConfig,
+    SmolLM3Config,
 )
 from transformers.integrations.mxfp4 import convert_moe_packed_tensors
 from transformers.models.falcon_h1.modeling_falcon_h1 import compute_mup_vector
@@ -332,8 +340,45 @@ def ai2_names(weights):
     return weights, new, None
 
 
+def tencent_names(weights):
+    """One scale for each layer, as Tencent stores it."""
+    weights, plain, _ = fp8_whole(weights)
+    new = {}
+    for name, weight in plain.items():
+        name = name.replace("weight_scale_inv", "weight_scale")
+        name = name.replace("activation_scale", "input_scale")
+        new[name] = weight.reshape(1) if name.endswith("_scale") else weight
+    settings = compressed({"strategy": "tensor"})
+    settings["format"] = "naive-quantized"
+    for name in "sparsity_config", "transform_config", "version", "ignore":
+        del settings[name]
+    settings |= {"ignored_layers": ["lm_head"], "kv_cache_scheme": None}
+    group = settings["config_groups"]["group_0"]
+    del group["format"], group["weights"]["symmetric"]
+    return weights, new, settings
+
+
 # The settings, and how the files differ from what Transformers would write
 TINY = {
+    "apertus": (
+        ApertusConfig(**SIZES, pad_token_id=None),
+        None,
+    ),
+    "arcee": (
+        ArceeConfig(
+            **SIZES,
+            rope_parameters={
+                "rope_type": "yarn",
+                "rope_theta": 10000.0,
+                "factor": 4.0,
+                "original_max_position_embeddings": 32,
+                "beta_fast": 32.0,
+                "beta_slow": 1.0,
+                "mscale": 1.0,
+            },
+        ),
+        None,
+    ),
     "deepseek_v3": (
         DeepseekV3Config(
             **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
@@ -363,6 +408,8 @@ TINY = {
         ),
         lambda weights: fp8(weights, "_proj"),
     ),
+    "ernie4_5": (Ernie4_5Config(**SIZES), None),
+    "exaone4": (Exaone4Config(**SIZES | WINDOW, pad_token_id=None), None),
     "falcon_h1": (
         FalconH1Config(
             **SIZES,
@@ -412,6 +459,19 @@ TINY = {
         ),
         nested_gemma,
     ),
+    "glm4": (
+        Glm4Config(
+            **SIZES,
+            attention_bias=True,
+            pad_token_id=None,
+            rope_parameters={
+                "rope_type": "default",
+                "rope_theta": 10000.0,
+                "partial_rotary_factor": 0.5,
+            },
+        ),
+        None,
+    ),
     "gpt_oss": (
         GptOssConfig(
             **SIZES
@@ -455,6 +515,18 @@ TINY = {
             mamba_expand=2,
         ),
         granite_names,
+    ),
+    "hunyuan_v1_dense": (
+        HunYuanDenseV1Config(
+            **SIZES,
+            rope_parameters={
+                "rope_type": "dynamic",
+                "rope_theta": 10000.0,
+                "alpha": 1000.0,
+                "factor": 1.0,
+            },
+        ),
+        tencent_names,
     ),
     "lfm2": (
         Lfm2Config(
@@ -579,6 +651,22 @@ TINY = {
         OlmoeConfig(**AI2 | EXPERTS, num_experts=6),
         None,
     ),
+    "phi3": (
+        Phi3Config(
+            **without(SIZES, "head_dim"),
+            pad_token_id=None,
+            original_max_position_embeddings=16,
+            rope_parameters={
+                "rope_type": "longrope",
+                "rope_theta": 10000.0,
+                "partial_rotary_factor": 0.75,
+                "original_max_position_embeddings": 16,
+                "long_factor": [1.0, 1.5, 3.0],
+                "short_factor": [1.0, 1.1, 1.2],
+            },
+        ),
+        None,
+    ),
     "qwen2": (Qwen2Config(**without(SIZES, "head_dim")), None),
     "qwen3": (Qwen3Config(**SIZES), None),
     "qwen3_5": (Qwen3_5TextConfig(**SIZES | LINEAR), nested),
@@ -594,6 +682,13 @@ TINY = {
             norm_topk_prob=True,
         ),
         fp8,
+    ),
+    "smollm3": (
+        SmolLM3Config(
+            **without(SIZES, "head_dim") | dict(num_hidden_layers=4),
+            pad_token_id=None,
+        ),
+        None,
     ),
 }
 

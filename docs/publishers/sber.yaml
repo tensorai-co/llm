@@ -1,54 +1,64 @@
 publisher: Sber
 accounts: [ai-sage]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: GigaChat4-708B-A41B
-    page: ai-sage/GigaChat4-708B-A41B
+  - name: gigachat4:708b
     added: 2026-11-20
     type: gigachat4
     parameters: 710B
     context: 1048576
     experts: 256
-    weights: [FP8, GGUF, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-bf16/tree/886d5f3827f3858155af5663bac10fa58417e5a7
+      fp8: https://huggingface.co/ai-sage/GigaChat4-708B-A41B/tree/4606462222c96128c055763cebb5285a99c8f0e2
+      q4_k_m: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-GGUF/blob/e2b2e0dffd6a9dfe5a0c012441bb64f91eb0b650/GigaChat4-708B-A41B-Q4_K_M/GigaChat4-708B-A41B-Q4_K_M-00001-of-00009.gguf
 
-  - name: GigaChat4-37B-A4B
-    page: ai-sage/GigaChat4-37B-A4B
+  - name: gigachat4:37b
     added: 2026-11-20
     type: gigachat4
     parameters: 38.3B
     context: 1048576
     experts: 192
-    weights: [FP8, GGUF, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai-sage/GigaChat4-37B-A4B-bf16/tree/1d0e8225215d3f23b889c3140a1cd0b1ddb52003
+      fp8: https://huggingface.co/ai-sage/GigaChat4-37B-A4B/tree/1b4ca599016ae8171b67e288811146219c93eea7
+      q4_k_m: https://huggingface.co/ai-sage/GigaChat4-37B-A4B-GGUF/blob/833bd9ec0f37a08bb16f142a915092cc27f8df72/GigaChat4-37B-A4B-Q4_K_M/GigaChat4-37B-A4B-Q4_K_M.gguf
 
-  - name: GigaChat3.5-432B-A28B
-    page: ai-sage/GigaChat3.5-432B-A28B
+  - name: gigachat3.5:432b
     added: 2026-07-05
     type: gigachat3_5
     parameters: 434B
     context: 262144
     experts: 256
-    weights: [FP8, GGUF, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/ai-sage/GigaChat3.5-432B-A28B-bf16/tree/f007703149825d1fe859cc0c51e29c7b6301a7e4
+      fp8: https://huggingface.co/ai-sage/GigaChat3.5-432B-A28B/tree/d10dcaeccb04ca3186fdfa3bb3874b4474e6b41b
+      q4_k_m: https://huggingface.co/ai-sage/GigaChat3.5-432B-A28B-GGUF/blob/4ab92df4a2aa095099cd01dd1a65263f67f08729/GigaChat3.5-432B-A28B-Q4_K_M/GigaChat3.5-432B-A28B-Q4_K_M-00001-of-00006.gguf
 
-  - name: GigaChat3.1-702B-A36B
-    page: ai-sage/GigaChat3.1-702B-A36B-bf16
+  - name: gigachat3.1:702b
     added: 2026-03-21
     type: deepseek_v3
     parameters: 715B
     context: 262144
     experts: 256
-    weights: [BF16, GGUF, FP8]
     support: untested
+    versions:
+      bf16: https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-bf16/tree/39c64e29a521c9feb29001d9134f551d160e0820
+      fp8: https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B/tree/50bb0c401d86395c45e0ac79bb1f3d751eadefa6
+      q4_k_m: https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-GGUF/blob/da1ffd776aa84fb1422feba51dbbe8795bf857cd/GigaChat3.1-702B-A36B-q4_K_M/GigaChat3.1-702B-A36B-q4_K_M-00001-of-00009.gguf
 
-  - name: GigaChat3.1-10B-A1.8B
-    page: ai-sage/GigaChat3.1-10B-A1.8B-bf16
+  - name: gigachat3.1:10b
     added: 2026-03-21
     type: deepseek_v3
     parameters: 11.5B
     context: 262144
     experts: 64
-    weights: [BF16, GGUF, FP8]
     support: compared
+    versions:
+      bf16: https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-bf16/tree/189fff27a1dee68473960c3d5bca53e0e07a3191
+      fp8: https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B/tree/99ef74e635fb6bf2509ff52760818ea10e8f72c8
+      q4_k_m: https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-GGUF/blob/97045b260251cfa86f5ad25638fa2dd074153446/GigaChat3.1-10B-A1.8B-q4_K_M.gguf

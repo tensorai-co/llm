@@ -9,5 +9,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
         "https://huggingface.co/allenai/Olmo-Hybrid-Instruct-SFT-7B/tree/15ec262d91de5a2729e445a1c190c17573239a8a",
     ],
     build: olmo2::build,
+    gguf: None,
     format: think,
 };

@@ -1,83 +1,98 @@
 publisher: LG
 accounts: [LGAI-EXAONE]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: K-EXAONE-2.0-750B-A37B
-    page: LGAI-EXAONE/K-EXAONE-2.0-750B-A37B
+  - name: k-exaone2.0:750b
     added: 2026-07-29
     type: exaone_moe
     parameters: 749B
     context: 262144
     experts: 256
     layers: [full_attention, sliding_attention]
-    weights: [BF16, NVFP4, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/K-EXAONE-2.0-750B-A37B/tree/fec0c8dd25fdd20ffd09869d5af5277966d5523d
+      fp8: https://huggingface.co/LGAI-EXAONE/K-EXAONE-2.0-750B-A37B-FP8/tree/b219707595c1330a95964abf9a06e38dae2f062c
 
-  - name: EXAONE-4.5-33B
-    page: LGAI-EXAONE/EXAONE-4.5-33B
+  - name: exaone4.5:33b
     added: 2026-04-04
     type: exaone4_5
     parameters: 34.4B
     context: 262144
     layers: [full_attention, sliding_attention]
-    weights: [BF16, AWQ, GGUF, FP8]
     support: planned
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B/tree/570aa4b15a4f45ba1133072b45f50198f6e3b4fd
+      fp8: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B-FP8/tree/69570ad5d9a5159816ef267f2f4d37e36447f1be
+      q4_k_m: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B-GGUF/blob/0e969634ef24db05151b435970297a6dee634b7e/EXAONE-4.5-33B-Q4_K_M.gguf
 
-  - name: K-EXAONE-236B-A23B
-    page: LGAI-EXAONE/K-EXAONE-236B-A23B
+  - name: k-exaone:236b
     added: 2025-12-26
     type: exaone_moe
     parameters: 237B
     context: 262144
     experts: 128
     layers: [full_attention, sliding_attention]
-    weights: [BF16, FP8, GGUF]
     support: planned
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/K-EXAONE-236B-A23B/tree/61e6d578eb102b578e5704e2916ac841df9eca0a
+      fp8: https://huggingface.co/LGAI-EXAONE/K-EXAONE-236B-A23B-FP8/tree/44bfd0e008e214d54b44d21665a8958d0359b017
+      q4_k_m: https://huggingface.co/LGAI-EXAONE/K-EXAONE-236B-A23B-GGUF/blob/5bd0394e4f42c00df63e207b9c434387523a6b77/K-EXAONE-236B-A23B-Q4_K_M.gguf
 
-  - name: EXAONE-4.0-32B
-    page: LGAI-EXAONE/EXAONE-4.0-32B
+  - name: exaone4.0:32b
     added: 2025-07-11
     type: exaone4
     parameters: 32B
     context: 131072
     layers: [full_attention, sliding_attention]
-    weights: [BF16, GGUF, AWQ, GPTQ, FP8]
-    support: planned
+    support: untested
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B/tree/a1d54d1c148c30881ed27e035b650da489b51b92
+      fp8: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B-FP8/tree/6a5e41ceba603b47b593cffa1dae8b70947bc819
+      q4_k_m: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B-GGUF/blob/b390c77d8be64849356ff7bc6213c8049b5a34b2/EXAONE-4.0-32B-Q4_K_M.gguf
 
-  - name: EXAONE-4.0-1.2B
-    page: LGAI-EXAONE/EXAONE-4.0-1.2B
+  - name: exaone4.0:1.2b
     added: 2025-07-11
     type: exaone4
     parameters: 1.28B
     context: 65536
     layers: [full_attention]
-    weights: [BF16, GGUF, AWQ, GPTQ, FP8]
-    support: planned
+    support: compared
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B/tree/3abf2810673c7c0778df64a73c2d52eab32d91c4
+      fp8: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B-FP8/tree/7a81ddc21b34a54777679de80f2e159c588be076
+      q4_k_m: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-1.2B-GGUF/blob/162446400ea4596377a3ce1d3ddffa32971af0a6/EXAONE-4.0-1.2B-Q4_K_M.gguf
 
-  - name: EXAONE-Deep-7.8B
-    page: LGAI-EXAONE/EXAONE-Deep-7.8B
+  - name: exaone-deep:7.8b
     added: 2025-03-12
     type: exaone
     parameters: 7.82B
     context: 32768
-    weights: [BF16, GGUF, AWQ]
     support: planned
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B/tree/8a120673fc7309b55be2175a2e61f9a0839e4f61
+      q8_0: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B-GGUF/blob/b317545742931021fc291324c30cefb649e3dcad/EXAONE-Deep-7.8B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B-GGUF/blob/b317545742931021fc291324c30cefb649e3dcad/EXAONE-Deep-7.8B-Q4_K_M.gguf
 
-  - name: EXAONE-Deep-32B
-    page: LGAI-EXAONE/EXAONE-Deep-32B
+  - name: exaone-deep:32b
     added: 2025-03-12
     type: exaone
     parameters: 32B
     context: 32768
-    weights: [BF16, GGUF, AWQ]
     support: planned
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B/tree/4e9a4c20b6c3f9093777bfe6a98b2be508abb919
+      q8_0: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B-GGUF/blob/4ba3a5454685aa7fda2b77c62c810879c084d78c/EXAONE-Deep-32B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B-GGUF/blob/4ba3a5454685aa7fda2b77c62c810879c084d78c/EXAONE-Deep-32B-Q4_K_M.gguf
 
-  - name: EXAONE-Deep-2.4B
-    page: LGAI-EXAONE/EXAONE-Deep-2.4B
+  - name: exaone-deep:2.4b
     added: 2025-03-12
     type: exaone
     parameters: 2.41B
     context: 32768
-    weights: [BF16, GGUF, AWQ]
     support: planned
+    versions:
+      bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e
+      q8_0: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B-GGUF/blob/2deb04415c53af469e95704b76df5f9298f99083/EXAONE-Deep-2.4B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B-GGUF/blob/2deb04415c53af469e95704b76df5f9298f99083/EXAONE-Deep-2.4B-Q4_K_M.gguf

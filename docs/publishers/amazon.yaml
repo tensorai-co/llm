@@ -1,14 +1,14 @@
 publisher: Amazon
 accounts: [Amazon-FMR]
-checked: 2026-12-28
+checked: 2026-12-30
 
 models:
-  - name: Ergo
-    page: Amazon-FMR/Ergo
+  - name: ergo:1.1t
     added: 2026-11-23
     type: ergo
     parameters: 1110B
     context: 1048576
     experts: 256
-    weights: [MXFP4, MXFP8, BF16]
     support: planned
+    versions:
+      bf16: https://huggingface.co/Amazon-FMR/Ergo-bf16/tree/173c7520f36aca27fd694aeb5835c42b1a182827
