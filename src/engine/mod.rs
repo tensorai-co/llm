@@ -9,6 +9,7 @@ mod scheduler;
 use std::{
     collections::HashMap,
     fmt,
+    ops::Range,
     sync::{
         Arc,
         mpsc::{self, Receiver, TryRecvError},
@@ -41,6 +42,9 @@ const CPU_STATES: usize = 16;
 /// If memory is short, there are as many requests at once as fit with this many tokens
 /// each. Some will need more, and others less.
 const REQUEST_TOKENS: usize = 1024;
+/// With less room than this, smaller steps are better. They need less memory, and only make long
+/// prompts slower.
+const LEAST_CACHE: usize = 16 * 1024;
 
 /// Room for a picture is measured with one that has this many tokens, because the largest ones
 /// take seconds. The memory grows with the size.
@@ -76,7 +80,8 @@ impl EngineOptions {
     /// The most tokens in one step, for all requests together. The default is 8192.
     ///
     /// Long prompts are split into pieces of this size. More makes them faster, but
-    /// other requests wait longer for their next token.
+    /// other requests wait longer for their next token. If a model nearly fills the memory, the
+    /// steps are smaller, so that there is room for the cache.
     pub fn step_tokens(mut self, count: usize) -> Self {
         self.step_tokens = count;
         self
@@ -101,7 +106,18 @@ impl EngineOptions {
         if !(self.memory > 0.0 && self.memory <= 1.0) {
             return bad("the share of the memory has to be above 0 and at most 1");
         }
+        // Some models have to read a whole picture at once.
+        let cut = decoder.cut().filter(|cut| cut.sees_ahead);
+        let least = cut.map_or(0, |cut| cut.most_groups() + self.requests);
+        if self.step_tokens < least {
+            return self.clone().step_tokens(least).start(decoder);
+        }
         let (pages, sequences) = self.room(&decoder)?;
+        let smaller = self.step_tokens / 4;
+        let is_short = pages * PAGE < LEAST_CACHE && decoder.device().memory()?.is_some();
+        if is_short && self.cache_tokens.is_none() && smaller >= least.max(self.requests) {
+            return self.clone().step_tokens(smaller).start(decoder);
+        }
         if pages == 0 || sequences == 0 {
             return bad("there is no memory left for the cache");
         }
@@ -111,8 +127,10 @@ impl EngineOptions {
             pages,
             step_tokens: self.step_tokens,
             sequences,
+            whole_prompts: decoder.reads_ahead(),
         };
         let (vocabulary, context) = (decoder.vocabulary(), decoder.context());
+        let start = decoder.start();
         let (requests, receiver) = mpsc::channel();
         let worker = Worker {
             decoder,
@@ -129,6 +147,9 @@ impl EngineOptions {
         Ok(Engine {
             handle: Arc::new(Handle::new(requests, thread)),
             vocabulary,
+            start,
+            // A prompt that cannot be split has to fit next to all others.
+            step: limits.whole_prompts.then(|| self.step_tokens - sequences),
             context,
             cache_tokens: pages * PAGE,
             requests_at_once: sequences,
@@ -206,7 +227,7 @@ impl EngineOptions {
             pages: vec![0; count.div_ceil(PAGE)],
             cached: 0,
             new: count,
-            state: 0,
+            ..Default::default()
         };
         let tokens = Tensor::from_slice(&vec![0; count], [count], device)?;
         let rows = decoder.forward(&tokens, &Pages::new(PAGE, &[sequence], device)?, small)?;
@@ -244,6 +265,10 @@ impl EngineOptions {
 pub struct Engine {
     handle: Arc<Handle>,
     vocabulary: usize,
+    /// Tokens that come before each prompt
+    start: Range<u32>,
+    /// The most tokens in a prompt, if it cannot be split
+    step: Option<usize>,
     context: usize,
     cache_tokens: usize,
     requests_at_once: usize,
@@ -266,17 +291,24 @@ impl Engine {
     }
 
     /// Adds a request. This does not wait.
-    pub fn generate(&self, request: Request) -> Result<Generation> {
+    pub fn generate(&self, mut request: Request) -> Result<Generation> {
         let bad = |message: String| Err(Error::Input(message));
         request.sampling.check().map_err(Error::Input)?;
         let prompt = request.tokens.len();
-        let limit = self.context.min(self.cache_tokens);
+        let start = self.start.len();
+        let limit = self.context.min(self.cache_tokens.saturating_sub(start));
         if prompt == 0 {
             return bad("the prompt is empty".into());
         }
         if prompt >= limit {
             return bad(format!(
                 "the prompt has {prompt} tokens, but there is only room for {limit}"
+            ));
+        }
+        if let Some(step) = self.step.filter(|&step| start + prompt > step) {
+            return bad(format!(
+                "the prompt has {prompt} tokens, but the model reads it in one step, which has room \
+                 for {step}"
             ));
         }
         if request.max_tokens == 0 {
@@ -287,6 +319,8 @@ impl Engine {
             return bad(format!("the model has no token {token}"));
         }
         let end = prompt.saturating_add(request.max_tokens).min(limit);
+        request.tokens.splice(0..0, self.start.clone());
+        let end = end + start;
         let (writer, generation) = Generation::new(Some(self.handle.clone()));
         if !self.handle.send((request, end, writer)) {
             return Err(Error::Engine("the engine has stopped".into()));
@@ -443,7 +477,13 @@ impl Worker {
         let seen = self.look(&step)?;
         let device = self.decoder.device();
         let decoder = &self.decoder;
-        let mut rows = decoder.forward_with(&tokens, seen.as_ref(), &pages, &self.cache)?;
+        let mut rows = decoder.forward_with(
+            &tokens,
+            seen.as_ref(),
+            &pages,
+            &self.cache,
+            decoder.reads_ahead(),
+        )?;
 
         let choices = step.choices;
         if choices.len() < step.tokens.len() {
@@ -527,7 +567,10 @@ impl Worker {
                 let Choice { row, draw, .. } = choices[*place];
                 // The device may be the only one that knows the last token.
                 let last = step.tokens.slice(0, row..row + 1)?;
-                let known: Vec<_> = known.iter().map(|&token| token as i32).collect();
+                // Those before the prompt have no scores.
+                let start = self.decoder.start();
+                let known = known.iter().filter(|&token| !start.contains(token));
+                let known: Vec<_> = known.map(|&token| token as i32).collect();
                 let known = Tensor::from_slice(&known, [known.len()], &device)?;
                 let seen = cat(&[&known, &last], 0)?;
                 let scores = scores.slice(0, *place..place + 1)?;

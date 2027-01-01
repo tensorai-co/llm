@@ -49,12 +49,26 @@ impl PatchPositions {
     }
 
     pub fn new(patches: &Patches, frequencies: &Tensor) -> nn::Result<Self> {
-        let (all, device) = (patches.positions(), frequencies.device());
+        Self::of(&patches.places().collect::<Vec<_>>(), frequencies)
+    }
+
+    /// For patches with these rows and columns
+    pub fn of(places: &[[usize; 2]], frequencies: &Tensor) -> nn::Result<Self> {
+        let along = |direction: usize| places.iter().map(move |place| place[direction] as i32);
+        let all: Vec<_> = along(0).chain(along(1)).collect();
         Ok(Self {
-            positions: Tensor::from_slice(&all, [2, patches.count()], device)?,
+            positions: Tensor::from_slice(&all, [2, places.len()], frequencies.device())?,
             frequencies: frequencies.clone(),
         })
     }
+}
+
+/// Windows of the same shape, one after the other. Patches see only those in their window.
+pub(crate) struct Windows {
+    pub patches: Range<usize>,
+    pub count: usize,
+    /// Where the patches are in their window
+    pub places: PatchPositions,
 }
 
 /// Turns the pixels of each patch into one vector.
@@ -109,6 +123,8 @@ impl PatchInput {
 /// Attention between all patches, and a part for each one.
 pub(crate) struct EncoderLayer {
     pub heads: usize,
+    /// Several heads can share their keys and values.
+    pub key_heads: usize,
     /// Queries, keys and values, next to each other
     pub input: Linear,
     pub output: Linear,
@@ -125,30 +141,54 @@ impl EncoderLayer {
         weights.joined(&parts, hidden, bias)
     }
 
-    pub fn forward(&self, x: &Tensor, places: &PatchPositions) -> nn::Result<Tensor> {
-        let y = self.attend(&self.norms[0].forward(x)?, places)?;
-        let x = add(x, &y)?;
+    /// Without `places`, the vectors already say where each patch is.
+    pub fn forward(&self, x: &Tensor, places: Option<&PatchPositions>) -> nn::Result<Tensor> {
+        let y = self.attend(&self.norms[0].forward(x)?, 1, places)?;
+        self.finish(&add(x, &y)?)
+    }
+
+    pub fn forward_in(&self, x: &Tensor, windows: &[Windows]) -> nn::Result<Tensor> {
+        let y = self.norms[0].forward(x)?;
+        let parts = windows.iter().map(|windows| {
+            let part = y.slice(0, windows.patches.clone())?;
+            self.attend(&part, windows.count, Some(&windows.places))
+        });
+        let parts = parts.collect::<nn::Result<Vec<_>>>()?;
+        self.finish(&add(x, &cat(&parts.iter().collect::<Vec<_>>(), 0)?)?)
+    }
+
+    /// The part for each patch
+    fn finish(&self, x: &Tensor) -> nn::Result<Tensor> {
         let y = in_pieces(x.shape()[0], |rows| {
             let x = self.norms[1].forward(&x.slice(0, rows)?)?;
             self.feed_forward.forward(&x)
         })?;
-        add(&x, &y)
+        add(x, &y)
     }
 
-    fn attend(&self, x: &Tensor, places: &PatchPositions) -> nn::Result<Tensor> {
-        let &[length, hidden] = x.shape() else {
+    /// `x` has the patches of each window after those of the one before.
+    fn attend(
+        &self,
+        x: &Tensor,
+        windows: usize,
+        places: Option<&PatchPositions>,
+    ) -> nn::Result<Tensor> {
+        let &[patches, hidden] = x.shape() else {
             return Err(nn::Error::Shape("patches are not rows".into()));
         };
         let all = self.input.forward(x)?;
-        let all = all.reshape([1, length, 3 * self.heads, hidden / self.heads])?;
-        let part = |index: usize| {
-            let heads = index * self.heads..(index + 1) * self.heads;
-            all.slice(2, heads)?.transpose(1, 2)
+        let (heads, key_heads) = (self.heads, self.key_heads);
+        let count = heads + 2 * key_heads;
+        let all = all.reshape([windows, patches / windows, count, hidden / heads])?;
+        let part = |start, count| all.slice(2, start..start + count)?.transpose(1, 2);
+        let (q, k) = (part(0, heads)?, part(heads, key_heads)?);
+        let v = part(heads + key_heads, key_heads)?;
+        let turn = |x: Tensor| match places {
+            Some(places) => rope(&x, &places.positions, &places.frequencies),
+            None => Ok(x),
         };
-        let (q, k, v) = (part(0)?, part(1)?, part(2)?);
-        let turn = |x| rope(x, &places.positions, &places.frequencies);
-        let y = attention(&turn(&q)?, &turn(&k)?, &v, &AttentionOptions::new())?;
+        let y = attention(&turn(q)?, &turn(k)?, &v, &AttentionOptions::new())?;
         self.output
-            .forward(&y.transpose(1, 2)?.reshape([length, hidden])?)
+            .forward(&y.transpose(1, 2)?.reshape([patches, hidden])?)
     }
 }

@@ -1,14 +1,14 @@
 use serde_json::Value;
 
-use super::state_space::StateSpaceConfig;
 use crate::{
     Result,
     config::{Settings, Sizes},
+    layers::StateSpaceEachConfig,
 };
 
 pub(super) struct Config {
     pub sizes: Sizes,
-    pub state_space: StateSpaceConfig,
+    pub state_space: StateSpaceEachConfig,
     /// Values between the two matrices of the second part of each layer
     pub inner: usize,
     /// One layer out of this many has attention, and which one of them
@@ -34,14 +34,14 @@ impl Config {
             "use_mambapy",
         ]);
         let expand = settings.size("mamba_expand")?;
-        let state_space = StateSpaceConfig {
+        let state_space = StateSpaceEachConfig {
             hidden: sizes.hidden,
             heads: expand * sizes.hidden,
             state: settings.size("mamba_d_state")?,
             rank: settings.size("mamba_dt_rank")?,
             window: settings.size("mamba_d_conv")?,
             window_bias: settings.required("mamba_conv_bias")?,
-            norm: sizes.norm,
+            norm: Some(sizes.norm),
         };
         let inner = settings.size("intermediate_size")?;
         let period = settings.size("attn_layer_period")?;

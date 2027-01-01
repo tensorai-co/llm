@@ -33,6 +33,14 @@ const PARTS: &[(&str, &str)] = &[
     ("proj", "per_layer_projection"),
     ("post_norm", "post_per_layer_input_norm"),
     ("layer_output_scale.weight", "layer_scalar"),
+    ("post_ffw_norm_1", "post_feedforward_layernorm_1"),
+    ("pre_ffw_norm_2", "pre_feedforward_layernorm_2"),
+    ("post_ffw_norm_2", "post_feedforward_layernorm_2"),
+    ("ffn_gate_inp", "router.proj"),
+    ("ffn_gate_inp.scale", "router.scale"),
+    ("ffn_down_exps.scale", "router.per_expert_scale"),
+    ("ffn_gate_up_exps", "experts.{}.gate_up_proj"),
+    ("ffn_down_exps", "experts.{}.down_proj"),
 ];
 
 pub(super) const GGUF: Names = Names {
@@ -44,6 +52,8 @@ pub(super) const GGUF: Names = Names {
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "gemma4",
     compared: &[
+        "https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475",
+        "https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
         "https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
         "https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37",
     ],

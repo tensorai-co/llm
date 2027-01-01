@@ -21,8 +21,7 @@ models:
     parameters: 33.1B
     context: 524288
     capabilities: [tools, reasoning]
-    support: planned
-    unknown_settings: [ffn_hidden_size, rotary_base, seq_length, num_query_groups, kv_channels]
+    support: compared
     versions:
       bf16: https://huggingface.co/Nanbeige/Nanbeige4.3-33B/tree/df919e1e2cf077a22204c78b6c826bf3db18bc08
       fp8: https://huggingface.co/Nanbeige/Nanbeige4.3-33B-FP8/tree/0b1acaa19bae10fec482600ada7c9defcb7c4884

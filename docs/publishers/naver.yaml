@@ -11,7 +11,7 @@ models:
     input_modalities: [text, image, video]
     capabilities: [tools, reasoning]
     support: planned
-    unknown_settings: [anyres, ignore_index, max_num_grids, audio_projector_type, vision_projector_type, num_queries_vis_abstractor, possible_resolutions, proj_pos_emb, proj_prenorm, unpad, use_1x1_grid, video_first_last_frames_slows, video_max_num_frames, video_num_queries_fast, video_num_queries_slow, vision_input_chunk_size]
+    unknown_settings: [anyres, audio_projector_type, hidden_size, ignore_index, max_num_grids, num_queries_vis_abstractor, possible_resolutions, proj_pos_emb, proj_prenorm, unpad, use_1x1_grid, vision_projector_type]
     versions:
       bf16: https://huggingface.co/naver-hyperclovax/HyperCLOVAX-SEED-Think-32B/tree/3c2b6338613c4e5ede30788d868363125a262934
 

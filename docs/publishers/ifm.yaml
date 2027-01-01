@@ -10,8 +10,7 @@ models:
     context: 524288
     experts: 100
     capabilities: [tools, reasoning]
-    support: planned
-    unknown_settings: [num_experts]
+    support: compared
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B/tree/920c221b923a368a4d293c4652f6686b4c7fdb13
       fp8: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B-FP8/tree/870e59892cb5385062af158434b749ce6a839d9f
@@ -37,7 +36,7 @@ models:
     experts: 192
     capabilities: [tools, reasoning]
     support: planned
-    unknown_settings: [num_experts, rope_head_dim]
+    unknown_settings: [rope_head_dim]
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-375B-A23B/tree/4e365bf667895ab23ed4a052b63c0a4fde474bef
       fp8: https://huggingface.co/IFM/K2-Horizon-375B-A23B-FP8/tree/22ce13112e2020facf758fbaa3dcf81b4272eef2
@@ -48,7 +47,7 @@ models:
     parameters: 34.8B
     context: 524288
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/IFM/K2-Horizon-32B/tree/9ab212bfa8bb1861198e3085637dd166e614a538
       fp8: https://huggingface.co/IFM/K2-Horizon-32B-FP8/tree/77325fe62810ee52cab0f417f6c19cf8002a02be

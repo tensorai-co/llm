@@ -16,17 +16,42 @@ struct Line {
     digits: u32,
 }
 
-/// Changes the size of a picture with a cubic filter. `pixels` has three colors for each
-/// pixel, one row after the other. Sizes are width and height.
-pub(super) fn resize(pixels: &[u8], from: [usize; 2], to: [usize; 2]) -> Vec<u8> {
+/// How much the pixels around a new one count
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Filter {
+    /// It can make edges sharper.
+    Cubic,
+    Linear,
+}
+
+impl Filter {
+    /// How many pixels far it reaches
+    fn reach(self) -> f64 {
+        match self {
+            Self::Cubic => 2.0,
+            Self::Linear => 1.0,
+        }
+    }
+
+    fn weight(self, at: f64) -> f64 {
+        match self {
+            Self::Cubic => cubic(at),
+            Self::Linear => (1.0 - at.abs()).max(0.0),
+        }
+    }
+}
+
+/// Changes the size of a picture. `pixels` has three colors for each pixel, one row after the
+/// other. Sizes are width and height.
+pub(super) fn resize(pixels: &[u8], from: [usize; 2], to: [usize; 2], filter: Filter) -> Vec<u8> {
     let [width, height] = from;
     let mut pixels = std::borrow::Cow::Borrowed(pixels);
     if width != to[0] {
-        let line = Line::new(width, to[0]);
+        let line = Line::new(width, to[0], filter);
         pixels = across(&pixels, width, &line).into();
     }
     if height != to[1] {
-        let line = Line::new(height, to[1]);
+        let line = Line::new(height, to[1], filter);
         pixels = down(&pixels, to[0], &line).into();
     }
     pixels.into_owned()
@@ -46,16 +71,16 @@ fn cubic(at: f64) -> f64 {
 }
 
 impl Line {
-    fn new(from: usize, to: usize) -> Self {
+    fn new(from: usize, to: usize, filter: Filter) -> Self {
         let scale = from as f64 / to as f64;
         // A smaller picture needs a wider filter, or fine patterns would flicker.
         let wide = scale.max(1.0);
-        let reach = 2.0 * wide;
+        let reach = filter.reach() * wide;
         let weights = |index: usize| {
             let center = (index as f64 + 0.5) * scale;
             let first = (center - reach + 0.5).max(0.0) as usize;
             let end = ((center + reach + 0.5) as usize).min(from);
-            let weight = |at: usize| cubic((at as f64 - center + 0.5) * (1.0 / wide));
+            let weight = |at: usize| filter.weight((at as f64 - center + 0.5) * (1.0 / wide));
             let weights: Vec<_> = (first..end).map(weight).collect();
             let total: f64 = weights.iter().sum();
             let weights: Vec<_> = weights.iter().map(|weight| weight / total).collect();

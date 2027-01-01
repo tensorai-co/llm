@@ -1,8 +1,11 @@
-use std::{cell::RefCell, path::Path};
+use std::{
+    cell::{OnceCell, RefCell},
+    path::Path,
+};
 
 use nn::{
-    DType, Device, Embedding, LayerNorm, Linear, Pages, RmsNorm, Tensor, add, add_rms_norm, affine,
-    mul, rms_norm, tanh,
+    DType, Device, Embedding, LayerNorm, Linear, Pages, RmsNorm, Sequence, Tensor, add,
+    add_rms_norm, affine, glu, mul, rms_norm, silu, tanh,
 };
 
 use crate::{
@@ -39,6 +42,32 @@ pub(crate) struct Step<'a> {
     pub extra: Option<&'a Tensor>,
     /// What a layer leaves for later ones, in models where they need it
     pub left: RefCell<Option<Tensor>>,
+    /// See [`Decoder::forward_ahead`]
+    pub ahead: bool,
+    /// The same step for layers that do several things for each token, one after the other.
+    /// See [`Step::several`]
+    pub several: OnceCell<Pages>,
+}
+
+impl Step<'_> {
+    /// Describes this step as if each token was `count` of them. All layers have to use the
+    /// same number.
+    pub fn several(&self, count: usize) -> nn::Result<&Pages> {
+        if let Some(pages) = self.several.get() {
+            return Ok(pages);
+        }
+        let longer = |sequence: &Sequence| Sequence {
+            pages: sequence.pages.clone(),
+            cached: sequence.cached * count,
+            new: sequence.new * count,
+            state: sequence.state,
+            sees_ahead: sequence.sees_ahead,
+        };
+        let sequences: Vec<_> = self.pages.sequences().iter().map(longer).collect();
+        let device = self.pages.slots().device();
+        let pages = Pages::new(self.pages.page_length() * count, &sequences, device)?;
+        Ok(self.several.get_or_init(|| pages))
+    }
 }
 
 /// What goes from one part of a model to the next: a tensor, and what the last part adds to
@@ -76,6 +105,25 @@ pub(crate) enum AnyNorm {
     Rms(RmsNorm),
     Layer(LayerNorm),
     Groups(GroupNorm),
+    Gated(Box<GatedNorm>),
+}
+
+/// Its own result decides how much of each value to keep.
+pub(crate) struct GatedNorm {
+    pub norm: RmsNorm,
+    /// The small layers for that
+    pub gates: [Linear; 2],
+    /// For the result
+    pub factor: f32,
+}
+
+impl GatedNorm {
+    fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
+        let x = self.norm.forward(x)?;
+        let [first, second] = &self.gates;
+        let gates = second.forward(&silu(&first.forward(&x)?)?)?;
+        times(glu(&x, &gates)?, self.factor)
+    }
 }
 
 /// The same as [`RmsNorm`] for each of several parts of a row
@@ -103,6 +151,7 @@ impl AnyNorm {
             Self::Rms(norm) => norm.forward(x),
             Self::Layer(norm) => norm.forward(x),
             Self::Groups(norm) => norm.forward(x),
+            Self::Gated(norm) => norm.forward(x),
         }
     }
 
@@ -110,7 +159,7 @@ impl AnyNorm {
     pub fn sum(&self, x: Sum) -> nn::Result<(Tensor, Tensor)> {
         match self {
             Self::Rms(norm) => x.normalized(norm),
-            Self::Layer(_) | Self::Groups(_) => {
+            Self::Layer(_) | Self::Groups(_) | Self::Gated(_) => {
                 let x = x.tensor()?;
                 let y = self.forward(&x)?;
                 Ok((x, y))
@@ -214,19 +263,19 @@ impl Common {
             name,
             sizes,
             norms,
-            [sizes.norm; 2],
+            [sizes.norm; 3],
             (mixer, feed_forward),
         )
     }
 
-    /// The same for models where the norms after each part differ from the others. `after`
-    /// has their settings.
+    /// The same for models where not all norms work in the same way. The settings are for
+    /// those before the two parts, after the first one, and after the second one.
     pub fn open_with(
         weights: &Weights,
         name: &str,
         sizes: &Sizes,
         norms: &[NormNames; 2],
-        after: [Norm; 2],
+        [before, after @ ..]: [Norm; 3],
         (mixer, feed_forward): Parts,
     ) -> Result<Self> {
         let open = |part: usize| -> Result<_> {
@@ -235,7 +284,7 @@ impl Common {
                 name_of.map(norm).transpose()
             };
             Ok(Norms {
-                before: one(norms[part].before, sizes.norm)?,
+                before: one(norms[part].before, before)?,
                 after: one(norms[part].after, after[part])?,
             })
         };
@@ -284,6 +333,11 @@ impl Layer for Common {
     fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>> {
         Ok(vec![self.mixer.cache(room)?])
     }
+}
+
+/// All numbers below this
+fn all(count: usize) -> Vec<i32> {
+    (0..count as i32).collect()
 }
 
 /// Most models multiply with 1, which needs no work.
@@ -431,13 +485,21 @@ impl Options {
 /// sequences. Choosing tokens and handing out cache pages is up to the caller.
 pub struct Decoder {
     embedding: Embedding,
+    /// For a norm without weights that each row of the embedding goes through
+    row_norm: Option<f32>,
     extra: Option<Box<dyn Extra>>,
     layers: Vec<Box<dyn Layer>>,
     norm: AnyNorm,
     head: Linear,
     factors: Factors,
+    /// One more factor for the score of each token
+    score_factors: Option<Tensor>,
     device: Device,
     vocabulary: usize,
+    /// See [`start`](Self::start)
+    start: usize,
+    /// See [`reads_ahead`](Self::reads_ahead)
+    reads_ahead: bool,
     context: usize,
     vision: Option<(Cut, Box<dyn Vision>)>,
 }
@@ -489,6 +551,8 @@ impl Decoder {
             // Some files have a second copy.
             weights.ignore("lm_head.weight");
             same
+        } else if sizes.unused_scores > 0 {
+            weights.embedding("lm_head", table, sizes.unused_scores)?.1
         } else if sizes.even_head {
             weights.even_columns("lm_head", vocabulary, hidden)?
         } else {
@@ -498,13 +562,17 @@ impl Decoder {
         let layer = |index| layer(index, &format!("model.layers.{index}"));
         Ok(Self {
             embedding,
+            row_norm: sizes.even_rows.then_some(sizes.norm.eps),
             extra: None,
             layers: (0..sizes.layers).map(layer).collect::<Result<_>>()?,
             norm: weights.norm("model.norm", sizes.hidden, sizes.norm)?,
             head,
             factors: sizes.factors,
+            score_factors: None,
             device: weights.device().clone(),
             vocabulary,
+            start: 0,
+            reads_ahead: false,
             context: sizes.context,
             vision: None,
         })
@@ -513,6 +581,40 @@ impl Decoder {
     /// Adds something that all layers get.
     pub(crate) fn with_extra(mut self, extra: impl Extra + 'static) -> Self {
         self.extra = Some(Box::new(extra));
+        self
+    }
+
+    /// Multiplies the scores of each token with a number of its own.
+    pub(crate) fn with_score_factors(mut self, factors: &[f32]) -> Result<Self> {
+        let factors = Tensor::from_slice(factors, [factors.len()], &self.device)?;
+        self.score_factors = Some(factors);
+        Ok(self)
+    }
+
+    /// Adds learned vectors that come before each text, as `[count, hidden]`. They become rows of
+    /// the embedding, after those of all other tokens. `is_tied` says whether the embedding is
+    /// also the head.
+    pub(crate) fn with_start(mut self, vectors: &Tensor, is_tied: bool) -> Result<Self> {
+        let &[count, hidden] = vectors.shape() else {
+            unreachable!("`vectors` has two dimensions");
+        };
+        let old = Tensor::from_slice(&all(self.vocabulary), [self.vocabulary], &self.device)?;
+        let old = self.embedding.forward(&old)?;
+        let table = Tensor::zeros([self.vocabulary + count, hidden], old.dtype(), &self.device)?;
+        table.slice(0, 0..self.vocabulary)?.copy_from(&old)?;
+        let new = table.slice(0, self.vocabulary..self.vocabulary + count)?;
+        new.copy_from(&vectors.cast(old.dtype())?)?;
+        if is_tied {
+            self.head = Linear::new(table.slice(0, 0..self.vocabulary)?, None);
+        }
+        self.embedding = Embedding::new(table);
+        self.start = count;
+        Ok(self)
+    }
+
+    /// For models where a prompt sees itself in both directions.
+    pub(crate) fn that_reads_ahead(mut self) -> Self {
+        self.reads_ahead = true;
         self
     }
 
@@ -542,6 +644,21 @@ impl Decoder {
     /// How many different tokens there are.
     pub fn vocabulary(&self) -> usize {
         self.vocabulary
+    }
+
+    /// Tokens that have to come before every text, for models that have learned vectors there.
+    /// Most have none. They are above [`vocabulary`](Self::vocabulary), so no text has them, and
+    /// they never come next. [`Engine`](crate::Engine) adds them on its own.
+    pub fn start(&self) -> std::ops::Range<u32> {
+        let first = self.vocabulary as u32;
+        first..first + self.start as u32
+    }
+
+    /// Whether the model was made for prompts that see themselves in both directions. Most were
+    /// not. [`forward_ahead`](Self::forward_ahead) reads these, and [`Engine`](crate::Engine)
+    /// uses it on its own.
+    pub fn reads_ahead(&self) -> bool {
+        self.reads_ahead
     }
 
     /// The most tokens in one sequence that the model was made for.
@@ -575,7 +692,18 @@ impl Decoder {
     /// The result has one row for each token, which [`scores`](Self::scores)
     /// turns into scores. On GPUs, this does not wait for the result.
     pub fn forward(&self, tokens: &Tensor, pages: &Pages, cache: &Cache) -> Result<Tensor> {
-        self.forward_with(tokens, None, pages, cache)
+        self.forward_with(tokens, None, pages, cache, false)
+    }
+
+    /// The same, where each position also sees the later ones of its sequence in this step. Each
+    /// prompt has to be in one step as a whole, and everything after it comes one token at a
+    /// time. Only for models that [read ahead](Self::reads_ahead).
+    pub fn forward_ahead(&self, tokens: &Tensor, pages: &Pages, cache: &Cache) -> Result<Tensor> {
+        if !self.reads_ahead {
+            let message = "the model was not made to read ahead";
+            return Err(Error::Input(message.into()));
+        }
+        self.forward_with(tokens, None, pages, cache, true)
     }
 
     /// The same, where some tokens stand for parts of pictures.
@@ -585,6 +713,7 @@ impl Decoder {
         seen: Option<&Seen>,
         pages: &Pages,
         cache: &Cache,
+        ahead: bool,
     ) -> Result<Tensor> {
         if tokens.shape() != pages.slots().shape() {
             return Err(Error::Input(format!(
@@ -596,7 +725,11 @@ impl Decoder {
         if cache.layers.len() != self.layers.len() {
             return Err(Error::Input("the cache is from another model".into()));
         }
-        let x = times(self.embedding.forward(tokens)?, self.factors.embedding)?;
+        let mut x = self.embedding.forward(tokens)?;
+        if let Some(eps) = self.row_norm {
+            x = rms_norm(&x, None, eps)?;
+        }
+        let x = times(x, self.factors.embedding)?;
         let mut tokens = tokens.clone();
         if let Some(Seen { rows, vectors }) = seen {
             x.index_copy(0, rows, &vectors.cast(x.dtype())?)?;
@@ -616,6 +749,8 @@ impl Decoder {
             caches: &cache.layers,
             extra: extra.as_ref(),
             left: RefCell::default(),
+            ahead,
+            several: OnceCell::new(),
         };
         let mut x = Sum::from(x);
         for (index, layer) in self.layers.iter().enumerate() {
@@ -630,7 +765,10 @@ impl Decoder {
     /// To save time, pass only the rows you need. [`nn::embedding`] picks them.
     #[doc(alias = "logits")]
     pub fn scores(&self, rows: &Tensor) -> Result<Tensor> {
-        let scores = times(self.head.forward(rows)?, self.factors.scores)?;
+        let mut scores = times(self.head.forward(rows)?, self.factors.scores)?;
+        if let Some(factors) = &self.score_factors {
+            scores = mul(&scores.cast(DType::F32)?, factors)?;
+        }
         let Some(limit) = self.factors.limit else {
             return Ok(scores);
         };

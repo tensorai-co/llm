@@ -1,4 +1,4 @@
-//! How Ministral 3 and Devstral 2 read pictures.
+//! How Mistral Small 3.1 and later, Ministral 3 and Devstral 2 read pictures.
 
 use nn::{DType, Linear, RmsNorm, Tensor, gelu};
 
@@ -6,14 +6,15 @@ use crate::{
     Error, Result,
     config::Norm,
     decoder::{AnyNorm, Vision},
-    image::{Cut, Fit, MarkNames, Patches},
+    image::{Cut, Filter, Fit, MarkNames, Patches},
     layers::{EncoderLayer, Gated, PatchInput, PatchPositions},
     models::{Opened, PictureSettings, Pictures},
     weights::{PictureNames, Weights},
 };
 
-pub(super) const PICTURES: Pictures = Pictures {
+pub(in crate::models) const PICTURES: Pictures = Pictures {
     marks: MarkNames {
+        text: None,
         group: "[IMG]",
         start: None,
         line: Some("[IMG_BREAK]"),
@@ -86,6 +87,8 @@ impl Encoder {
             group: settings.group.unwrap_or(2),
             fit: Fit::Side(settings.limit("longest_edge")?),
             is_spatial: false,
+            sees_ahead: false,
+            filter: Filter::Cubic,
         };
 
         // GGUF files have their own img_break vector, which is also in the decoder.
@@ -99,6 +102,7 @@ impl Encoder {
             let input = ["q", "k", "v"].map(|part| name(&format!("attention.{part}_proj")));
             Ok(EncoderLayer {
                 heads,
+                key_heads: heads,
                 input: EncoderLayer::input(weights, &input, hidden, false)?,
                 output: weights.linear(&name("attention.o_proj"), hidden, hidden, false)?,
                 norms: [
@@ -153,7 +157,7 @@ impl Vision for Encoder {
         let mut x = self.input_norm.forward(&x)?;
         let places = PatchPositions::new(patches, &self.frequencies)?;
         for layer in &self.layers {
-            x = layer.forward(&x, &places)?;
+            x = layer.forward(&x, Some(&places))?;
         }
         // The first values of all patches in a group come first, then the second ones.
         let x = self.norm.forward(&x)?;

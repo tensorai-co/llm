@@ -6,7 +6,8 @@ type Piece = (Part, String);
 /// Finds the parts of an answer by tags in its text, such as `<think>`. This is for models
 /// that write them as normal text, and not as tokens of their own.
 pub(crate) struct Tags {
-    think: [String; 2],
+    /// Around the reasoning. A model can have several forms, and uses one of them.
+    think: Vec<[String; 2]>,
     /// Around the text. Not all models have them, or always write them.
     answer: Option<[String; 2]>,
     place: Place,
@@ -19,7 +20,8 @@ pub(crate) struct Tags {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
     Start,
-    Reasoning,
+    /// In this form
+    Reasoning(usize),
     /// After the reasoning
     Between,
     /// After the tag before the text
@@ -30,23 +32,28 @@ enum Place {
 
 impl Tags {
     /// With `is_open`, the answer already starts with reasoning.
-    pub fn new(think: [String; 2], answer: Option<[String; 2]>, is_open: bool) -> Self {
+    /// This is then the first form.
+    pub fn new(
+        think: impl Into<Vec<[String; 2]>>,
+        answer: Option<[String; 2]>,
+        is_open: bool,
+    ) -> Self {
         let mut tags = Self {
-            think,
+            think: think.into(),
             answer,
             place: Place::Start,
             held: String::new(),
             end: StopWords::default(),
         };
         if is_open {
-            tags.go(Place::Reasoning);
+            tags.go(Place::Reasoning(0));
         }
         tags
     }
 
     fn go(&mut self, place: Place) {
         let words = match (place, &self.answer) {
-            (Place::Reasoning, _) => vec![self.think[1].clone()],
+            (Place::Reasoning(form), _) => vec![self.think[form][1].clone()],
             // The line break belongs to the tag.
             (Place::Opened, Some([_, end])) => vec![format!("\n{end}"), end.clone()],
             (Place::Opened, None) | (Place::Start | Place::Between | Place::End, _) => vec![],
@@ -84,7 +91,7 @@ impl Tags {
                 self.held.clear();
                 return false;
             }
-            Place::Reasoning => Place::Between,
+            Place::Reasoning(_) => Place::Between,
             Place::Text => Place::End,
         };
         let (text, is_end) = self.end.push(&std::mem::take(&mut self.held));
@@ -98,9 +105,11 @@ impl Tags {
 
     /// Finds the tag before a part. Any other text is already the answer.
     fn find_start(&mut self) -> bool {
-        let think = (self.place == Place::Start).then_some((&self.think[0], Place::Reasoning));
+        let forms = self.think.iter().enumerate();
+        let forms = forms.filter(|_| self.place == Place::Start);
+        let think = forms.map(|(form, [start, _])| (start, Place::Reasoning(form)));
         let answer = self.answer.iter().map(|[start, _]| (start, Place::Opened));
-        let starts: Vec<_> = think.into_iter().chain(answer).collect();
+        let starts: Vec<_> = think.chain(answer).collect();
         let text = self.held.trim_start();
         let found = starts
             .iter()
@@ -125,7 +134,7 @@ impl Tags {
 
     fn part(&self) -> Part {
         match self.place {
-            Place::Reasoning => Part::Reasoning,
+            Place::Reasoning(_) => Part::Reasoning,
             _ => Part::Text,
         }
     }

@@ -1,10 +1,14 @@
-use nn::{DType, Linear, Tensor, add, affine, div, embedding, gather, sigmoid, sum, top_k};
+use nn::{
+    DType, Linear, Tensor, add, affine, div, embedding, gather, sigmoid, softmax, sum, top_k,
+};
 
 use crate::{Error, Result, weights::Weights};
 
 /// What differs between models in [`Router`].
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RouterConfig {
+    /// Whether the scores are the `softmax` of all, and not the `sigmoid` of each
+    pub together: bool,
     /// What the shares of the chosen experts add up to. Without it, they stay as they are.
     pub total: Option<Total>,
     /// Whether the preference is for the scores before the `sigmoid`, and not after it
@@ -22,8 +26,7 @@ pub(crate) struct Total {
     pub eps: f32,
 }
 
-/// Chooses experts with a score for each one that does not depend on the others, as
-/// DeepSeek introduced it.
+/// Chooses experts with a score and a preference for each one, as DeepSeek introduced it.
 pub(crate) struct Router {
     scores: Linear,
     /// Added when the experts are chosen, but not to their shares
@@ -62,7 +65,7 @@ impl Router {
         Ok(Self {
             groups: config.groups.map(groups).transpose()?,
             scores: Linear::new(exact("weight", &[count, hidden])?, None),
-            preference: exact("e_score_correction_bias", &[count])?,
+            preference: weights.row(&format!("{name}.e_score_correction_bias"), count)?,
             per_token,
             config,
         })
@@ -72,7 +75,11 @@ impl Router {
     /// [`share_out`](super::share_out).
     pub fn forward(&self, x: &Tensor) -> nn::Result<(Tensor, Tensor)> {
         let plain = self.scores.forward(&x.cast(DType::F32)?)?;
-        let scores = sigmoid(&plain)?;
+        let scores = if self.config.together {
+            softmax(&plain)?
+        } else {
+            sigmoid(&plain)?
+        };
         let early = self.config.prefers_early;
         let ranked = add(if early { &plain } else { &scores }, &self.preference)?;
         let experts = match &self.groups {

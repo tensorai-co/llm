@@ -30,7 +30,7 @@ struct HarmonyReader {
     tool: Option<String>,
 }
 
-pub(super) fn open(tokenizer: &Tokenizer) -> Box<dyn Format> {
+pub(in crate::models) fn open(tokenizer: &Tokenizer) -> Box<dyn Format> {
     Box::new(Harmony {
         tokenizer: tokenizer.clone(),
         start: tokenizer.token_to_id("<|start|>"),
@@ -64,20 +64,30 @@ impl Format for Harmony {
         let before = nodes.sequence([before, end]);
         let before = nodes.repeat(before, 0, None);
 
-        let json = [mark(nodes, " <|constrain|>json")?, mark(nodes, " json")?];
+        let json = [" <|constrain|>json", " <|constrain|> json", " json"];
+        let [first, second, third] = json.map(|json| mark(nodes, json));
+        let json = [first?, second?, third?];
         let json = nodes.choice(json);
         let json = nodes.optional(json);
         let message = mark(nodes, "<|message|>")?;
+        // Some tokenizers put a space before what comes after a control token.
+        let mut before_json = marks(&self.tokenizer, "<|message|>{")?;
+        before_json.pop();
+        let before_json = nodes.text(before_json);
         let mut last = Vec::new();
         if let Some(text) = answers.text {
             let start = mark(nodes, "<|channel|>final")?;
-            let text = match text {
+            let (message, text) = match text {
                 // A new message could be anything.
-                Text::Any => nodes.without(&marks(&self.tokenizer, "<|start|>")?),
-                Text::Rule(text) => text,
+                Text::Any => {
+                    let text = nodes.without(&marks(&self.tokenizer, "<|start|>")?);
+                    (message, text)
+                }
+                Text::Rule(text) => (before_json, text),
             };
             last.push(nodes.sequence([start, json, message, text]));
         }
+        let mut calls = Vec::new();
         for (name, arguments) in &answers.tools {
             let headers = [
                 format!("<|channel|>commentary to=functions.{name}"),
@@ -85,7 +95,14 @@ impl Format for Harmony {
             ];
             let [first, second] = headers.map(|header| mark(nodes, &header));
             let header = nodes.choice([first?, second?]);
-            last.push(nodes.sequence([header, json, message, *arguments]));
+            calls.push(nodes.sequence([header, json, before_json, *arguments]));
+        }
+        if !calls.is_empty() {
+            let call = nodes.choice(calls);
+            let more = nodes.sequence([end, call]);
+            let most = if answers.is_parallel { None } else { Some(0) };
+            let more = nodes.repeat(more, 0, most);
+            last.push(nodes.sequence([call, more]));
         }
         let last = nodes.choice(last);
         Ok(nodes.sequence([before, last]))

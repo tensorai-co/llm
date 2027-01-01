@@ -10,7 +10,7 @@ models:
     context: 262144
     layers: [full_attention, linear_attention, mlp]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/tree/9707c00c3ead134b9aa301a8ee568b03607e25a3
 
@@ -33,7 +33,7 @@ models:
     experts: 128
     layers: [attention, mamba, moe]
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9
       q8_0: https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF/blob/f2d3fe3694501008786e81e5f20360cbf715496a/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf
@@ -107,7 +107,7 @@ models:
     parameters: 965M
     context: 36000
     layers: [a, deltanet, f, m2]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/nvidia/Nemotron-Flash-1B/tree/da87f707f678b5936e67fdcfe598f76ebcc5fdbc
 
@@ -128,6 +128,6 @@ models:
     parameters: 2.75B
     context: 29000
     layers: [a, deltanet, f, m2]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/nvidia/Nemotron-Flash-3B/tree/e623d13feba1ae694de3ac4ba6224800fb19a56f

@@ -1,0 +1,13 @@
+publisher: Sapient Intelligence
+accounts: [sapientinc]
+checked: 2027-01-01
+
+models:
+  - name: hrm-text:1b
+    added: 2026-05-17
+    type: hrm_text
+    parameters: 1.18B
+    context: 4096
+    support: compared
+    versions:
+      bf16: https://huggingface.co/sapientinc/HRM-Text-1B/tree/22097cbcecdd1301afe30a19a3ee61b96a9863e5

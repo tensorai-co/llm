@@ -5,10 +5,8 @@ mod experts;
 
 use nn::RmsNorm;
 
-use self::{
-    config::{Config, Kind},
-    experts::Experts,
-};
+use self::config::{Config, Kind};
+pub(super) use self::experts::Experts;
 use super::ModelKind;
 use crate::{
     Decoder, Result,
@@ -46,6 +44,7 @@ const PARTS: &[(&str, &str)] = &[
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "nemotron_h",
     compared: &[
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16/tree/dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f",
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8/tree/9bee19446c0dfd01f356e10979d225b2a6621944",
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2/tree/6533e8de2c68e4536bf7c411d7a3ce5734111476",
@@ -60,15 +59,15 @@ pub(super) const MODEL: ModelKind = ModelKind {
     format: think,
 };
 
-enum Part {
+pub(super) enum Part {
     Mixer(Box<dyn Mixer>),
     FeedForward(Box<dyn FeedForward>),
 }
 
 /// A layer that does only one thing. Other models have two in each.
-struct Single {
-    norm: RmsNorm,
-    part: Part,
+pub(super) struct Single {
+    pub norm: RmsNorm,
+    pub part: Part,
 }
 
 impl Layer for Single {

@@ -35,13 +35,15 @@ impl Config {
                 still: settings.size("qk_nope_head_dim")?,
                 turning,
                 value: settings.size("v_head_dim")?,
-                has_gates: false,
+                apart: false,
+                factors: [1.0; 2],
+                gates: None,
                 // Not the one from the settings
                 norm: Norm {
                     eps: 1e-6,
                     ..sizes.norm
                 },
-                rope: Rope::read(&mut settings, &sizes, device)?,
+                rope: Some(Rope::read(&mut settings, &sizes, device)?),
             },
             inner: settings.size("intermediate_size")?,
             sizes,

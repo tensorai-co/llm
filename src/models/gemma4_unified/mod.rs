@@ -1,6 +1,8 @@
 //! Gemma 4 12B from Google, where pictures and sound go straight into the layers for text.
 //! For text, it is the same as the others.
 
+mod vision;
+
 use super::{ModelKind, gemma4};
 
 pub(super) const MODEL: ModelKind = ModelKind {
@@ -10,6 +12,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
     ],
     build: gemma4::build,
     gguf: Some(gemma4::GGUF),
-    pictures: None,
+    pictures: Some(vision::PICTURES),
     format: gemma4::MODEL.format,
 };

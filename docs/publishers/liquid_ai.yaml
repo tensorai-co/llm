@@ -91,7 +91,7 @@ models:
     experts: 64
     layers: [conv, full_attention]
     capabilities: [tools]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/LiquidAI/LFM2-24B-A2B/tree/20052c41d2a7ccca3d5325331dd54de0c4d9021e
       q8_0: https://huggingface.co/LiquidAI/LFM2-24B-A2B-GGUF/blob/6247d03b87c27c05a258feb5acdfb4d5efbf0bd8/LFM2-24B-A2B-Q8_0.gguf

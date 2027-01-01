@@ -39,6 +39,7 @@ const PARTS: &[(&str, &str)] = &[
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "afmoe",
     compared: &[
+        "https://huggingface.co/arcee-ai/Trinity-Mini/tree/e7fa016763d03089ab547c9ee19044980073669b",
         "https://huggingface.co/arcee-ai/Trinity-Nano-Preview/tree/e2ef4a3bebfb265283736454a24c8fb07cd30e75",
     ],
     build,

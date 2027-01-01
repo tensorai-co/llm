@@ -89,6 +89,7 @@ impl Template {
         environment.add_filter("tojson", to_json);
         environment.add_function("raise_exception", raise);
         environment.add_function("strftime_now", now);
+        environment.add_function("dict", dict);
         let source = without_generation(source);
         let added = environment.add_template_owned(NAME, source.clone());
         added.map_err(|error| problem(&error))?;
@@ -113,6 +114,11 @@ impl Template {
             // do not send it, so it is empty then.
             let needs =
                 |message: &Message| message.role == Role::Assistant && message.reasoning.is_none();
+            if let Some(messages) = with_short_ids(&messages)
+                && let Ok(text) = self.fill(prompt, &messages, tokenizer)
+            {
+                return Ok(text);
+            }
             if !messages.iter().any(needs) {
                 return Err(error);
             }
@@ -127,7 +133,7 @@ impl Template {
     fn fill(&self, prompt: &Prompt, messages: &[Message], tokenizer: &Tokenizer) -> Result<String> {
         let messages = messages
             .iter()
-            .map(|message| fields(message, prompt.messages, prompt.style, tokenizer));
+            .map(|message| fields(message, messages, prompt.style, tokenizer));
         let messages: Vec<Value> = messages.collect::<Result<_>>()?;
 
         let mut values: BTreeMap<&str, Value> = BTreeMap::new();
@@ -161,6 +167,29 @@ impl Template {
         let text = template.and_then(|template| template.render(values));
         text.map_err(|error| problem(&error))
     }
+}
+
+/// Templates from Mistral refuse calls unless their IDs have nine letters and digits. Those of
+/// this library and of other models are longer, so their ends are used. `None` without calls.
+fn with_short_ids(messages: &[Message]) -> Option<Vec<Message>> {
+    const SIZE: usize = 9;
+    let short = |id: &mut String| {
+        id.retain(|letter| letter.is_ascii_alphanumeric());
+        id.drain(..id.len().saturating_sub(SIZE));
+        *id = format!("{id:0>SIZE$}");
+    };
+    if messages.iter().all(|message| message.tool_calls.is_empty()) {
+        return None;
+    }
+    let mut messages = messages.to_vec();
+    for message in &mut messages {
+        message
+            .tool_calls
+            .iter_mut()
+            .for_each(|call| short(&mut call.id));
+        message.tool_call_id.as_mut().map(short);
+    }
+    Some(messages)
 }
 
 /// Some templates write only one call of each message. Then every call gets a message of its
@@ -390,6 +419,20 @@ fn now(format: &str) -> Result<String, minijinja::Error> {
     jiff::fmt::strtime::format(format, &ZonedDateTime::now()).map_err(invalid)
 }
 
+/// As in Python, this also takes a list of pairs.
+fn dict(from: Option<Value>, more: Kwargs) -> Result<Value, minijinja::Error> {
+    let is_list = |from: &&Value| matches!(from.kind(), ValueKind::Seq | ValueKind::Iterable);
+    let Some(pairs) = from.as_ref().filter(is_list) else {
+        return minijinja::functions::dict(from, more);
+    };
+    let pairs = pairs.try_iter()?.map(|pair| {
+        let item = |at: usize| pair.get_item_by_index(at);
+        Ok::<_, minijinja::Error>((item(0)?, item(1)?))
+    });
+    let pairs: Vec<_> = pairs.collect::<Result<_, _>>()?;
+    minijinja::functions::dict(Some(Value::from_pairs(pairs)), more)
+}
+
 fn invalid(error: impl ToString) -> minijinja::Error {
     minijinja::Error::new(ErrorKind::InvalidOperation, error.to_string())
 }
@@ -542,6 +585,15 @@ mod tests {
     }
 
     #[test]
+    fn makes_a_dict_of_pairs() {
+        let source =
+            "{% set d = dict([('a', 1)] + [('b', 2)], c=3) %}{{ d.a }}{{ d['b'] }}{{ d.c }}";
+        assert_eq!(render(source, context!()).unwrap(), "123");
+        let source = "{% set d = dict({'a': 1}, b=2) %}{{ d.a }}{{ d.b }}{{ 'c' in d }}";
+        assert_eq!(render(source, context!()).unwrap(), "12False");
+    }
+
+    #[test]
     fn leaves_out_marks_for_training() {
         let source = "a {%- generation -%} b {%- endgeneration %} c{% if generation %}d{% endif %}";
         assert_eq!(render(source, context!()).unwrap(), "ab c");
@@ -562,6 +614,30 @@ mod tests {
         };
         let text = template.render(&prompt, &testing::tokenizer(&[]));
         assert_eq!(text.unwrap(), "Hi[]Hello[]");
+    }
+
+    #[test]
+    fn ids_of_calls_are_short_if_they_have_to() {
+        let source = "{% for m in messages %}{% for c in m.tool_calls or [] %}\
+                      {% if c.id|length != 9 %}{{ raise_exception('the ID') }}{% endif %}\
+                      {{ c.id }} {% endfor %}{{ m.tool_call_id }} {{ m.name }}{% endfor %}";
+        let template = Template::new(source, Vec::new()).unwrap();
+        for (id, expected) in [
+            ("call_0123456789abcdef", "789abcdef"),
+            ("call_1", "0000call1"),
+            ("abcdefghi", "abcdefghi"),
+        ] {
+            let mut call = Message::assistant("");
+            call.tool_calls = vec![ToolCall::new(id, "look", "{}")];
+            let prompt = Prompt {
+                messages: &[call, Message::tool(id, "")],
+                tools: &[],
+                arguments: &Arguments::new(),
+                style: ToolStyle::default(),
+            };
+            let text = template.render(&prompt, &testing::tokenizer(&[])).unwrap();
+            assert_eq!(text.trim(), format!("{expected}  {expected} look"));
+        }
     }
 
     #[test]

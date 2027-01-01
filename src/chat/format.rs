@@ -49,8 +49,8 @@ pub(crate) trait TokenReader: Send + Sync {
 /// Finds the tokens of a format. They are looked up only once for each model.
 pub(crate) type OpenFormat = fn(&Tokenizer) -> Box<dyn Format>;
 
-/// `<think>` and `</think>` around the reasoning, as in Qwen3 and DeepSeek-R1. Models
-/// without these tokens have no reasoning.
+/// `<think>` and `</think>` around the reasoning, as in Qwen3 and DeepSeek-R1. Models without
+/// these tokens can still write them as text.
 pub(crate) fn think(tokenizer: &Tokenizer) -> Box<dyn Format> {
     between(tokenizer, ["<think>", "</think>"], false)
 }
@@ -67,6 +67,23 @@ pub(crate) fn between(
         tokens: id(start).zip(id(end)),
         marks: [start, end].map(str::to_owned),
         has_title,
+        text: None,
+        tokenizer: tokenizer.clone(),
+    })
+}
+
+/// The same for models that also have tokens around the text.
+pub(crate) fn between_with_text(
+    tokenizer: &Tokenizer,
+    [start, end]: [&str; 2],
+    text: [&'static str; 2],
+) -> Box<dyn Format> {
+    let id = |token| tokenizer.token_to_id(token);
+    Box::new(Think {
+        tokens: id(start).zip(id(end)),
+        marks: [start, end].map(str::to_owned),
+        has_title: false,
+        text: Some(text),
         tokenizer: tokenizer.clone(),
     })
 }
@@ -80,6 +97,14 @@ pub(crate) fn between_any(tokenizer: &Tokenizer, pairs: &[[&str; 2]]) -> Box<dyn
         pairs: pairs.collect(),
         tokenizer: tokenizer.clone(),
     })
+}
+
+/// The same for models that have only one of these pairs, which is the first one that the
+/// tokenizer knows.
+pub(crate) fn between_first(tokenizer: &Tokenizer, pairs: &[[&str; 2]]) -> Box<dyn Format> {
+    let is_known = |pair: &&[&str; 2]| tokenizer.token_to_id(pair[0]).is_some();
+    let pair = pairs.iter().find(is_known).unwrap_or(&pairs[0]);
+    between(tokenizer, *pair, false)
 }
 
 struct AnyThink {
@@ -111,11 +136,15 @@ struct Think {
     /// What these tokens say. Some models write them as normal text.
     marks: [String; 2],
     has_title: bool,
+    /// The tokens around the text, if there are any
+    text: Option<[&'static str; 2]>,
     tokenizer: Tokenizer,
 }
 
 struct ThinkReader {
     tokens: Option<(u32, u32)>,
+    /// The tokens around the text. They are not a part of it.
+    text: Vec<u32>,
     has_title: bool,
     tokenizer: Tokenizer,
     state: State,
@@ -155,6 +184,32 @@ pub(crate) fn tags(tokenizer: &Tokenizer, think: [&str; 2], answer: [&str; 2]) -
     })
 }
 
+/// The same for models that only sometimes write such tags, in one of several forms. They are
+/// free to leave them out.
+pub(crate) fn some_tags(think: &[[&str; 2]], answer: [&str; 2]) -> Box<dyn Format> {
+    let think = think.iter().map(|tags| tags.map(str::to_owned));
+    Box::new(SomeInText {
+        think: think.collect(),
+        answer: answer.map(str::to_owned),
+    })
+}
+
+struct SomeInText {
+    think: Vec<[String; 2]>,
+    answer: [String; 2],
+}
+
+impl Format for SomeInText {
+    fn reader(&self, _: &[u32]) -> Reader {
+        let answer = Some(self.answer.clone());
+        Reader::Text(Tags::new(self.think.clone(), answer, false))
+    }
+
+    fn rules(&self, _: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
+        Ok(answers.whole(nodes))
+    }
+}
+
 struct InText {
     think: [String; 2],
     answer: [String; 2],
@@ -165,7 +220,7 @@ impl Format for InText {
     fn reader(&self, prompt: &[u32]) -> Reader {
         let is_open = ends_with(&self.tokenizer, prompt, &self.think[0]);
         let answer = Some(self.answer.clone());
-        Reader::Text(Tags::new(self.think.clone(), answer, is_open))
+        Reader::Text(Tags::new([self.think.clone()], answer, is_open))
     }
 
     fn rules(&self, prompt: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
@@ -177,6 +232,7 @@ impl Format for InText {
                 text: Some(text),
                 calls: None,
                 tools: Vec::new(),
+                is_parallel: false,
             };
             let text = match text {
                 Text::Any => nodes.without(&marks(tokenizer, &self.answer[1])?),
@@ -231,11 +287,16 @@ impl Think {
 
 impl Format for Think {
     fn reader(&self, prompt: &[u32]) -> Reader {
-        if self.tokens.is_none() && ends_with(&self.tokenizer, prompt, &self.marks[0]) {
-            return Reader::Text(Tags::new(self.marks.clone(), None, true));
+        if self.tokens.is_none() {
+            let is_open = ends_with(&self.tokenizer, prompt, &self.marks[0]);
+            return Reader::Text(Tags::new([self.marks.clone()], None, is_open));
         }
+        let text = self.text.iter().flatten();
         Reader::Tokens(Box::new(ThinkReader {
             tokens: self.tokens,
+            text: text
+                .filter_map(|mark| self.tokenizer.token_to_id(mark))
+                .collect(),
             has_title: self.has_title,
             tokenizer: self.tokenizer.clone(),
             state: if self.is_open(prompt) {
@@ -247,7 +308,15 @@ impl Format for Think {
     }
 
     fn rules(&self, prompt: &[u32], nodes: &mut Nodes, answers: &Answers) -> Result<Id> {
-        let answer = answers.whole(nodes);
+        let answer = match (self.text, answers.text) {
+            (Some([start, end]), Some(Text::Rule(text))) => {
+                let start = mark(&self.tokenizer, nodes, start)?;
+                let end = mark(&self.tokenizer, nodes, end)?;
+                let text = Some(Text::Rule(nodes.sequence([start, text, end])));
+                answers.with_text(text).whole(nodes)
+            }
+            _ => answers.whole(nodes),
+        };
         // Without control tokens, the model does not use the marks.
         let is_control = |id| self.tokenizer.is_control(id);
         let can_reason = |(start, end)| is_control(start) && is_control(end);
@@ -294,6 +363,10 @@ impl TokenReader for ThinkReader {
                 None
             }
             (State::Reasoning, _) => Some(Part::Reasoning),
+            _ if self.text.contains(&token) => {
+                self.state = State::Text;
+                None
+            }
             (State::Start, Some(_)) if is_space(&self.tokenizer, token) => Some(Part::Text),
             _ => {
                 self.state = State::Text;
@@ -339,6 +412,20 @@ mod tests {
         // The prompt can also turn it off.
         let prompt = "<|user|>Hi<|model|><think>\n\n</think>\n\n";
         assert_eq!(read(prompt, "Hello!"), parts("", "Hello!"));
+    }
+
+    #[test]
+    fn marks_around_the_text_are_not_part_of_it() {
+        let tokenizer = testing::tokenizer(&["<think>", "</think>", "<thinktext>", "</thinktext>"]);
+        let open = |tokenizer: &Tokenizer| {
+            let text = ["<thinktext>", "</thinktext>"];
+            between_with_text(tokenizer, ["<think>", "</think>"], text)
+        };
+        let read = |answer| testing::read(&tokenizer, open, ("", answer), &[]);
+        let answer = "<think>Easy.</think><thinktext>Hello!</thinktext>";
+        assert_eq!(read(answer), parts("Easy.", "Hello!"));
+        assert_eq!(read("<thinktext>Hi</thinktext>"), parts("", "Hi"));
+        assert_eq!(read("Hi"), parts("", "Hi"));
     }
 
     #[test]
@@ -391,6 +478,32 @@ mod tests {
     }
 
     #[test]
+    fn the_start_of_the_reasoning_can_be_text() {
+        // As in MiMo and MiniCPM4.1
+        let tokenizer = testing::tokenizer(&["<user>"]);
+        let read = |answer| testing::read(&tokenizer, think, ("<user>Hi", answer), &[]);
+        assert_eq!(read("<think>\nHm.</think>\nYes."), parts("Hm.", "Yes."));
+        assert_eq!(read("Yes. <think>"), parts("", "Yes. <think>"));
+    }
+
+    #[test]
+    fn tags_can_have_several_forms() {
+        // As in Granite 3.3, and in Granite 3.2
+        const FORMS: [[&str; 2]; 2] = [
+            ["<think>", "</think>"],
+            ["Here is my thought process:", "Here is my response:"],
+        ];
+        let open = |_: &Tokenizer| some_tags(&FORMS, ["<response>", "</response>"]);
+        let tokenizer = testing::tokenizer(&["<user>"]);
+        let read = |answer| testing::read(&tokenizer, open, ("<user>Hi", answer), &[]);
+        let answer = "<think>Hm.</think>\n<response>Yes.</response>";
+        assert_eq!(read(answer), parts("Hm.", "Yes."));
+        let answer = "Here is my thought process:\nHm.\n\nHere is my response:\nYes.";
+        assert_eq!(read(answer), parts("Hm.", "Yes."));
+        assert_eq!(read("Here is my answer."), parts("", "Here is my answer."));
+    }
+
+    #[test]
     fn both_parts_can_have_tags_in_the_text() {
         // As in Hunyuan
         let open = |tokenizer: &Tokenizer| {
@@ -421,13 +534,5 @@ mod tests {
         let answer = "<think>One. Two.</think><answer>Three. Four.</answer>";
         let answer = testing::read(&tokenizer, open, ("", answer), &[" T", ". F"]);
         assert_eq!(answer, parts("One. Two.", "Three"));
-    }
-
-    #[test]
-    fn models_without_these_tokens_have_no_reasoning() {
-        let tokenizer = testing::tokenizer(&["<|user|>"]);
-        let answer = "<think>Hm</think> Hi";
-        let read = testing::read(&tokenizer, think, ("<|user|>", answer), &[]);
-        assert_eq!(read, parts("", answer));
     }
 }

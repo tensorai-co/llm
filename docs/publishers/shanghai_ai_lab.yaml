@@ -9,7 +9,7 @@ models:
     parameters: 8.9B
     context: 262144
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/internlm/Sage-NCP-Preview-9B-Instruct/tree/f0e1098a4e23dda6a0d7ad326cb4bd994b79cf5a
 

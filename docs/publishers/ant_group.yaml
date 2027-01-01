@@ -38,7 +38,7 @@ models:
     input_modalities: [text, image, video]
     capabilities: [tools, reasoning]
     support: planned
-    unknown_settings: [norm_query_embeds, rope_scaling]
+    unknown_settings: [max_position_embeddings, norm_query_embeds, rope_scaling]
     versions:
       fp8: https://huggingface.co/inclusionAI/Ling-3.2-air/tree/34edbe8dc354353e72129718c469d2caa268f3f2
 

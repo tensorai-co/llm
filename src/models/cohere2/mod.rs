@@ -2,16 +2,13 @@
 
 mod config;
 
-use nn::add;
-
 use self::config::Config;
 use super::ModelKind;
 use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
-    decoder::{AnyNorm, FeedForward, Layer, LayerCache, Mixer, Room, Step, Sum},
-    layers::{Attention, Gated},
+    layers::{Attention, Gated, SideBySide},
     weights::{Names, Weights},
 };
 
@@ -30,36 +27,16 @@ pub(super) const MODEL: ModelKind = ModelKind {
     format: think,
 };
 
-/// Both parts of this layer get the same.
-struct Cohere {
-    norm: AnyNorm,
-    attention: Attention,
-    gated: Gated,
-}
-
-impl Layer for Cohere {
-    fn forward(&self, x: Sum, index: usize, step: &Step) -> nn::Result<Sum> {
-        let (x, y) = self.norm.sum(x)?;
-        let cache = &step.caches[index][0];
-        let seen = self.attention.forward(&y, step.pages, cache)?;
-        Ok(Sum::new(x, add(&seen, &self.gated.forward(&y)?)?))
-    }
-
-    fn cache(&self, room: Room) -> nn::Result<Vec<LayerCache>> {
-        Ok(vec![self.attention.cache(room)?])
-    }
-}
-
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     let sizes = &config.sizes;
     Decoder::build_layers(sizes, weights, |index, name| {
         let attention = config.attention[index].clone();
         let mlp = format!("{name}.mlp");
-        Ok(Box::new(Cohere {
+        Ok(Box::new(SideBySide {
             norm: weights.norm(&format!("{name}.input_layernorm"), sizes.hidden, sizes.norm)?,
             attention: Attention::open(weights, &format!("{name}.self_attn"), attention)?,
-            gated: Gated::open(weights, &mlp, sizes.hidden, config.inner)?,
+            feed_forward: Box::new(Gated::open(weights, &mlp, sizes.hidden, config.inner)?),
         }))
     })
 }

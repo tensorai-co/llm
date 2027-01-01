@@ -3,7 +3,7 @@
 mod config;
 
 use self::config::Config;
-use super::ModelKind;
+use super::{ModelKind, gpt_oss};
 use crate::{
     Decoder, Result,
     chat::think,
@@ -15,6 +15,9 @@ use crate::{
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "llama",
     compared: &[
+        "https://huggingface.co/skt/A.X-3.1/tree/1d994491339bc7087a7735796bb1dda40c2b0826",
+        "https://huggingface.co/Nanbeige/Nanbeige4.3-33B-FP8/tree/0b1acaa19bae10fec482600ada7c9defcb7c4884",
+        "https://huggingface.co/llm-jp/llm-jp-4.2-8b-thinking/tree/505077473272386be3de44eea539cb3fbda72dc3",
         "https://huggingface.co/JetBrains/Mellum-4b-base/tree/83cce2605fbdf6a3868627e9b0a5924e0072b94d",
         "https://huggingface.co/OpenLLM-Korea/HyperCLOVAX-SEED-Text-Instruct-1.5B/tree/13591b1f42b96a5834639578935f987a8b4bf6d8",
         "https://huggingface.co/openbmb/MiniCPM5-2B/tree/d51d4c66ed6602a87bb6db31e61f0517e04cac22",
@@ -42,7 +45,11 @@ pub(super) const MODEL: ModelKind = ModelKind {
         is_turned: true,
     }),
     pictures: None,
-    format: think,
+    // LLM-jp 4 answers in the same way as gpt-oss.
+    format: |tokenizer| match tokenizer.token_to_id("<|channel|>") {
+        Some(_) => gpt_oss::chat::open(tokenizer),
+        None => think(tokenizer),
+    },
 };
 
 pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {

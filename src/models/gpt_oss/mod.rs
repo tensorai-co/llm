@@ -1,6 +1,6 @@
 //! gpt-oss from OpenAI.
 
-mod chat;
+pub(super) mod chat;
 mod config;
 mod experts;
 mod weights;

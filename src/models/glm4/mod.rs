@@ -28,6 +28,7 @@ const NORMS: [NormNames; 2] = [
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "glm4",
     compared: &[
+        "https://huggingface.co/zai-org/GLM-4-32B-0414/tree/077b5c2f5c43bd3239fd605a0600229e8facbd4a",
         "https://huggingface.co/zai-org/GLM-4-9B-0414/tree/645b8482494e31b6b752272bf7f7f273ef0f3caf",
     ],
     build,

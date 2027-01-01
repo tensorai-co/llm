@@ -78,6 +78,11 @@ pub(super) fn layer(
     });
     let parts = (mixer, Box::new(gated) as _);
     Ok(Box::new(Common::open_with(
-        weights, name, sizes, &NORMS, after, parts,
+        weights,
+        name,
+        sizes,
+        &NORMS,
+        [sizes.norm, after[0], after[1]],
+        parts,
     )?))
 }

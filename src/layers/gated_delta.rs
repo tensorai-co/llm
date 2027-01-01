@@ -1,13 +1,13 @@
 use std::ops::Range;
 
 use nn::{
-    DType, Device, Linear, Pages, RmsNorm, Tensor, causal_conv1d_silu, gated_delta,
-    gated_delta_rates, gated_rms_norm,
+    DType, Device, Linear, Pages, RmsNorm, Tensor, cat, causal_conv1d_silu, gated_delta,
+    gated_delta_rates, gated_rms_norm, glu,
 };
 
 use crate::{
     Error, Result,
-    config::{Settings, Sizes},
+    config::{Norm, Settings, Sizes},
     decoder::{LayerCache, Mixer, Per, Room, times},
     weights::Weights,
 };
@@ -21,6 +21,8 @@ pub(crate) enum Inputs {
     ByHead,
     /// Each part in a layer of its own
     Single,
+    /// In one layer. Queries, keys and values can come from rows of their own.
+    Streams,
 }
 
 /// What differs between models in [`GatedDelta`].
@@ -34,10 +36,12 @@ pub(crate) struct GatedDeltaConfig {
     /// How many positions the convolution sees
     pub window: usize,
     /// For the results
-    pub eps: f32,
+    pub norm: Norm,
     pub inputs: Inputs,
     /// The fastest that a head can learn. Above 1, new values can turn old ones around.
     pub fastest: f32,
+    /// If the gates use `sigmoid` and not `silu`, what the result is multiplied with
+    pub sigmoid: Option<f32>,
 }
 
 impl GatedDeltaConfig {
@@ -49,9 +53,14 @@ impl GatedDeltaConfig {
             key_dim: settings.size("linear_key_head_dim")?,
             value_dim: settings.size("linear_value_head_dim")?,
             window: settings.size("linear_conv_kernel_dim")?,
-            eps: sizes.norm.eps,
+            // Also in models where the other norms have only the difference to 1
+            norm: Norm {
+                offset: 0.0,
+                ..sizes.norm
+            },
             inputs,
             fastest: 1.0,
+            sigmoid: None,
         };
         if !config.heads.is_multiple_of(config.key_heads) {
             let message = "`linear_num_key_heads` does not divide `linear_num_value_heads`";
@@ -82,14 +91,26 @@ pub(crate) fn by_part(heads: usize, parts: &[usize]) -> Vec<Range<usize>> {
     order
 }
 
+enum Input {
+    One {
+        /// Queries, keys, values and gates, next to each other
+        all: Box<Linear>,
+        /// How fast each head learns, and how fast it forgets
+        rates: Box<Linear>,
+    },
+    Streams {
+        /// Queries, gates and rates, next to each other
+        queries: Box<Linear>,
+        keys: Box<Linear>,
+        values: Box<Linear>,
+    },
+}
+
 /// Linear attention that remembers a table of a fixed size for each head, as in
 /// [`gated_delta`].
 pub(crate) struct GatedDelta {
     config: GatedDeltaConfig,
-    /// Queries, keys, values and gates, next to each other
-    input: Linear,
-    /// How fast each head learns, and how fast it forgets
-    rates: Linear,
+    input: Input,
     /// `[window, channels]`, for queries, keys and values
     mixing: Tensor,
     /// Added before the sizes below are applied
@@ -108,7 +129,6 @@ impl GatedDelta {
             hidden,
             heads,
             key_heads,
-            window,
             ..
         } = config;
         let sizes = config.sizes();
@@ -139,6 +159,22 @@ impl GatedDelta {
             }
         }
         let (input, rates) = match config.inputs {
+            Inputs::Streams => {
+                let all = [2 * keys + 2 * values + 2 * heads, hidden];
+                let all = weights.tensor(&name("in_proj.weight"), &all)?;
+                let (queries, after) = (all.slice(0, 0..keys)?, 2 * keys + values);
+                let gates = all.slice(0, after..after + values + 2 * heads)?;
+                let first = keys + values + 2 * heads;
+                // Next to each other, they need the memory only once.
+                let all = cat(&[&queries, &gates, &all.slice(0, keys..after)?], 0)?;
+                let part = |rows| -> Result<_> { Ok(Linear::new(all.slice(0, rows)?, None)) };
+                let input = Input::Streams {
+                    queries: part(0..first)?.into(),
+                    keys: part(first..first + keys)?.into(),
+                    values: part(first + keys..first + keys + values)?.into(),
+                };
+                return Self::with(weights, name, config, input, &mixing);
+            }
             Inputs::Single => {
                 let input = [("q", keys), ("k", keys), ("v", values), ("g", values)];
                 let input = input.map(|(part, out)| (name(&format!("{part}_proj")), out));
@@ -168,16 +204,34 @@ impl GatedDelta {
                 )
             }
         };
+        let input = Input::One {
+            all: input.into(),
+            rates: rates.into(),
+        };
+        Self::with(weights, name, config, input, &mixing)
+    }
+
+    /// Opens everything after the first layer.
+    fn with(
+        weights: &Weights,
+        name: impl Fn(&str) -> String,
+        config: GatedDeltaConfig,
+        input: Input,
+        mixing: &[(String, usize)],
+    ) -> Result<Self> {
+        let GatedDeltaConfig {
+            hidden,
+            heads,
+            window,
+            ..
+        } = config;
+        let [_, _, values, _] = config.sizes();
         // These have to be exact, because small changes add up from step to step.
         let exact = |part| weights.tensor_as(&name(part), &[heads], DType::F32);
-        let norm = RmsNorm::new(
-            weights.tensor(&name("norm.weight"), &[config.value_dim])?,
-            config.eps,
-        );
+        let norm = weights.rms_norm(&name("norm"), config.value_dim, config.norm)?;
         Ok(Self {
             input,
-            rates,
-            mixing: weights.convolution(&mixing, window)?,
+            mixing: weights.convolution(mixing, window)?,
             forget_bias: exact("dt_bias")?,
             forget_scale: weights.forget_scale(&name("A_log"), &[heads])?,
             norm,
@@ -189,8 +243,15 @@ impl GatedDelta {
     }
 }
 
-impl Mixer for GatedDelta {
-    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+impl GatedDelta {
+    /// The same as [`Mixer::forward`], with a row of its own for the queries, the keys and the
+    /// values. That needs [`Inputs::Streams`].
+    pub fn forward_each(
+        &self,
+        [q, k, v]: [&Tensor; 3],
+        pages: &Pages,
+        cache: &LayerCache,
+    ) -> nn::Result<Tensor> {
         let GatedDeltaConfig {
             heads,
             key_heads,
@@ -198,13 +259,30 @@ impl Mixer for GatedDelta {
             value_dim,
             ..
         } = self.config;
-        let length = x.shape()[0];
+        let length = q.shape()[0];
         let [keys, _, values, _] = self.config.sizes();
         let channels = 2 * keys + values;
         let [recent, tables] = &cache.parts;
 
-        let all = self.input.forward(x)?;
-        let qkv = causal_conv1d_silu(&all.slice(1, 0..channels)?, &self.mixing, recent, pages)?;
+        let (qkv, gate, rates) = match &self.input {
+            Input::One { all, rates } => {
+                let all = all.forward(q)?;
+                let gate = all.slice(1, channels..channels + values)?;
+                (all.slice(1, 0..channels)?, gate, rates.forward(q)?)
+            }
+            Input::Streams {
+                queries,
+                keys: of_keys,
+                values: of_values,
+            } => {
+                let all = queries.forward(q)?;
+                let (k, v) = (of_keys.forward(k)?, of_values.forward(v)?);
+                let rates = all.slice(1, keys + values..keys + values + 2 * heads)?;
+                let gate = all.slice(1, keys..keys + values)?;
+                (cat(&[&all.slice(1, 0..keys)?, &k, &v], 1)?, gate, rates)
+            }
+        };
+        let qkv = causal_conv1d_silu(&qkv, &self.mixing, recent, pages)?;
         let part = |start, heads, dim| {
             let part = qkv.slice(1, start..start + heads * dim)?;
             part.reshape([length, heads, dim])
@@ -213,17 +291,24 @@ impl Mixer for GatedDelta {
         let k = part(keys, key_heads, key_dim)?;
         let v = part(2 * keys, heads, value_dim)?;
 
-        let rates = self.rates.forward(x)?;
         let (learn, forget) = (rates.slice(1, 0..heads)?, rates.slice(1, heads..2 * heads)?);
         let (keep, learn) =
             gated_delta_rates(&learn, &forget, &self.forget_bias, &self.forget_scale)?;
         let learn = times(learn, self.config.fastest)?;
 
         let y = gated_delta(&q, &k, &v, &keep, &learn, tables, pages)?;
-        let gate = all.slice(1, channels..channels + values)?;
         let gate = gate.reshape([length, heads, value_dim])?;
-        let y = gated_rms_norm(&gate, &y, &self.norm)?;
+        let y = match self.config.sigmoid {
+            Some(factor) => times(glu(&self.norm.forward(&y)?, &gate)?, factor)?,
+            None => gated_rms_norm(&gate, &y, &self.norm)?,
+        };
         self.output.forward(&y.reshape([length, values])?)
+    }
+}
+
+impl Mixer for GatedDelta {
+    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+        self.forward_each([x; 3], pages, cache)
     }
 
     fn cache(&self, room: Room) -> nn::Result<LayerCache> {

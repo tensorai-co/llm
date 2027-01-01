@@ -135,11 +135,14 @@ models:
     parameters: 24B
     context: 131072
     input_modalities: [text, image]
-    support: untested
+    capabilities: [tools, reasoning]
+    incomplete: true
+    support: compared
+    page: https://huggingface.co/mistralai/Magistral-Small-2509/tree/a31cc96ab10cf19bc42c628fedf1e359e0853c49
     versions:
-      bf16: https://huggingface.co/mistralai/Magistral-Small-2509/tree/a31cc96ab10cf19bc42c628fedf1e359e0853c49
-      q8_0: https://huggingface.co/mistralai/Magistral-Small-2509-GGUF/blob/429b90d8a8f0037241db6fab46a20b0f90859b03/Magistral-Small-2509-Q8_0.gguf
-      q4_k_m: https://huggingface.co/mistralai/Magistral-Small-2509-GGUF/blob/429b90d8a8f0037241db6fab46a20b0f90859b03/Magistral-Small-2509-Q4_K_M.gguf
+      bf16: https://huggingface.co/unsloth/Magistral-Small-2509/tree/dcfa8f675a2adaea5dad53b32c0c948b47c02f55
+      q8_0: https://huggingface.co/unsloth/Magistral-Small-2509-GGUF/blob/77fe877ee8e44eadf97235a1ad77471678eed310/Magistral-Small-2509-Q8_0.gguf
+      q4_k_m: https://huggingface.co/unsloth/Magistral-Small-2509-GGUF/blob/77fe877ee8e44eadf97235a1ad77471678eed310/Magistral-Small-2509-Q4_K_M.gguf
 
   - name: mistral-small3.2:24b
     added: 2025-06-19
@@ -147,9 +150,12 @@ models:
     parameters: 24B
     context: 131072
     input_modalities: [text, image]
-    support: untested
+    capabilities: [tools]
+    incomplete: true
+    support: compared
+    page: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/tree/95a6d26c4bfb886c58daf9d3f7332c857cb27b43
     versions:
-      bf16: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/tree/95a6d26c4bfb886c58daf9d3f7332c857cb27b43
+      bf16: https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506/tree/3ed8d341b53ea3d0e4194689905477688a6cf733
       q8_0: https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF/blob/b750ec2299225e492f1bd27cab88a0a595fa848f/Mistral-Small-3.2-24B-Instruct-2506-Q8_0.gguf
       q4_k_m: https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF/blob/b750ec2299225e492f1bd27cab88a0a595fa848f/Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf
 
@@ -160,7 +166,7 @@ models:
     context: 131072
     input_modalities: [text, image]
     capabilities: [tools]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503/tree/6422280d08bb8453a133c022ef110d6fdef41559
       q8_0: https://huggingface.co/unsloth/Mistral-Small-3.1-24B-Instruct-2503-GGUF/blob/d63ca9416f5db4f54a78145fb9a025317a57289f/Mistral-Small-3.1-24B-Instruct-2503-Q8_0.gguf
@@ -172,7 +178,7 @@ models:
     parameters: 23.6B
     context: 32768
     capabilities: [tools]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/tree/8f4e4ef338fcc155464a42e15580e27a3bc91dd9
       q8_0: https://huggingface.co/unsloth/Mistral-Small-24B-Instruct-2501-GGUF/blob/9a9c399702e1e73a0870a355894aec5e4734a30b/Mistral-Small-24B-Instruct-2501.Q8_0.gguf

@@ -335,6 +335,7 @@ fn values_can_be_written_in_other_ways() {
     let tags = Values {
         start: b"<p=".into(),
         middle: b">\n".into(),
+        other_middle: Vec::new(),
         end: b"\n</p>\n".into(),
         between: Vec::new(),
         is_raw: true,

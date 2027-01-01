@@ -15,6 +15,7 @@ use crate::{
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "qwen2",
     compared: &[
+        "https://huggingface.co/Qwen/QwQ-32B/tree/976055f8c83f394f35dbd3ab09a285a984907bd0",
         "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/tree/989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
     ],
     build,

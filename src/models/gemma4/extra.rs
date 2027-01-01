@@ -1,6 +1,11 @@
 use nn::{Embedding, Linear, RmsNorm, Tensor, add, affine, gelu_tanh, mul};
 
-use crate::{Result, config::Sizes, decoder::Extra, weights::Weights};
+use crate::{
+    Result,
+    config::Sizes,
+    decoder::{Extra, times},
+    weights::Weights,
+};
 
 /// A second embedding, which has something of its own for each layer.
 pub(in crate::models) struct PerLayer {
@@ -9,7 +14,8 @@ pub(in crate::models) struct PerLayer {
     norm: RmsNorm,
     layers: usize,
     size: usize,
-    hidden: usize,
+    /// For what `input` gives
+    factor: f32,
 }
 
 impl PerLayer {
@@ -26,8 +32,14 @@ impl PerLayer {
             norm: weights.rms_norm("model.per_layer_projection_norm", size, sizes.norm)?,
             layers,
             size,
-            hidden,
+            factor: 1.0 / (hidden as f32).sqrt(),
         })
+    }
+
+    /// For a model that does not change what its input layer gives.
+    pub fn without_factor(mut self) -> Self {
+        self.factor = 1.0;
+        self
     }
 }
 
@@ -40,11 +52,7 @@ impl Extra for PerLayer {
             (self.size as f32).sqrt(),
             0.0,
         )?;
-        let y = affine(
-            &self.input.forward(x)?,
-            1.0 / (self.hidden as f32).sqrt(),
-            0.0,
-        )?;
+        let y = times(self.input.forward(x)?, self.factor)?;
         let y = self.norm.forward(&y.reshape(shape)?)?;
         affine(&add(&y, &known.reshape(shape)?)?, 0.5_f32.sqrt(), 0.0)
     }

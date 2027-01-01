@@ -10,7 +10,7 @@ models:
     context: 1048576
     experts: 256
     capabilities: [tools, reasoning]
-    support: planned
+    support: untested
     versions:
       bf16: https://huggingface.co/ai-sage/GigaChat4-708B-A41B-bf16/tree/886d5f3827f3858155af5663bac10fa58417e5a7
       fp8: https://huggingface.co/ai-sage/GigaChat4-708B-A41B/tree/4606462222c96128c055763cebb5285a99c8f0e2
@@ -23,7 +23,7 @@ models:
     context: 1048576
     experts: 192
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/ai-sage/GigaChat4-37B-A4B-bf16/tree/1d0e8225215d3f23b889c3140a1cd0b1ddb52003
       fp8: https://huggingface.co/ai-sage/GigaChat4-37B-A4B/tree/1b4ca599016ae8171b67e288811146219c93eea7

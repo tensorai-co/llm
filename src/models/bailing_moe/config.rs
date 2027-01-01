@@ -56,6 +56,7 @@ impl Config {
                     sum: settings.required("routed_scaling_factor")?,
                     eps: 1e-20,
                 }),
+                together: false,
                 prefers_early: false,
                 groups: (groups[0] != groups[1]).then_some(groups),
             })

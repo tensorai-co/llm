@@ -87,7 +87,7 @@ models:
     context: 202752
     experts: 64
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/zai-org/GLM-4.7-Flash/tree/7dd20894a642a0aa287e9827cb1a1f7f91386b67
       q8_0: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF/blob/0d32489ecb9db6d2a4fc93bd27ef01519f95474d/GLM-4.7-Flash-Q8_0.gguf
@@ -161,7 +161,7 @@ models:
     type: glm4
     parameters: 32.6B
     context: 32768
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/zai-org/GLM-4-32B-0414/tree/077b5c2f5c43bd3239fd605a0600229e8facbd4a
       q8_0: https://huggingface.co/unsloth/GLM-4-32B-0414-GGUF/blob/13abb7e80567c1c28bbea7f04eb386b7bf10f99b/GLM-4-32B-0414-Q8_0.gguf

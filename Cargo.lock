@@ -1525,7 +1525,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 [[package]]
 name = "nn-build"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#3201bd525705927c0a44bc26f3f5e0993299101d"
+source = "git+https://github.com/tensorai-co/nn#aabfce22e85f5225839c6ee7b5bb9fafaadf5752"
 dependencies = [
  "lzma-rust2",
  "sha2",
@@ -1536,7 +1536,7 @@ dependencies = [
 [[package]]
 name = "nn-core"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#3201bd525705927c0a44bc26f3f5e0993299101d"
+source = "git+https://github.com/tensorai-co/nn#aabfce22e85f5225839c6ee7b5bb9fafaadf5752"
 dependencies = [
  "bytemuck",
  "half",
@@ -1545,7 +1545,7 @@ dependencies = [
 [[package]]
 name = "nn-cpu"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#3201bd525705927c0a44bc26f3f5e0993299101d"
+source = "git+https://github.com/tensorai-co/nn#aabfce22e85f5225839c6ee7b5bb9fafaadf5752"
 dependencies = [
  "bytemuck",
  "half",
@@ -1557,7 +1557,7 @@ dependencies = [
 [[package]]
 name = "nn-cuda"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#3201bd525705927c0a44bc26f3f5e0993299101d"
+source = "git+https://github.com/tensorai-co/nn#aabfce22e85f5225839c6ee7b5bb9fafaadf5752"
 dependencies = [
  "libloading",
  "log",
@@ -1569,7 +1569,7 @@ dependencies = [
 [[package]]
 name = "nn-kernels"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#3201bd525705927c0a44bc26f3f5e0993299101d"
+source = "git+https://github.com/tensorai-co/nn#aabfce22e85f5225839c6ee7b5bb9fafaadf5752"
 
 [[package]]
 name = "ntapi"
@@ -2602,7 +2602,7 @@ dependencies = [
 [[package]]
 name = "tensorai-gguf"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/gguf#72ded898f1bc21d02ac984f0bcadb347bc194a9e"
+source = "git+https://github.com/tensorai-co/gguf#de5d7cd865140dcfb834f1e9ccbf7be970f57d09"
 dependencies = [
  "bytemuck",
 ]
@@ -2644,7 +2644,7 @@ dependencies = [
 [[package]]
 name = "tensorai-nn"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/nn#3201bd525705927c0a44bc26f3f5e0993299101d"
+source = "git+https://github.com/tensorai-co/nn#aabfce22e85f5225839c6ee7b5bb9fafaadf5752"
 dependencies = [
  "half",
  "nn-core",
@@ -2665,7 +2665,7 @@ dependencies = [
 [[package]]
 name = "tensorai-tokenizer"
 version = "0.1.0"
-source = "git+https://github.com/tensorai-co/tokenizer#236cb8ed8d2d86aac4ac5bf76ea1855e51cce43b"
+source = "git+https://github.com/tensorai-co/tokenizer#5e53b810ab074c44cddf6b0a33dcc24b77ba9919"
 dependencies = [
  "aho-corasick",
  "base64 0.22.1",

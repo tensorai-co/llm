@@ -11,7 +11,7 @@ models:
     experts: 384
     capabilities: [tools, reasoning]
     support: planned
-    unknown_settings: [attention_cls, mhc_enabled, num_experts, use_sliding_window]
+    unknown_settings: [use_sliding_window]
     versions:
       bf16: https://huggingface.co/Motif-Technologies/Motif-3/tree/2ed2ed5cfabffa10fdabb2fc0d0288f8e6de893a
 

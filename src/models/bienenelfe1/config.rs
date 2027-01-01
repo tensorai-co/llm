@@ -50,6 +50,7 @@ impl Config {
             experts: ExpertsConfig {
                 shares: Shares::Router(RouterConfig {
                     total: None,
+                    together: false,
                     prefers_early: true,
                     groups: None,
                 }),

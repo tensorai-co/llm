@@ -5,7 +5,22 @@ use std::{path::Path, thread};
 use llm::{Decoder, Engine, Error, Finish, Generation, Request};
 use nn::{DType, Device, Pages, Sequence, Tensor, argmax, embedding};
 
-const MODELS: [&str; 5] = ["gpt_oss", "llama", "qwen3", "qwen3_5", "qwen3_moe"];
+const MODELS: [&str; 14] = [
+    "dory2",
+    "gigachat4",
+    "gpt_oss",
+    "hrm_text",
+    "inkling2_loop",
+    "llama",
+    "nemotron_flash",
+    "olala",
+    "phi4flash",
+    "qwen3",
+    "qwen3_5",
+    "qwen3_moe",
+    "raon1_nano",
+    "sage_ncp",
+];
 
 /// A GPU, if there is one, and the CPU.
 fn devices() -> Vec<Device> {
@@ -34,7 +49,8 @@ fn alone(decoder: &Decoder, prompt: &[u32], count: usize) -> Vec<u32> {
 fn alone_with(decoder: &Decoder, prompt: &[u32], count: usize, penalty: f32) -> Vec<u32> {
     let device = decoder.device();
     let cache = decoder.cache(256, 1).unwrap();
-    let mut new: Vec<_> = prompt.iter().map(|&token| token as i32).collect();
+    let all = decoder.start().chain(prompt.iter().copied());
+    let mut new: Vec<_> = all.map(|token| token as i32).collect();
     let (mut cached, mut tokens) = (0, Vec::new());
     for _ in 0..count {
         let sequence = Sequence {
@@ -42,10 +58,14 @@ fn alone_with(decoder: &Decoder, prompt: &[u32], count: usize, penalty: f32) -> 
             cached,
             new: new.len(),
             state: 0,
+            ..Default::default()
         };
         let pages = Pages::new(256, &[sequence], device).unwrap();
         let input = Tensor::from_slice(&new, [new.len()], device).unwrap();
-        let rows = decoder.forward(&input, &pages, &cache).unwrap();
+        let rows = match decoder.reads_ahead() {
+            true => decoder.forward_ahead(&input, &pages, &cache).unwrap(),
+            false => decoder.forward(&input, &pages, &cache).unwrap(),
+        };
         let last = Tensor::from_slice(&[new.len() as i32 - 1], [1], device).unwrap();
         let scores = decoder.scores(&embedding(&last, &rows).unwrap()).unwrap();
         cached += new.len();
@@ -82,6 +102,12 @@ fn many_requests_give_the_same_tokens_as_one() {
             let expected: Vec<_> = expected.collect();
             // Enough room, long prompts in pieces, and too few pages for all.
             for (step, requests, room) in [(4096, 256, 8192), (17, 8, 8192), (64, 12, 320)] {
+                // Some models cannot read prompts in pieces.
+                let step = if decoder.reads_ahead() {
+                    step.max(128)
+                } else {
+                    step
+                };
                 let options = Engine::options().step_tokens(step).requests(requests);
                 let engine = options.cache_tokens(room).start(open(model, &device));
                 let engine = engine.unwrap();
@@ -248,6 +274,13 @@ fn refuses_what_cannot_work() {
             .len(),
         2
     );
+
+    // This one reads each prompt in one step.
+    let decoder = open("hrm_text", &Device::cpu());
+    let options = Engine::options().step_tokens(40).requests(8);
+    let engine = options.cache_tokens(256).start(decoder).unwrap();
+    assert!(engine.generate(Request::new(vec![1; 33])).is_err());
+    assert!(engine.generate(Request::new(vec![1; 32])).is_ok());
 
     let options = Engine::options;
     for options in [

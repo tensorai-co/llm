@@ -9,7 +9,7 @@ models:
     parameters: 36.2B
     context: 524288
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct/tree/811c816cef800da6502fd2d8c6e2f133a62d8e91
       q8_0: https://huggingface.co/unsloth/Seed-OSS-36B-Instruct-GGUF/blob/6403aa019fffb2d698433e3aed271d8962e28a58/Seed-OSS-36B-Instruct-Q8_0.gguf

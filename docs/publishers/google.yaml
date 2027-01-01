@@ -25,7 +25,7 @@ models:
     layers: [full_attention, sliding_attention]
     input_modalities: [text, image, video]
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
       q8_0: https://huggingface.co/unsloth/gemma-4-31B-it-GGUF/blob/c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q8_0.gguf
@@ -40,7 +40,7 @@ models:
     layers: [full_attention, sliding_attention]
     input_modalities: [text, image, video]
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52
       q8_0: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/blob/c099eb48e663fd284577b04978a94ffccb261841/gemma-4-26B-A4B-it-Q8_0.gguf

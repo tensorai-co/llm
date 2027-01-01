@@ -10,7 +10,7 @@ models:
     context: 131072
     experts: 64
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/trillionlabs/Gravity-30B-A5B-Preview/tree/4aec2238fef2c7e8adb8bed5f2b7a4198a265163
 

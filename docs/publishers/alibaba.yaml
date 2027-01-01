@@ -355,7 +355,7 @@ models:
     parameters: 32.8B
     context: 40960
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/Qwen/QwQ-32B/tree/976055f8c83f394f35dbd3ab09a285a984907bd0
       q8_0: https://huggingface.co/Qwen/QwQ-32B-GGUF/blob/8728e66249190b78dee8404869827328527f6b3b/qwq-32b-q8_0.gguf

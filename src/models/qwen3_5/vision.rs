@@ -8,7 +8,7 @@ use crate::{
     Error, Result,
     config::Norm,
     decoder::{AnyNorm, Vision},
-    image::{Cut, Fit, MarkNames, Patches},
+    image::{Cut, Filter, Fit, MarkNames, Patches},
     layers::{Between, EncoderLayer, PatchInput, PatchPositions, Plain},
     models::{Opened, PictureSettings, Pictures},
     weights::{PictureNames, Weights},
@@ -16,6 +16,7 @@ use crate::{
 
 pub(in crate::models) const PICTURES: Pictures = Pictures {
     marks: MarkNames {
+        text: None,
         group: "<|image_pad|>",
         start: None,
         line: None,
@@ -46,7 +47,7 @@ pub(in crate::models) const PICTURES: Pictures = Pictures {
 };
 
 /// The weights for the second frame of a video, which only GGUF files have on their own
-const SECOND: &str = "model.visual.patch_embed.proj.weight.1";
+pub(in crate::models) const SECOND: &str = "model.visual.patch_embed.proj.weight.1";
 
 const NORM: Norm = Norm::layer(1e-6);
 
@@ -73,6 +74,8 @@ impl Encoder {
                 most: settings.limit("longest_edge")?,
             },
             is_spatial: true,
+            sees_ahead: false,
+            filter: Filter::Cubic,
         };
         let base = settings.rope_base(10_000.0)?;
         let vision = &mut settings.vision;
@@ -101,6 +104,7 @@ impl Encoder {
             let linear = |part, out, r#in| weights.linear(&name(part), out, r#in, true);
             Ok(EncoderLayer {
                 heads,
+                key_heads: heads,
                 input: EncoderLayer::input(weights, &[name("attn.qkv")], hidden, true)?,
                 output: linear("attn.proj", hidden, hidden)?,
                 norms: [
@@ -192,7 +196,11 @@ impl Encoder {
 }
 
 /// The two frames of a video in a patch are the same for a picture, so their weights add up.
-fn patch_weight(weights: &Weights, hidden: usize, patch: usize) -> Result<Tensor> {
+pub(in crate::models) fn patch_weight(
+    weights: &Weights,
+    hidden: usize,
+    patch: usize,
+) -> Result<Tensor> {
     let name = "model.visual.patch_embed.proj.weight";
     let values = 3 * patch * patch;
     let read = |name, shape: &[usize]| weights.tensor_as(name, shape, DType::F32);
@@ -221,7 +229,7 @@ impl Vision for Encoder {
         })?;
         let places = PatchPositions::new(patches, &self.frequencies)?;
         for layer in &self.layers {
-            x = layer.forward(&x, &places)?;
+            x = layer.forward(&x, Some(&places))?;
         }
         let x = self.norm.forward(&x)?;
         let size = x.shape()[1] * patches.group * patches.group;

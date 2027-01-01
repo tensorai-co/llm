@@ -45,7 +45,7 @@ models:
     parameters: 33.6B
     context: 262144
     capabilities: [tools]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct/tree/6e6890e26cba1f58b1e6ee70d654ddf054f9fce8
       q8_0: https://huggingface.co/tiiuae/Falcon-H1-34B-Instruct-GGUF/blob/ceb29e9c241944eb64c44325972c4e9470271d92/Falcon-H1-34B-Instruct-Q8_0.gguf

@@ -72,6 +72,7 @@ impl TextRequest {
             .temperature(settings.temperature)
             .top_k(settings.top_k)
             .top_p(settings.top_p)
+            .min_p(settings.min_p)
             .repetition_penalty(settings.repetition_penalty)
             .stop(model.0.tokenizer.special_tokens().eos.clone());
         Self {
@@ -112,6 +113,13 @@ impl TextRequest {
     /// together. 1 means all.
     pub fn top_p(mut self, probability: f32) -> Self {
         self.request = self.request.top_p(probability);
+        self
+    }
+
+    /// Leaves out tokens with less than this share of the probability that the most likely
+    /// one has. 0 means all.
+    pub fn min_p(mut self, share: f32) -> Self {
+        self.request = self.request.min_p(share);
         self
     }
 
@@ -389,6 +397,7 @@ impl TextRequest {
             text,
             calls: None,
             tools: Vec::new(),
+            is_parallel: self.parallel_tool_calls,
         };
         if let (false, Some(tool_use)) = (tools.is_empty(), &parts.tool_use) {
             let writing = match parts.rules.writing.get() {
@@ -467,7 +476,10 @@ impl TextRequest {
                     arguments: &self.all_arguments()?,
                     style: tool_use.map(|tools| tools.style).unwrap_or_default(),
                 };
-                let prompt = self.model.template()?.render(&prompt, tokenizer)?;
+                let mut prompt = self.model.template()?.render(&prompt, tokenizer)?;
+                if let Some((_, marks)) = &self.model.0.pictures {
+                    prompt = marks.in_text(prompt);
+                }
                 let tokens = tokenizer.encode_prompt(&prompt)?;
                 self.place(messages, tokens)
             }

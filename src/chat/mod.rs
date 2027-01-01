@@ -6,6 +6,7 @@ mod calls;
 mod effort;
 mod format;
 mod message;
+mod messages;
 mod stop;
 mod tags;
 mod template;
@@ -17,9 +18,11 @@ pub(crate) use calls::{Calls, ToolUse, Writing, marks};
 pub use effort::ReasoningEffort;
 pub(crate) use effort::Thinking;
 pub(crate) use format::{
-    Format, OpenFormat, Part, Reader, TokenReader, between, between_any, tags, think,
+    Format, OpenFormat, Part, Reader, TokenReader, between, between_any, between_first,
+    between_with_text, some_tags, tags, think,
 };
 pub use message::{Content, Message, Messages, Role};
+pub(crate) use messages::{CallHeader, Headers, messages};
 pub(crate) use stop::StopWords;
 pub(crate) use tags::Tags;
 pub(crate) use template::{Arguments, Prompt, Template, ToolStyle, read_json};

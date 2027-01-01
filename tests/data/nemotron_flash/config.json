@@ -1,0 +1,31 @@
+{
+  "ffn_expand_ratio": 4,
+  "head_dim": 8,
+  "hidden_size": 32,
+  "intermediate_size": 0,
+  "layer_types": [
+    "deltanet",
+    "f",
+    "m2",
+    "f",
+    "a",
+    "deltanet",
+    "f"
+  ],
+  "mamba2_headdim": 16,
+  "mamba_d_conv": 4,
+  "mamba_d_state": 8,
+  "mamba_expand": 2,
+  "max_position_embeddings": 128,
+  "model_type": "nemotron_flash",
+  "num_attention_heads": 4,
+  "num_hidden_layers": 7,
+  "num_key_value_heads": 2,
+  "num_memory_tokens": 6,
+  "orig_max_position_embeddings": 32,
+  "rms_norm_eps": 1e-06,
+  "rope_theta": 10000.0,
+  "rope_type": "ntk",
+  "tie_word_embeddings": true,
+  "vocab_size": 64
+}

@@ -10,7 +10,7 @@ models:
     context: 65536
     experts: 128
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/soketlabs/EKA-1/tree/f343b6eb2a921471ea4af90c1e8946bc6705c7d8
       q8_0: https://huggingface.co/soketlabs/EKA-1-GGUF/blob/53fb41eee0b5de7aa876c1a9411c730a50166574/EKA-1-Q8_0.gguf

@@ -22,7 +22,7 @@ models:
     context: 262144
     experts: 64
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B/tree/5da69480f442c90d452124f821a36c5ffe5f7fc8
       fp8: https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B-FP8/tree/163fe4905b568af69fc88c2537157e5072f64116

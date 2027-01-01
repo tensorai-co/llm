@@ -32,6 +32,7 @@ const NAMES: &[(&str, &str)] = &[
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "exaone",
     compared: &[
+        "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B/tree/4e9a4c20b6c3f9093777bfe6a98b2be508abb919",
         "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B/tree/8a120673fc7309b55be2175a2e61f9a0839e4f61",
         "https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B/tree/69d80cdf4784e2c182854d83e9b2d02494626a3e",
     ],
@@ -49,6 +50,8 @@ fn build(mut settings: Settings, weights: &Weights) -> Result<Decoder> {
     for (theirs, ours) in SETTINGS {
         settings.rename(theirs, ours);
     }
+    // Whether the norms have no weights
+    settings.only("ln_no_scale", false)?;
     weights.rename(NAMES);
     llama::build(settings, weights)
 }

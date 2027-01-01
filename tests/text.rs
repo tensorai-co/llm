@@ -288,7 +288,7 @@ fn says_what_is_wrong() {
     );
     assert!(matches!(files.open(), Err(Error::Template(_))));
     files.write("tokenizer_config.json", &json!({}));
-    files.write("generation_config.json", &json!({"min_p": 0.1}));
+    files.write("generation_config.json", &json!({"typical_p": 0.5}));
     assert!(matches!(files.open(), Err(Error::Settings(_))));
     fs::remove_file(files.0.path().join("tokenizer.json")).unwrap();
     files.write("generation_config.json", &json!({}));

@@ -32,7 +32,7 @@ models:
     context: 32768
     experts: 128
     capabilities: [tools]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/kakaocorp/kanana-2-30b-a3b-instruct-2601/tree/4a781fe5027da4af8d8208cb21bc5108b913bb62
 

@@ -94,6 +94,8 @@ impl Attention {
             .causal(true)
             .pages(step.pages.clone());
         options.window = self.config.window;
+        // Only the layers with a window read pictures in both directions, if any do.
+        options.only_past = self.config.window.is_none();
         options.scale = Some(1.0);
         let y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
         self.output.forward(&y.reshape([length, heads * head_dim])?)

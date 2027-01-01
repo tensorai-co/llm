@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use tokenizer::Tokenizer;
 
-use super::{Image, resize::resize};
+use super::{
+    Image,
+    resize::{Filter, resize},
+};
 use crate::{Error, Result};
 
 /// How a model wants its pictures.
@@ -15,12 +18,16 @@ pub(crate) struct Cut {
     /// The patches on each side of a group. Each group takes the place of one token.
     pub group: usize,
     pub fit: Fit,
+    pub filter: Filter,
     /// Whether positions count the rows and columns of a picture. Otherwise, they count its
     /// tokens one by one.
     pub is_spatial: bool,
+    /// Whether all parts of a picture see each other in the decoder, also those that come later
+    pub sees_ahead: bool,
 }
 
-/// How large pictures can be. They always keep their shape, as far as whole groups allow it.
+/// How large pictures can be. All but the last one keep their shape, as far as whole groups
+/// allow it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Fit {
     /// Between two numbers of pixels
@@ -29,6 +36,8 @@ pub(crate) enum Fit {
     Side(usize),
     /// As large as possible, with at most this many groups
     Groups(usize),
+    /// Always a square of this size, which changes the shape of most pictures
+    Square(usize),
 }
 
 impl Cut {
@@ -42,6 +51,7 @@ impl Cut {
             Error::Image(message)
         };
         match self.fit {
+            Fit::Square(side) => Ok([side; 2]),
             Fit::Pixels { least, most } => {
                 if width.max(height) > 200 * width.min(height) {
                     return Err(long());
@@ -86,7 +96,7 @@ impl Cut {
     pub fn cut(&self, image: &Image) -> Result<Patches> {
         let from = [image.width, image.height];
         let size @ [width, height] = self.size(image.width, image.height)?;
-        let pixels = resize(&image.pixels, from, size);
+        let pixels = resize(&image.pixels, from, size, self.filter);
         let Self { patch, group, .. } = *self;
         let mut patches = Patches {
             pixels: Vec::with_capacity(pixels.len()),
@@ -111,7 +121,7 @@ impl Cut {
         let step = self.patch * self.group;
         match self.fit {
             Fit::Pixels { most, .. } => most / (step * step),
-            Fit::Side(most) => most.div_ceil(step).pow(2),
+            Fit::Side(most) | Fit::Square(most) => most.div_ceil(step).pow(2),
             Fit::Groups(most) => most,
         }
     }
@@ -157,18 +167,13 @@ impl Patches {
             (0..group * group).map(move |at| [row + at / group, column + at % group])
         })
     }
-
-    /// The same as `[2, count]` numbers: all rows, then all columns.
-    pub fn positions(&self) -> Vec<i32> {
-        let rows = self.places().map(|[row, _]| row as i32);
-        let columns = self.places().map(|[_, column]| column as i32);
-        rows.chain(columns).collect()
-    }
 }
 
 /// The names of the tokens around and inside of a picture.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct MarkNames {
+    /// A mark in the template, and the text that takes its place. That one has `group`.
+    pub text: Option<(&'static str, &'static str)>,
     /// What templates write for a picture, and what each group gets
     pub group: &'static str,
     /// Before the first group, if the template does not write it
@@ -181,6 +186,7 @@ pub(crate) struct MarkNames {
 /// The same as numbers
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Marks {
+    pub(super) text: Option<(&'static str, &'static str)>,
     pub(super) group: u32,
     pub(super) start: Option<u32>,
     pub(super) line: Option<u32>,
@@ -199,11 +205,20 @@ impl Marks {
             None => Some(None),
         };
         Some(Self {
+            text: names.text,
             group: find(names.group)?,
             start: find_all(names.start)?,
             line: find_all(names.line)?,
             end: find_all(names.end)?,
         })
+    }
+
+    /// What the template wrote, with other texts for pictures if the model needs them.
+    pub fn in_text(&self, prompt: String) -> String {
+        match self.text {
+            Some((mark, text)) => prompt.replace(mark, text),
+            None => prompt,
+        }
     }
 
     /// Replaces the one mark that a template writes for each picture by all of its tokens.
@@ -238,6 +253,7 @@ impl Marks {
                 columns: patches.columns / patches.group,
                 gap: self.line.iter().len(),
                 is_spatial: cut.is_spatial,
+                sees_ahead: cut.sees_ahead,
                 patches: Arc::new(patches),
             };
             for row in 0..picture.rows {
@@ -264,10 +280,31 @@ pub(crate) struct Placed {
     /// How many tokens are between two rows
     gap: usize,
     pub is_spatial: bool,
+    pub sees_ahead: bool,
     pub patches: Arc<Patches>,
 }
 
 impl Placed {
+    /// A made-up picture in one row, whose parts see each other.
+    #[cfg(test)]
+    pub fn sees_ahead(start: usize, columns: usize) -> Self {
+        let patches = Patches {
+            pixels: vec![0; 3 * columns],
+            group: 1,
+            rows: 1,
+            columns,
+        };
+        Self {
+            start,
+            rows: 1,
+            columns,
+            gap: 0,
+            is_spatial: false,
+            sees_ahead: true,
+            patches: Arc::new(patches),
+        }
+    }
+
     /// How many groups it has
     pub fn count(&self) -> usize {
         self.rows * self.columns

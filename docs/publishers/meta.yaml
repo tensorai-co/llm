@@ -11,7 +11,7 @@ models:
     layers: [full_attention, sliding_attention]
     input_modalities: [text, image, video]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
       q8_0: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/blob/3fd47b689ebdc2e160b537717cae869a85e1811a/Muse-Glimmer-1.5-30B-Q8_0.gguf
@@ -34,7 +34,7 @@ models:
     layers: [full_attention, sliding_attention]
     input_modalities: [text, image, video]
     capabilities: [tools]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/meta-models/Muse-Glimmer-30B/tree/1b461a261934254dc8f8a1cdce71687c72498b50
       q8_0: https://huggingface.co/unsloth/Muse-Glimmer-30B-GGUF/blob/faa5b025c584459c13febfa5c59883516710ae39/Muse-Glimmer-30B-Q8_0.gguf

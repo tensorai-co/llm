@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, ops::Range, sync::Arc};
 use nn::Sequence;
 
 use super::{Finish, request::Request, sampler::Draw};
-use crate::image::{Patches, position};
+use crate::image::{Patches, Placed, position};
 
 /// How much fits.
 #[derive(Debug, Clone, Copy)]
@@ -17,6 +17,9 @@ pub struct Limits {
     pub step_tokens: usize,
     /// Requests that run at the same time
     pub sequences: usize,
+    /// Whether each prompt has to be in one step. Then everything after it comes one token at
+    /// a time.
+    pub whole_prompts: bool,
 }
 
 /// A request on its way.
@@ -49,6 +52,16 @@ impl Active {
             return 0;
         }
         self.length() - self.cached
+    }
+
+    /// How many of the next `new` tokens it can read in one step. If the parts of a picture see
+    /// each other, they have to be in the same one.
+    fn whole_pictures(&self, new: usize) -> usize {
+        let end = self.cached + new;
+        let is_cut =
+            |picture: &&Placed| picture.sees_ahead && picture.start < end && end < picture.end();
+        let cut = self.request.pictures.iter().find(is_cut);
+        cut.map_or(new, |picture| picture.start.saturating_sub(self.cached))
     }
 }
 
@@ -199,8 +212,10 @@ impl Scheduler {
                 break;
             };
             let new = match active.unread() {
+                0 => 0,
                 1 => 1,
-                unread => unread.min(left),
+                _ if self.limits.whole_prompts => left.min(1),
+                unread => active.whole_pictures(unread.min(left)),
             };
             if new == 0 {
                 continue;
@@ -228,13 +243,24 @@ impl Scheduler {
             if pages > self.free.len() || first.get().unread() == 0 {
                 break;
             }
+            let prompt = first.get().prompt;
+            if self.limits.whole_prompts && prompt > left {
+                break;
+            }
+            // It can have more tokens than its prompt, if it ran before.
+            let new = match self.limits.whole_prompts {
+                true => prompt,
+                false => first.get().whole_pictures(first.get().unread().min(left)),
+            };
+            if new == 0 {
+                break;
+            }
             let Some(state) = self.free_states.pop() else {
                 break;
             };
             let (id, mut active) = first.remove_entry();
             active.state = state;
             active.pages = self.free.split_off(self.free.len() - pages);
-            let new = active.unread().min(left);
             left -= new;
             step.add(id, &mut active, new, previous);
             self.running.insert(id, active);
@@ -284,12 +310,26 @@ impl Step {
                 .push((self.tokens.len(), row.unwrap_or_default()));
             self.tokens.push(0);
         }
-        self.sequences.push(Sequence {
-            pages: active.pages.clone(),
-            cached: active.cached,
-            new,
-            state: active.state,
-        });
+        let mut add = |places: Range<usize>, sees_ahead| {
+            if !places.is_empty() {
+                self.sequences.push(Sequence {
+                    pages: active.pages.clone(),
+                    cached: places.start,
+                    new: places.len(),
+                    state: active.state,
+                    sees_ahead,
+                });
+            }
+        };
+        let mut start = active.cached;
+        // If they see ahead, pictures are sequences of their own.
+        let is_new = |it: &&Placed| it.sees_ahead && it.start >= active.cached && it.end() <= end;
+        for picture in active.request.pictures.iter().filter(is_new) {
+            add(start..picture.start, false);
+            add(picture.start..picture.end(), true);
+            start = picture.end();
+        }
+        add(start..end, false);
         active.cached = end;
         if end == active.length() {
             let draw = Draw {
@@ -368,6 +408,7 @@ mod tests {
                 cached,
                 new,
                 state,
+                ..
             } in &step.sequences
             {
                 if *cached > 0 {
@@ -438,12 +479,25 @@ mod tests {
 
     fn check(scheduler: &Scheduler, step: &Step, limits: Limits) {
         assert!(step.tokens.len() <= limits.step_tokens);
-        assert!(step.sequences.len() <= limits.sequences);
+        // Pictures can be sequences of their own.
+        let states = step.sequences.iter().map(|s| s.state);
+        let states: std::collections::BTreeSet<_> = states.collect();
+        assert!(states.len() <= limits.sequences);
         assert_eq!(
             step.sequences.iter().map(|s| s.new).sum::<usize>(),
             step.tokens.len()
         );
         assert!(step.sequences.iter().all(|s| s.new > 0));
+        if limits.whole_prompts {
+            let prompt = |s: &&Sequence| s.cached == 0;
+            let whole = step.sequences.iter().filter(prompt).all(|s| {
+                let of_it = |a: &&Active| a.state == s.state;
+                let active = scheduler.running.values().find(of_it);
+                active.is_some_and(|active| active.prompt == s.new)
+            });
+            assert!(whole, "a prompt was split");
+            assert!(step.sequences.iter().all(|s| s.cached == 0 || s.new == 1));
+        }
         // Every page has one owner.
         let running = scheduler.running.values().flat_map(|a| &a.pages);
         let mut pages: Vec<_> = running.chain(&scheduler.free).copied().collect();
@@ -481,6 +535,7 @@ mod tests {
                 sequences,
                 pages: 40 / page_length + 1 + random(20),
                 step_tokens: sequences + random(20),
+                whole_prompts: false,
             };
             let requests: Vec<_> = (0..random(12) + 1)
                 .map(|_| {
@@ -500,6 +555,7 @@ mod tests {
             pages: 100,
             step_tokens: 10,
             sequences: 4,
+            whole_prompts: false,
         };
         // The first writes 20 tokens while the second reads 200.
         let requests = [(vec![1], 20), (vec![2; 200], 1)];
@@ -510,12 +566,71 @@ mod tests {
     }
 
     #[test]
+    fn whole_prompts_are_never_split() {
+        // There are too few pages, so some requests have to start again.
+        let limits = Limits {
+            page_length: 4,
+            pages: 12,
+            step_tokens: 30,
+            sequences: 4,
+            whole_prompts: true,
+        };
+        let prompt = |i: usize| vec![i as u32; 1 + i * 7 % 20];
+        let requests: Vec<_> = (0..20).map(|i| (prompt(i), 1 + i * 5 % 15)).collect();
+        let (written, _) = run(limits, &requests);
+        assert_eq!(written, expected(&requests));
+    }
+
+    /// If the parts of a picture see each other, they are in the same step.
+    #[test]
+    fn pictures_that_see_ahead_are_never_split() {
+        for step_tokens in 9..40 {
+            let limits = Limits {
+                page_length: 4,
+                pages: 30,
+                step_tokens,
+                sequences: 2,
+                whole_prompts: false,
+            };
+            let mut scheduler = Scheduler::new(limits);
+            let pictures = vec![Placed::sees_ahead(3, 7), Placed::sees_ahead(10, 5)];
+            for _ in 0..2 {
+                let request = Request::new(vec![1; 30]).pictures(pictures.clone());
+                scheduler.add(request, 32);
+            }
+            let mut seen = Vec::new();
+            for _ in 0..20 {
+                let Some(step) = scheduler.plan(&[]) else {
+                    break;
+                };
+                check(&scheduler, &step, limits);
+                for sequence in &step.sequences {
+                    let places = sequence.cached..sequence.cached + sequence.new;
+                    let touches = |it: &&Placed| it.start < places.end && places.start < it.end();
+                    let first = pictures.iter().find(touches);
+                    assert_eq!(first.is_some(), sequence.sees_ahead);
+                    if let Some(picture) = first {
+                        assert_eq!(places, picture.start..picture.end());
+                        seen.push(picture.start);
+                    }
+                }
+                for choice in step.choices {
+                    scheduler.accept(choice.id, 1);
+                }
+            }
+            seen.sort_unstable();
+            assert_eq!(seen, [3, 3, 10, 10], "{step_tokens}");
+        }
+    }
+
+    #[test]
     fn stops_at_a_token() {
         let limits = Limits {
             page_length: 4,
             pages: 10,
             step_tokens: 10,
             sequences: 4,
+            whole_prompts: false,
         };
         let mut scheduler = Scheduler::new(limits);
         let id = scheduler.add(Request::new([1, 2, 3]).stop([5, 6]), 40);

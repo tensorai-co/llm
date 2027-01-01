@@ -36,7 +36,13 @@ impl Experts {
         let router = weights.tensor_as(&name("router.scale"), &[hidden], DType::F32)?;
         let router = affine(&router, 1.0 / (hidden as f32).sqrt(), 0.0)?;
         let factors = weights.tensor_as(&name("router.per_expert_scale"), &[count], DType::F32)?;
-        let stack = |part, out, r#in| weights.whole_stack(&name(part), [count, out, r#in]);
+        let stack = |part: &str, out, r#in| {
+            if weights.is_gguf() {
+                let each = (0..count).map(|index| name(&format!("experts.{index}.{part}")));
+                return weights.stack(&each.collect::<Vec<_>>(), out, r#in);
+            }
+            weights.whole_stack(&name(&format!("experts.{part}")), [count, out, r#in])
+        };
         Ok(Self {
             router_norm: RmsNorm::new(router, sizes.norm.eps),
             router: weights.linear(&name("router.proj"), count, hidden, false)?,
@@ -44,8 +50,8 @@ impl Experts {
             factors: factors.reshape([count, 1])?,
             before: norm("pre_feedforward_layernorm_2")?,
             layers: TwoLayers {
-                first: stack("experts.gate_up_proj", 2 * inner, hidden)?,
-                second: stack("experts.down_proj", hidden, inner)?,
+                first: stack("gate_up_proj", 2 * inner, hidden)?,
+                second: stack("down_proj", hidden, inner)?,
                 biases: None,
             },
             after: norm("post_feedforward_layernorm_2")?,

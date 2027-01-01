@@ -37,6 +37,8 @@ pub(crate) struct Sampling {
     /// How many tokens to choose from. 0 means all
     pub top_k: usize,
     pub top_p: f32,
+    /// How likely a token has to be, compared with the most likely one. 0 means all
+    pub min_p: f32,
     /// What the scores of earlier tokens are divided by. 1 changes nothing
     pub repetition_penalty: f32,
     pub seed: u64,
@@ -53,6 +55,7 @@ impl Request {
                 temperature: 0.0,
                 top_k: 0,
                 top_p: 1.0,
+                min_p: 0.0,
                 repetition_penalty: 1.0,
                 seed: RandomState::new().build_hasher().finish(),
             },
@@ -111,6 +114,13 @@ impl Request {
         self
     }
 
+    /// Leaves out tokens with less than this share of the probability that the most likely
+    /// one has. 0 means all.
+    pub fn min_p(mut self, share: f32) -> Self {
+        self.sampling.min_p = share;
+        self
+    }
+
     /// Above 1, tokens that are already in the prompt or the result become less
     /// likely. 1 changes nothing.
     pub fn repetition_penalty(mut self, penalty: f32) -> Self {
@@ -136,6 +146,7 @@ impl Sampling {
         let Self {
             temperature,
             top_p,
+            min_p,
             repetition_penalty: penalty,
             ..
         } = *self;
@@ -146,6 +157,9 @@ impl Sampling {
             return Err(format!(
                 "top_p has to be above 0 and at most 1, not {top_p}"
             ));
+        }
+        if !(0.0..=1.0).contains(&min_p) {
+            return Err(format!("min_p has to be from 0 to 1, not {min_p}"));
         }
         if !(penalty.is_finite() && penalty > 0.0) {
             return Err(format!(

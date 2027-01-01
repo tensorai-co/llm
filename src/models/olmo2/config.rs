@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::{
     Result,
-    config::{Settings, Sizes, unknown_layer},
+    config::{Norm, Settings, Sizes, unknown_layer},
     layers::{AttentionConfig, ExpertsConfig, GatedDeltaConfig, Inputs, Rope},
 };
 
@@ -69,8 +69,12 @@ fn kinds(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Vec<
     if settings.has("linear_num_key_heads") {
         let can_turn = settings.optional("linear_allow_neg_eigval")?;
         let gated_delta = GatedDeltaConfig {
-            eps: 1e-5,
+            norm: Norm {
+                eps: 1e-5,
+                ..sizes.norm
+            },
             fastest: if can_turn.unwrap_or(false) { 2.0 } else { 1.0 },
+            sigmoid: None,
             ..GatedDeltaConfig::read(settings, sizes, Inputs::Single)?
         };
         // Such layers follow the order of the text, so attention does without.

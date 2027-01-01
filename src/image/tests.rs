@@ -18,6 +18,11 @@ impl Expected {
         Self(fs::read(path).unwrap())
     }
 
+    fn has(&self, name: &str) -> bool {
+        let file = SafeTensors::from_bytes(&self.0).unwrap();
+        file.tensor(name).is_ok()
+    }
+
     fn floats(&self, name: &str) -> Vec<f32> {
         let file = SafeTensors::from_bytes(&self.0).unwrap();
         file.tensor(name).unwrap().values().unwrap().into_owned()
@@ -58,7 +63,15 @@ fn devices() -> Vec<Device> {
     devices
 }
 
-const KINDS: [&str; 3] = ["qwen3_5", "ministral3", "gemma4"];
+const KINDS: [&str; 7] = [
+    "qwen3_5",
+    "ministral3",
+    "gemma4",
+    "gemma4_large",
+    "gemma3",
+    "gemma4_unified",
+    "exaone4_5",
+];
 
 fn data(kind: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/pictures");
@@ -72,9 +85,10 @@ fn open(kind: &str, device: &Device) -> Decoder {
 
 /// The marks in the small models
 fn marks(kind: &str) -> Marks {
-    let is_gemma = kind == "gemma4";
+    let is_gemma = kind.starts_with("gemma4");
     let is_mistral = kind == "ministral3";
     Marks {
+        text: None,
         group: 60,
         start: is_gemma.then_some(63),
         line: is_mistral.then_some(61),
@@ -135,13 +149,21 @@ fn small_models_read_pictures_like_transformers() {
                 vectors: nn::cat(&parts, 0).unwrap(),
             };
             let count = tokens.len();
-            let sequence = Sequence {
+            let sequence = |places: std::ops::Range<usize>, sees_ahead| Sequence {
                 pages: vec![0],
-                cached: 0,
-                new: count,
-                state: 0,
+                cached: places.start,
+                new: places.len(),
+                sees_ahead,
+                ..Sequence::default()
             };
-            let mut pages = Pages::new(128, &[sequence], &device).unwrap();
+            let (mut sequences, mut start) = (Vec::new(), 0);
+            for picture in placed.iter().filter(|picture| picture.sees_ahead) {
+                sequences.push(sequence(start..picture.start, false));
+                sequences.push(sequence(picture.start..picture.end(), true));
+                start = picture.end();
+            }
+            sequences.push(sequence(start..count, false));
+            let mut pages = Pages::new(128, &sequences, &device).unwrap();
             if cut.is_spatial {
                 let along = |direction: usize| {
                     let placed = &placed;
@@ -153,7 +175,7 @@ fn small_models_read_pictures_like_transformers() {
             }
             let input = Tensor::from_slice(&tokens, [count], &device).unwrap();
             let cache = decoder.cache(128, 1).unwrap();
-            let rows = decoder.forward_with(&input, Some(&seen), &pages, &cache);
+            let rows = decoder.forward_with(&input, Some(&seen), &pages, &cache, false);
             let scores = decoder.scores(&rows.unwrap()).unwrap();
             let scores = scores.to_vec::<f32>().unwrap();
             let (most, _) = difference(&scores, &expected.floats("scores"));
@@ -213,11 +235,13 @@ fn many_requests_with_pictures_run_together() {
 #[ignore = "needs a file from Transformers"]
 fn sizes_and_pixels_are_the_same() {
     let expected = Expected::read(std::env::var("SIZES").unwrap());
-    let cut = |patch, group, fit| Cut {
+    let cut = |patch, group, fit, filter| Cut {
         patch,
         group,
         fit,
+        filter,
         is_spatial: false,
+        sees_ahead: false,
     };
     let pixels = Fit::Pixels {
         least: 65536,
@@ -226,9 +250,14 @@ fn sizes_and_pixels_are_the_same() {
     for number in 0..8 {
         let picture = expected.picture(&format!("{number}.picture"));
         for (kind, cut) in [
-            ("qwen3_5", cut(16, 2, pixels)),
-            ("ministral3", cut(14, 2, Fit::Side(700))),
-            ("gemma4", cut(16, 3, Fit::Groups(280))),
+            ("qwen3_5", cut(16, 2, pixels, Filter::Cubic)),
+            ("ministral3", cut(14, 2, Fit::Side(700), Filter::Cubic)),
+            ("gemma4", cut(16, 3, Fit::Groups(280), Filter::Cubic)),
+            ("gemma3", cut(14, 4, Fit::Square(896), Filter::Linear)),
+            (
+                "gemma4_unified",
+                cut(48, 1, Fit::Groups(280), Filter::Cubic),
+            ),
         ] {
             let name = format!("{number}.{kind}");
             let patches = cut.cut(&picture).unwrap();
@@ -313,6 +342,8 @@ fn pictures_have_to_be_in_the_prompt() {
         group: 2,
         fit: Fit::Side(40),
         is_spatial: true,
+        sees_ahead: false,
+        filter: Filter::Cubic,
     };
     let picture = Image::from_rgb(16, 24, vec![0; 16 * 24 * 3]).unwrap();
     let marks = marks("qwen3_5");
@@ -344,6 +375,10 @@ fn published_models_read_pictures_like_transformers() {
     pictures.sort_by_key(|entry| entry.as_ref().unwrap().path());
     let weights = std::env::var("WEIGHTS").ok().map(PathBuf::from);
     for (dtype, kind) in [(DType::F32, "float32"), (DType::BF16, "bfloat16")] {
+        // Large models only fit in one of them.
+        if !expected.has(&format!("0.{kind}.written")) {
+            continue;
+        }
         let options = Decoder::options().dtype(dtype);
         let decoder = options.open_files(path("MODEL"), weights.as_deref());
         let decoder = decoder.unwrap();
@@ -366,16 +401,19 @@ fn published_models_read_pictures_like_transformers() {
             let vectors = vectors.to_vec::<f32>().unwrap();
             let time = start.elapsed();
             let exact = expected.floats(&format!("{number}.float32.vectors"));
-            let rounded = expected.floats(&format!("{number}.bfloat16.vectors"));
             let size = (exact.iter().map(|x| x * x).sum::<f32>() / exact.len() as f32).sqrt();
             let ours = difference(&vectors, &exact).1 / size;
-            let theirs = difference(&rounded, &exact).1 / size;
+            let rounded = format!("{number}.bfloat16.vectors");
+            let theirs = match expected.has(&rounded) {
+                true => difference(&expected.floats(&rounded), &exact).1 / size,
+                false => f32::NAN,
+            };
             println!(
                 "{kind} {number} {picture:?}: vectors {ours:.6}, theirs {theirs:.6}, {time:?}"
             );
         }
         drop(decoder);
-        let options = crate::Model::options().dtype(dtype).memory(0.8);
+        let options = crate::Model::options().dtype(dtype).memory(0.95);
         let model = options.open_files(path("MODEL"), weights.as_deref());
         let model = model.unwrap();
         for (number, entry) in pictures.iter().enumerate() {

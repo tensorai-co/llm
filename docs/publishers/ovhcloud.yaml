@@ -1,0 +1,15 @@
+publisher: OVHcloud
+accounts: [OVHaiLLM]
+checked: 2027-01-01
+
+models:
+  - name: olala-v1.0-mini:7b
+    added: 2026-10-30
+    type: olala
+    parameters: 6.77B
+    context: 100000
+    experts: 256
+    capabilities: [tools, reasoning]
+    support: compared
+    versions:
+      bf16: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/tree/8528ab5107fb64fd5f8e74d57cfa9d8dfa81d1d7

@@ -1,0 +1,18 @@
+publisher: Villanova.AI
+accounts: [VillanovaAI]
+checked: 2026-12-31
+
+models:
+  - name: villanova2:15b
+    added: 2026-11-05
+    type: qwen3_next
+    parameters: 15.5B
+    context: 131072
+    experts: 64
+    layers: [full_attention, linear_attention]
+    capabilities: [tools, reasoning]
+    support: compared
+    versions:
+      bf16: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B/tree/506434ce573c46b0c881ad8b4b89392866be03ec
+      q8_0: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-GGUF/blob/4ce1353eac0ebf1600685b197356c7cfd8042a37/Villanova2-15B-A3B-Q8_0.gguf
+      q4_k_m: https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-GGUF/blob/4ce1353eac0ebf1600685b197356c7cfd8042a37/Villanova2-15B-A3B-Q4_K_M.gguf

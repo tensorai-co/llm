@@ -208,10 +208,10 @@ model is downloaded:
 
 | Name | | Models |
 |---|---|---|
-| `tools` | Asks for a function, and reads the result | 86 |
-| `reasoning` | Thinks before it answers | 52 |
+| `tools` | Asks for a function, and reads the result | 142 |
+| `reasoning` | Thinks before it answers | 107 |
 | `structured_outputs` | Follows a JSON schema | All |
-| `image` | Reads pictures | 15 |
+| `image` | Reads pictures | 24 |
 
 Asking for anything else is `Error::Unsupported`, before the model starts:
 `smollm2:1.7b cannot use tools`.
@@ -244,7 +244,7 @@ async fn print(model: &Model) -> llm::Result<()> {
 | | |
 |---|---|
 | `max_tokens(500)` | The most new tokens, with reasoning |
-| `temperature(0.6)`, `top_k(20)`, `top_p(0.95)` | How much is left to chance |
+| `temperature(0.6)`, `top_k(20)`, `top_p(0.95)`, `min_p(0.1)` | How much is left to chance |
 | `seed(7)` | Makes the choices repeatable |
 | `stop(["\n\n"])` | Ends the answer before any of these words |
 | `reasoning_effort(ReasoningEffort::None)` | How much it thinks before it answers |
@@ -317,7 +317,7 @@ fn main() -> llm::Result<()> {
     let mut cached = 0;
     for _ in 0..20 {
         // One sequence that uses the whole cache, as a single page
-        let sequence = Sequence { pages: vec![0], cached, new: new.len(), state: 0 };
+        let sequence = Sequence { pages: vec![0], cached, new: new.len(), ..Default::default() };
         let pages = Pages::new(256, &[sequence], device)?;
         let tokens = Tensor::from_slice(&new, [new.len()], device)?;
         let rows = model.forward(&tokens, &pages, &cache)?;
@@ -347,6 +347,25 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Apertus | `apertus` |
 | Bienenelfe, also in FP8 | `bienenelfe1` |
 | BitNet, with weights of -1, 0 and 1 | `bitnet` |
+| EKA 1, with experts | `eka_v1` |
+| ERNIE 4.5, with experts | `ernie4_5_moe` |
+| EXAONE 4.5, also in FP8 | `exaone4_5` |
+| GigaChat 4, with experts, also in FP8 | `gigachat4` |
+| GLM 4.7 Flash, with experts | `glm4_moe_lite` |
+| HRM-Text | `hrm_text` |
+| Inkling 2 Mini | `inkling2_loop` |
+| Laguna, with experts, also in FP8 | `laguna` |
+| Muse Glimmer 1 and 1.5 | `muse_glimmer` |
+| Nemotron Flash | `nemotron_flash` |
+| Nemotron Labs Dory 2 | `dory2` |
+| Cohere's North Mini Code, with experts, also in FP8 | `cohere2_moe` |
+| Olala, with experts | `olala` |
+| Phi-4-mini-flash | `phi4flash` |
+| Raon 1 Mini | `raon1_mini` |
+| Raon 1 nano | `raon1_nano` |
+| Sage NCP | `sage_ncp` |
+| Sarvam, with experts, also in FP8 | `sarvam_moe` |
+| Seed-OSS | `seed_oss` |
 | Cohere's Tiny Aya | `cohere2` |
 | DeepSeek V3 and R1 in FP8, and small models like GigaChat 3.1 and Moonlight | `deepseek_v3` |
 | ERNIE 4.5, without experts | `ernie4_5` |
@@ -411,11 +430,12 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | SmolLM3 | `smollm3` |
 | Spark X2.5 and X2.6, also in FP8 | `spark2_5` |
 | Trinity Nano | `afmoe` |
+| Xing 4.0, with experts, also in FP8 | `xing4_0` |
 | Youtu-LLM | `youtu` |
 | ZAYA1 | `zaya` |
 
-[The list](docs/publishers/README.md) has the names of all models and versions.
-[MODELS.md](docs/MODELS.md) shows how close the results are to those of Transformers.
+[The list](docs/publishers/README.md) has the names of all models and versions, and says which
+ones were compared with Transformers.
 
 ### Which models are added
 

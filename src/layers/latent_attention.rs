@@ -2,11 +2,11 @@ use nn::{
     AttentionOptions, DType, Device, Linear, Pages, RmsNorm, Tensor, add, attention, cat, glu,
 };
 
-use super::Rope;
+use super::{Gates, Rope};
 use crate::{
     Result,
     config::Norm,
-    decoder::{LayerCache, Mixer, Per, Room},
+    decoder::{AnyNorm, LayerCache, Mixer, Per, Room, times},
     weights::Weights,
 };
 
@@ -25,11 +25,18 @@ pub(crate) struct LatentAttentionConfig {
     pub turning: usize,
     /// The size of each value
     pub value: usize,
-    /// Whether each head decides how much of its result to keep
-    pub has_gates: bool,
+    /// Whether each head, or each value of it, decides how much of its result to keep.
+    /// [`Gates::Queries`] is not possible here.
+    pub gates: Option<Gates>,
     /// For what is compressed
     pub norm: Norm,
-    pub rope: Rope,
+    /// Multiply the compressed queries, and the compressed keys and values, after the norm
+    pub factors: [f32; 2],
+    /// Whether the queries have a row of their own, and each part of a query or key has a norm.
+    /// No model here has only one of both.
+    pub apart: bool,
+    /// Without it, nothing turns.
+    pub rope: Option<Rope>,
 }
 
 /// Attention that makes the keys and values of all heads from a few values for each
@@ -42,9 +49,15 @@ pub(crate) struct LatentAttention {
     /// The gates, the queries, the compressed values, and the turning part of the keys, next
     /// to each other
     input: Linear,
+    /// The gates, if they are not in `input`
+    gate: Option<Linear>,
+    /// Makes the last two of them, if they have a row of their own
+    other_input: Option<Linear>,
+    /// For the still and the turning part of queries, and then of keys
+    norms: Option<[RmsNorm; 4]>,
     /// For compressed queries
-    queries: Option<(RmsNorm, Linear)>,
-    norm: RmsNorm,
+    queries: Option<(AnyNorm, Linear)>,
+    norm: AnyNorm,
     /// The still part of the key, and the value, for each head
     keys_values: Linear,
     output: Linear,
@@ -61,7 +74,7 @@ impl LatentAttention {
             still,
             turning,
             value,
-            has_gates,
+            gates,
             norm,
             ..
         } = config;
@@ -70,7 +83,7 @@ impl LatentAttention {
         let (first, queries) = match config.compressed_queries {
             None => ((name("q_proj"), all_queries), None),
             Some(size) => {
-                let norm = weights.rms_norm(&name("q_a_layernorm"), size, norm)?;
+                let norm = weights.norm(&name("q_a_layernorm"), size, norm)?;
                 let output = weights.linear(&name("q_b_proj"), all_queries, size, false)?;
                 ((name("q_a_proj"), size), Some((norm, output)))
             }
@@ -86,12 +99,46 @@ impl LatentAttention {
         } else {
             weights.linear(&name("kv_b_proj"), both, compressed, false)?
         };
-        let gates = has_gates.then(|| (name("g_proj"), heads));
-        let input: Vec<_> = gates.into_iter().chain([first, second]).collect();
+        let size = if gates == Some(Gates::Heads) {
+            1
+        } else {
+            value
+        };
+        let first_gates = gates.map(|_| (name("g_proj"), heads * size));
+        let mut input: Vec<_> = first_gates.into_iter().chain([first]).collect();
+        let (mut other_input, mut norms) = (None, None);
+        if config.apart {
+            other_input = Some(weights.linear(&second.0, second.1, hidden, false)?);
+            let norm = Norm {
+                offset: 0.0,
+                ..norm
+            };
+            let norm = |part, size| weights.rms_norm(&name(part), size, norm);
+            norms = Some([
+                norm("q_content_norm", still)?,
+                norm("q_pos_norm", turning)?,
+                norm("k_content_norm", still)?,
+                norm("k_pos_norm", turning)?,
+            ]);
+        } else {
+            input.push(second);
+        }
+        // The gates are small, so they may have more bits than the rest.
+        let mut gate = None;
+        let mut joined = &input[..];
+        if let (true, Some(((name, size), others))) = (gates.is_some(), input.split_first())
+            && !weights.can_join(&input)
+        {
+            gate = Some(weights.linear(name, *size, hidden, false)?);
+            joined = others;
+        }
         Ok(Self {
-            input: weights.joined(&input, hidden, false)?,
+            input: weights.joined(joined, hidden, false)?,
+            gate,
+            other_input,
+            norms,
             queries,
-            norm: weights.rms_norm(&name("kv_a_layernorm"), compressed, norm)?,
+            norm: weights.norm(&name("kv_a_layernorm"), compressed, norm)?,
             keys_values,
             output: weights.linear(&name("o_proj"), hidden, heads * value, false)?,
             device: weights.device().clone(),
@@ -101,56 +148,102 @@ impl LatentAttention {
     }
 }
 
-impl Mixer for LatentAttention {
-    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+impl LatentAttention {
+    /// The same as [`Mixer::forward`]. `other` makes the keys and values, if they have a row of
+    /// their own.
+    pub fn forward_both(
+        &self,
+        x: &Tensor,
+        other: &Tensor,
+        pages: &Pages,
+        cache: &LayerCache,
+    ) -> nn::Result<Tensor> {
         let LatentAttentionConfig {
             heads,
             compressed,
             still,
             turning,
             value,
-            has_gates,
+            gates,
+            factors,
             ref rope,
             ..
         } = self.config;
         let (length, whole) = (x.shape()[0], still + turning);
         let all = self.input.forward(x)?;
-        let end = all.shape()[1];
-        let start = end - compressed - turning;
+        let (start, pair) = match &self.other_input {
+            Some(input) => (all.shape()[1], input.forward(other)?),
+            None => {
+                let end = all.shape()[1];
+                let start = end - compressed - turning;
+                (start, all.slice(1, start..end)?)
+            }
+        };
+        let normed = |which: usize, x: Tensor| match &self.norms {
+            Some(norms) => norms[which].forward(&x),
+            None => Ok(x),
+        };
         let by_head = |x: &Tensor, size| x.reshape([1, length, heads, size])?.transpose(1, 2);
 
-        let gates = if has_gates { heads } else { 0 };
-        let mut q = all.slice(1, gates..start)?;
+        let for_gates = match gates {
+            Some(Gates::Heads) => 1,
+            Some(_) => value,
+            None => 0,
+        };
+        let (given, skipped) = match &self.gate {
+            Some(gate) => (Some(gate.forward(x)?), 0),
+            None => (None, heads * for_gates),
+        };
+        let mut q = all.slice(1, skipped..start)?;
         if let Some((norm, output)) = &self.queries {
-            q = output.forward(&norm.forward(&q)?)?;
+            q = output.forward(&times(norm.forward(&q)?, factors[0])?)?;
         }
-        let q = by_head(&q, whole)?;
-        let turned = rope.forward_queries(&q.slice(3, still..whole)?, pages.positions())?;
-        let q = cat(&[&q.slice(3, 0..still)?, &turned], 3)?;
+        let mut q = by_head(&q, whole)?;
+        if rope.is_some() || self.norms.is_some() {
+            let mut turned = normed(1, q.slice(3, still..whole)?)?;
+            if let Some(rope) = rope {
+                turned = rope.forward_queries(&turned, pages.positions())?;
+            }
+            q = cat(&[&normed(0, q.slice(3, 0..still)?)?, &turned], 3)?;
+        }
 
-        let both = self.norm.forward(&all.slice(1, start..end - turning)?)?;
+        let both = self.norm.forward(&pair.slice(1, 0..compressed)?)?;
+        let both = times(both, factors[1])?;
         let both = by_head(&self.keys_values.forward(&both)?, still + value)?;
-        let k = all.slice(1, end - turning..end)?;
-        let k = rope.forward(&k.reshape([1, 1, length, turning])?, pages.positions())?;
+        let k = pair.slice(1, compressed..compressed + turning)?;
+        let mut k = normed(3, k.reshape([1, 1, length, turning])?)?;
+        if let Some(rope) = rope {
+            k = rope.forward(&k, pages.positions())?;
+        }
         // The same for each head
         let k = add(
             &k,
             &Tensor::zeros([1, heads, 1, 1], self.dtype, &self.device)?,
         )?;
-        let k = cat(&[&both.slice(3, 0..still)?, &k], 3)?;
+        let k = cat(&[&normed(2, both.slice(3, 0..still)?)?, &k], 3)?;
         let v = both.slice(3, still..still + value)?;
 
         let [keys, values] = &cache.parts;
         keys.index_copy(2, pages.slots(), &k)?;
         values.index_copy(2, pages.slots(), &v)?;
         let mut options = AttentionOptions::new().causal(true).pages(pages.clone());
-        options.scale = Some(rope.score_scale() / (whole as f32).sqrt());
+        let scale = rope.as_ref().map_or(1.0, Rope::score_scale);
+        options.scale = Some(scale / (whole as f32).sqrt());
         let mut y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
-        if has_gates {
-            let gates = all.slice(1, 0..heads)?.reshape([1, length, heads, 1])?;
-            y = glu(&y, &gates)?;
+        if for_gates > 0 {
+            let gates = match given {
+                Some(gates) => gates,
+                None => all.slice(1, 0..skipped)?,
+            };
+            y = glu(&y, &gates.reshape([1, length, heads, for_gates])?)?;
         }
         self.output.forward(&y.reshape([length, heads * value])?)
+    }
+}
+
+impl Mixer for LatentAttention {
+    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+        self.forward_both(x, x, pages, cache)
     }
 
     fn cache(&self, room: Room) -> nn::Result<LayerCache> {

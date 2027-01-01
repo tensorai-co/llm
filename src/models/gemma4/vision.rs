@@ -1,15 +1,15 @@
-//! How Gemma 4 E2B and E4B read pictures.
+//! How Gemma 4 reads pictures. The 12B model does it in another way.
 
 use nn::{
     AttentionOptions, DType, Linear, RmsNorm, Tensor, add, affine, attention, cat, clamp,
-    embedding, gelu_tanh, mean, mul, rms_norm, rope, rope_frequencies,
+    embedding, gelu_tanh, mean, mul, rms_norm, rope, rope_frequencies, sub,
 };
 
 use crate::{
     Error, Result,
     config::Norm,
     decoder::Vision,
-    image::{Cut, Fit, MarkNames, Patches},
+    image::{Cut, Filter, Fit, MarkNames, Patches},
     layers::PatchInput,
     models::{Opened, PictureSettings, Pictures},
     weights::{PictureNames, Weights},
@@ -17,6 +17,7 @@ use crate::{
 
 pub(super) const PICTURES: Pictures = Pictures {
     marks: MarkNames {
+        text: None,
         group: "<|image|>",
         start: Some("<|image>"),
         line: None,
@@ -43,6 +44,8 @@ pub(super) const PICTURES: Pictures = Pictures {
         outside: &[
             ("v.patch_embd", INPUT),
             ("v.position_embd.weight", PLACES),
+            ("v.std_bias", MIDDLE),
+            ("v.std_scale", SCALE),
             (
                 "mm.input_projection",
                 "model.embed_vision.embedding_projection",
@@ -55,35 +58,48 @@ pub(super) const PICTURES: Pictures = Pictures {
 
 const INPUT: &str = "model.vision_tower.patch_embedder.input_proj";
 const PLACES: &str = "model.vision_tower.patch_embedder.position_embedding_table";
+const MIDDLE: &str = "model.vision_tower.std_bias";
+const SCALE: &str = "model.vision_tower.std_scale";
 
-/// A layer that keeps what goes in and what comes out in a range.
+/// A layer that may keep what goes in and what comes out in a range.
 struct Clipped {
     layer: Linear,
-    input: [f32; 2],
-    output: [f32; 2],
+    /// For what goes in and for what comes out
+    ranges: Option<[[f32; 2]; 2]>,
 }
 
 impl Clipped {
-    fn open(weights: &Weights, name: &str, out: usize, r#in: usize) -> Result<Self> {
+    fn open(
+        weights: &Weights,
+        name: &str,
+        out: usize,
+        r#in: usize,
+        is_clipped: bool,
+    ) -> Result<Self> {
         let range = |part: &str| -> Result<[f32; 2]> {
             Ok([
                 weights.number(&format!("{name}.{part}_min"))?,
                 weights.number(&format!("{name}.{part}_max"))?,
             ])
         };
-        let (input, output) = (range("input")?, range("output")?);
+        let ranges = match is_clipped {
+            true => Some([range("input")?, range("output")?]),
+            false => None,
+        };
         // GGUF files leave out this part of the name.
         let inside = if weights.is_gguf() { "" } else { ".linear" };
         Ok(Self {
             layer: weights.linear(&format!("{name}{inside}"), out, r#in, false)?,
-            input,
-            output,
+            ranges,
         })
     }
 
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
-        let x = clamp(x, self.input[0], self.input[1])?;
-        clamp(&self.layer.forward(&x)?, self.output[0], self.output[1])
+        let Some([input, output]) = self.ranges else {
+            return self.layer.forward(x);
+        };
+        let x = clamp(x, input[0], input[1])?;
+        clamp(&self.layer.forward(&x)?, output[0], output[1])
     }
 }
 
@@ -109,6 +125,8 @@ struct Encoder {
     heads: usize,
     layers: Vec<EncoderLayer>,
     eps: f32,
+    /// What to subtract from each vector at the end, and what to multiply it by then
+    last: Option<[Tensor; 2]>,
     output: Linear,
     dtype: DType,
 }
@@ -130,8 +148,8 @@ impl Encoder {
         let vision = &mut settings.vision;
         vision.only("num_key_value_heads", heads)?;
         vision.only("hidden_activation", "gelu_pytorch_tanh")?;
-        vision.only("standardize", false)?;
-        vision.only("use_clipped_linears", true)?;
+        let is_shifted = vision.optional("standardize")?.unwrap_or(false);
+        let is_clipped = vision.optional("use_clipped_linears")?.unwrap_or(false);
         vision.only("attention_bias", false)?;
         let head = hidden / heads;
         vision.only("head_dim", head)?;
@@ -144,12 +162,15 @@ impl Encoder {
             group,
             fit: Fit::Groups(settings.number("max_soft_tokens")?),
             is_spatial: false,
+            sees_ahead: settings.sees_ahead,
+            filter: Filter::Cubic,
         };
 
         let layer = |index: usize| {
             let name = |part: &str| format!("model.vision_tower.encoder.layers.{index}.{part}");
             let norm = |part, size| weights.rms_norm(&name(part), size, Norm::rms(eps));
-            let clipped = |part: &str, out, r#in| Clipped::open(weights, &name(part), out, r#in);
+            let clipped =
+                |part: &str, out, r#in| Clipped::open(weights, &name(part), out, r#in, is_clipped);
             let input = |part: &str| clipped(&format!("self_attn.{part}_proj"), hidden, hidden);
             Ok(EncoderLayer {
                 input: [input("q")?, input("k")?, input("v")?],
@@ -174,6 +195,10 @@ impl Encoder {
             let part = places.slice(0, direction..direction + 1)?;
             Ok(part.reshape([count, hidden])?)
         };
+        let last = match is_shifted {
+            true => Some([weights.row(MIDDLE, hidden)?, weights.row(SCALE, hidden)?]),
+            false => None,
+        };
         let project = "model.embed_vision.embedding_projection";
         // From -1 to 1
         let colors = [[0.5; 3]; 2];
@@ -184,6 +209,7 @@ impl Encoder {
             heads,
             layers: (0..layers).map(layer).collect::<Result<_>>()?,
             eps,
+            last,
             output: weights.linear(project, settings.hidden, hidden, false)?,
             dtype: weights.dtype(),
         };
@@ -270,7 +296,10 @@ impl Vision for Encoder {
         let groups = patches.count() / group;
         let x = x.cast(DType::F32)?.reshape([groups, group, hidden])?;
         let x = mean(&x, 1)?.reshape([groups, hidden])?;
-        let x = affine(&x, (hidden as f32).sqrt(), 0.0)?;
+        let mut x = affine(&x, (hidden as f32).sqrt(), 0.0)?;
+        if let Some([middle, scale]) = &self.last {
+            x = mul(&sub(&x, middle)?, scale)?;
+        }
         let x = rms_norm(&x, None, self.eps)?.cast(self.dtype)?;
         self.output.forward(&x)
     }

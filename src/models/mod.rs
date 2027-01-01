@@ -27,30 +27,40 @@ mod bailing_moe_linear;
 mod bienenelfe1;
 mod bitnet;
 mod cohere2;
+mod cohere2_moe;
 mod deepseek_v3;
 mod dory;
+mod dory2;
+mod eka_v1;
 mod ernie4_5;
+mod ernie4_5_moe;
 mod exaone;
 mod exaone4;
+mod exaone4_5;
 mod falcon_h1;
 mod flex_olmo;
 mod gemma3;
 mod gemma3n;
 mod gemma4;
 mod gemma4_unified;
+mod gigachat4;
 mod glm4;
+mod glm4_moe_lite;
 mod gpt_oss;
 mod granite;
 mod granite_swa;
 mod granitemoe_swa;
 mod granitemoehybrid;
 mod gravity_moe;
+mod hrm_text;
 mod hunyuan_v1_dense;
 mod hyperclovax;
+mod inkling2_loop;
 mod internlm3;
 mod jamba;
 mod k2_horizon;
 mod kanana2_tiny;
+mod laguna;
 mod lfm2;
 mod lfm2_moe;
 mod lfm3;
@@ -64,8 +74,11 @@ mod ministral3;
 mod mistral;
 mod mixtral;
 mod motif;
+mod muse_glimmer;
 mod nanbeige;
+mod nemotron_flash;
 mod nemotron_h;
+mod olala;
 mod olmicro;
 mod olmo2;
 mod olmo3;
@@ -75,6 +88,7 @@ mod pangu_embedded;
 mod param2moe;
 mod parambharatgen;
 mod phi3;
+mod phi4flash;
 mod phimoe;
 mod plamo2;
 mod plamo3;
@@ -84,8 +98,14 @@ mod qwen3_5;
 mod qwen3_5_moe;
 mod qwen3_moe;
 mod qwen3_next;
+mod raon1_mini;
+mod raon1_nano;
+mod sage_ncp;
+mod sarvam_moe;
+mod seed_oss;
 mod smollm3;
 mod spark2_5;
+mod xing4_0;
 mod youtu;
 mod zaya;
 
@@ -113,10 +133,14 @@ pub(crate) struct PictureSettings {
     pub processor: Value,
     /// The patches on each side of a group, if `config.json` says it outside of these
     pub group: Option<usize>,
+    /// The groups in each picture, if it is always the same number
+    pub groups: Option<usize>,
     /// The size of the vectors in the decoder
     pub hidden: usize,
     /// How exact its norms are
     pub eps: f32,
+    /// Whether `config.json` says that the parts of a picture see later ones
+    pub sees_ahead: bool,
 }
 
 impl PictureSettings {
@@ -135,13 +159,16 @@ impl PictureSettings {
             return Ok(None);
         }
         let group = settings.optional("spatial_merge_size")?;
+        let groups = settings.optional("mm_tokens_per_image")?;
         let mut text = settings.text()?;
         Ok(Some(Self {
             vision,
             processor,
             group,
+            groups,
             hidden: text.size("hidden_size")?,
             eps: text.required("rms_norm_eps")?,
+            sees_ahead: text.is("use_bidirectional_attention", "vision"),
         }))
     }
 
@@ -212,30 +239,40 @@ pub const MODELS: &[ModelKind] = &[
     bienenelfe1::MODEL,
     bitnet::MODEL,
     cohere2::MODEL,
+    cohere2_moe::MODEL,
     deepseek_v3::MODEL,
     dory::MODEL,
+    dory2::MODEL,
+    eka_v1::MODEL,
     ernie4_5::MODEL,
+    ernie4_5_moe::MODEL,
     exaone::MODEL,
     exaone4::MODEL,
+    exaone4_5::MODEL,
     falcon_h1::MODEL,
     flex_olmo::MODEL,
     gemma3::MODEL,
     gemma3n::MODEL,
     gemma4::MODEL,
     gemma4_unified::MODEL,
+    gigachat4::MODEL,
     glm4::MODEL,
+    glm4_moe_lite::MODEL,
     gpt_oss::MODEL,
     granite::MODEL,
     granite_swa::MODEL,
     granitemoe_swa::MODEL,
     granitemoehybrid::MODEL,
     gravity_moe::MODEL,
+    hrm_text::MODEL,
     hunyuan_v1_dense::MODEL,
     hyperclovax::MODEL,
+    inkling2_loop::MODEL,
     internlm3::MODEL,
     jamba::MODEL,
     k2_horizon::MODEL,
     kanana2_tiny::MODEL,
+    laguna::MODEL,
     lfm2::MODEL,
     lfm2_moe::MODEL,
     lfm3::MODEL,
@@ -249,8 +286,11 @@ pub const MODELS: &[ModelKind] = &[
     mistral::MODEL,
     mixtral::MODEL,
     motif::MODEL,
+    muse_glimmer::MODEL,
     nanbeige::MODEL,
+    nemotron_flash::MODEL,
     nemotron_h::MODEL,
+    olala::MODEL,
     olmicro::MODEL,
     olmo2::MODEL,
     olmo3::MODEL,
@@ -260,6 +300,7 @@ pub const MODELS: &[ModelKind] = &[
     param2moe::MODEL,
     parambharatgen::MODEL,
     phi3::MODEL,
+    phi4flash::MODEL,
     phimoe::MODEL,
     plamo2::MODEL,
     plamo3::MODEL,
@@ -269,8 +310,14 @@ pub const MODELS: &[ModelKind] = &[
     qwen3_5_moe::MODEL,
     qwen3_moe::MODEL,
     qwen3_next::MODEL,
+    raon1_mini::MODEL,
+    raon1_nano::MODEL,
+    sage_ncp::MODEL,
+    sarvam_moe::MODEL,
+    seed_oss::MODEL,
     smollm3::MODEL,
     spark2_5::MODEL,
+    xing4_0::MODEL,
     youtu::MODEL,
     zaya::MODEL,
 ];
@@ -284,9 +331,10 @@ fn find(settings: &mut Settings) -> Result<&'static ModelKind> {
         settings.default("model_type", name.to_lowercase());
     }
     let name: String = settings.required("model_type")?;
-    let name = name.strip_suffix("_text").unwrap_or(&name);
-    let model = MODELS.iter().find(|model| model.model_type == name);
-    model.ok_or_else(|| {
+    let find = |name: &str| MODELS.iter().find(|model| model.model_type == name);
+    // Most with this end are a part of a larger model.
+    let short = name.strip_suffix("_text").unwrap_or(&name);
+    find(&name).or_else(|| find(short)).ok_or_else(|| {
         let known: Vec<_> = MODELS.iter().map(|model| model.model_type).collect();
         let known = known.join(", ");
         Error::Config(format!(

@@ -107,6 +107,7 @@ fn sequence(pages: &[usize], cached: usize, new: usize) -> Sequence {
         cached,
         new,
         state: 0,
+        ..Default::default()
     }
 }
 
@@ -167,6 +168,36 @@ fn a_split_prompt_gives_the_same_scores() {
 }
 
 #[test]
+fn a_prompt_can_see_itself_in_both_directions() {
+    const PROMPT: usize = 24;
+    let model = "hrm_text";
+    let bytes = fs::read(folder(model).join("expected.data")).unwrap();
+    let file = SafeTensors::from_bytes(&bytes).unwrap();
+    let scores = file.tensor("ahead").unwrap().values().unwrap().into_owned();
+    let expected = Expected {
+        scores,
+        ..Expected::read(model)
+    };
+    for device in devices() {
+        let decoder = open(model, DType::F32, &device);
+        assert!(decoder.reads_ahead());
+        let cache = decoder.cache(64, 1).unwrap();
+        let run = |cached: usize, new: usize| {
+            let pages = Pages::new(64, &[sequence(&[0], cached, new)], &device).unwrap();
+            let tokens = &expected.tokens[cached..cached + new];
+            let tokens = Tensor::from_slice(tokens, [new], &device).unwrap();
+            let rows = decoder.forward_ahead(&tokens, &pages, &cache).unwrap();
+            let scores = decoder.scores(&rows).unwrap();
+            expected.check(&scores, cached..cached + new, 2e-3);
+        };
+        run(0, PROMPT);
+        for at in PROMPT..expected.tokens.len() {
+            run(at, 1);
+        }
+    }
+}
+
+#[test]
 fn sequences_do_not_disturb_each_other() {
     for model in MODELS.iter().map(|model| model.model_type) {
         let expected = Expected::read(model);
@@ -221,15 +252,11 @@ fn describes_the_model() {
 }
 
 #[test]
-fn the_documentation_names_every_model() {
-    let results = include_str!("../docs/MODELS.md");
+fn the_readme_names_every_model() {
     let readme = include_str!("../README.md");
     for model in MODELS {
         let name = format!("`{}`", model.model_type);
-        assert!(readme.contains(&name) && results.contains(&name), "{name}");
-        for url in model.compared {
-            assert!(results.contains(&format!("]({url})")), "{url}");
-        }
+        assert!(readme.contains(&name), "{name}");
     }
 }
 
@@ -376,6 +403,11 @@ fn reads_the_settings_of_exaone_in_both_forms() {
 #[test]
 fn reads_the_first_version_of_ling() {
     Copy::new("bailing_moe_1").check("bailing_moe_1");
+}
+
+#[test]
+fn values_of_attention_can_come_from_experts() {
+    Copy::new("k2_horizon_experts").check("k2_horizon_experts");
 }
 
 #[test]

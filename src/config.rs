@@ -33,6 +33,40 @@ const IGNORED: &[&str] = &[
     "use_cache",
 ];
 
+/// Settings for writing text that older versions of Transformers put next to those of the model.
+/// `generation_config.json` has them now.
+const WRITING: &[&str] = &[
+    "add_cross_attention",
+    "diversity_penalty",
+    "do_sample",
+    "early_stopping",
+    "encoder_no_repeat_ngram_size",
+    "id2label",
+    "is_decoder",
+    "is_encoder_decoder",
+    "label2id",
+    "length_penalty",
+    "max_length",
+    "min_length",
+    "no_repeat_ngram_size",
+    "num_beam_groups",
+    "num_beams",
+    "num_return_sequences",
+    "output_attentions",
+    "output_hidden_states",
+    "output_scores",
+    "remove_invalid_values",
+    "repetition_penalty",
+    "return_dict",
+    "return_dict_in_generate",
+    "temperature",
+    "tie_encoder_decoder",
+    "top_k",
+    "top_p",
+    "torchscript",
+    "typical_p",
+];
+
 /// Settings of the parts of a larger model that read pictures or listen.
 const PICTURES: &[&str] = &[
     "audio_config",
@@ -46,7 +80,9 @@ const PICTURES: &[&str] = &[
     "image_token_offset",
     "mm_tokens_per_image",
     "multimodal_projector_bias",
+    "out_hidden_size",
     "projector_hidden_act",
+    "projector_hidden_size",
     "spatial_merge_size",
     "vision_config",
     "vision_feature_layer",
@@ -160,6 +196,10 @@ impl Settings {
         let Some(mut text) = self.group("text_config")? else {
             return Ok(self);
         };
+        // EXAONE 4.5 has it twice.
+        if let Some(size) = text.0.get("vocab_size").cloned() {
+            self.only("vocab_size", size)?;
+        }
         for name in ["tie_word_embeddings", QUANTIZATION] {
             if let Some(value) = self.0.remove(name) {
                 text.0.insert(name.into(), value);
@@ -171,6 +211,9 @@ impl Settings {
         }
         self.ignore(PICTURES);
         self.ignore(IGNORED);
+        self.ignore(WRITING);
+        // For layers that guess several tokens at once
+        self.ignore(&["mtp_config"]);
         self.only("language_model_only", false)?;
         // Tokens that stand for pictures
         let is_token = |name: &str| name.ends_with("_token_id");
@@ -209,6 +252,14 @@ impl Settings {
         }
     }
 
+    /// For a setting that only repeats another one. Fails if the two differ.
+    pub fn repeats(&mut self, name: &str, other: &str) -> Result<()> {
+        match self.0.get(other).cloned() {
+            Some(value) => self.only(name, value),
+            None => Ok(()),
+        }
+    }
+
     /// A setting that contains other settings.
     pub fn group(&mut self, name: &str) -> Result<Option<Self>> {
         Ok(self.optional(name)?.map(Self))
@@ -224,6 +275,23 @@ impl Settings {
             ))),
             _ => Ok(types),
         }
+    }
+
+    /// Which layers have experts, if the setting for it is there.
+    pub fn expert_layers(&mut self, layers: usize) -> Result<Option<Vec<bool>>> {
+        let Some(types) = self.optional::<Vec<String>>("mlp_layer_types")? else {
+            return Ok(None);
+        };
+        if types.len() != layers {
+            let message = "`mlp_layer_types` has another number of layers";
+            return Err(Error::Config(message.into()));
+        }
+        let kinds = types.iter().map(|kind| match kind.as_str() {
+            "sparse" => Ok(true),
+            "dense" => Ok(false),
+            other => Err(unknown_layer(other)),
+        });
+        kinds.collect::<Result<_>>().map(Some)
     }
 
     /// Fails if a layer cannot see all earlier positions.
@@ -244,8 +312,16 @@ impl Settings {
             .get(QUANTIZATION)
             .and_then(|group| group.get("quant_method"));
         let method = method.and_then(Value::as_str).map(str::to_owned);
+        // 4-bit floats need a model that knows how its files name their parts.
+        let algorithm = self
+            .0
+            .get(QUANTIZATION)
+            .and_then(|group| group.get("quant_algo"));
+        if algorithm.is_some_and(|name| name == "NVFP4") {
+            return Ok(None);
+        }
         let name = match method.as_deref() {
-            Some(name @ ("fp8" | "compressed-tensors" | "modelopt" | "bitnet")) => name,
+            Some(name @ ("fp8" | "mxfp8" | "compressed-tensors" | "modelopt" | "bitnet")) => name,
             _ => return Ok(None),
         };
         let mut group: Self = self.required(QUANTIZATION).map(Self)?;
@@ -268,6 +344,10 @@ impl Settings {
             // Which of its two files has the settings changes how much is there.
             group.modelopt()?;
             Compact::Matrix
+        } else if name == "mxfp8" {
+            group.only("dequantize", false)?;
+            group.ignore(&["activation_scheme"]);
+            Compact::Block(group.required("weight_block_size")?)
         } else if name == "fp8" {
             group.only("fmt", "e4m3")?;
             // Each scale is a power of two, but the files have it as a plain number.
@@ -317,8 +397,25 @@ impl Settings {
         self.ignore(&["kv_cache_scheme"]);
         self.only("quantization_status", "compressed")?;
         self.ignore(&["global_compression_ratio", "version"]);
-        for name in ["sparsity_config", "transform_config"] {
-            self.only(name, Value::Object(Map::new()))?;
+        self.only("sparsity_config", Value::Object(Map::new()))?;
+        if let Some(mut turns) = self.group("transform_config")? {
+            let groups: Option<Map<String, Value>> = turns.optional("config_groups")?;
+            for group in groups.unwrap_or_default().values() {
+                let parts = group.get("apply").and_then(Value::as_array);
+                let places = parts.into_iter().flatten().map(|part| &part["location"]);
+                // The weights in the file are already turned. Everything else would have to
+                // be turned while the model runs.
+                let is_done = |place: &Value| {
+                    let place = place.as_str().unwrap_or_default();
+                    matches!(place, "weight_input" | "weight_output")
+                };
+                if !places.into_iter().all(is_done) {
+                    let message = "`transform_config` changes more than weights, which is not \
+                                   supported";
+                    return Err(Error::Config(message.into()));
+                }
+            }
+            turns.finish()?;
         }
         let groups: Map<String, Value> = self.required("config_groups")?;
         let mut found = None;
@@ -364,6 +461,7 @@ impl Settings {
     pub fn finish(mut self) -> Result<()> {
         self.0.retain(|_, value| !value.is_null());
         self.ignore(IGNORED);
+        self.ignore(WRITING);
         if self.0.is_empty() {
             return Ok(());
         }
@@ -402,11 +500,16 @@ pub(crate) struct Norm {
     pub offset: f32,
     /// Whether they also subtract the mean, and add a bias if there is one
     pub centered: bool,
+    /// Whether there are no weights
+    pub is_plain: bool,
     /// Whether they have no weights, and give each row the length 1
     pub unit: bool,
     /// Into how many parts of the same size they cut each row. Each part has a length of
     /// its own.
     pub groups: usize,
+    /// Whether two small layers after the norm decide how much of each value to keep, and what
+    /// the result is multiplied with
+    pub gate: Option<f32>,
 }
 
 impl Norm {
@@ -416,8 +519,10 @@ impl Norm {
             eps,
             offset: 0.0,
             centered: false,
+            is_plain: false,
             unit: false,
             groups: 1,
+            gate: None,
         }
     }
 
@@ -425,6 +530,7 @@ impl Norm {
     pub const fn layer(eps: f32) -> Self {
         Self {
             centered: true,
+            is_plain: false,
             ..Self::rms(eps)
         }
     }
@@ -435,6 +541,8 @@ pub(crate) struct Sizes {
     pub vocabulary: usize,
     /// Rows of the embedding after these, which text never needs
     pub unused_rows: usize,
+    /// The same for the head
+    pub unused_scores: usize,
     /// The most positions the model was made for
     pub context: usize,
     pub layers: usize,
@@ -448,6 +556,8 @@ pub(crate) struct Sizes {
     pub tied: bool,
     /// Whether each column of the head is made one long
     pub even_head: bool,
+    /// Whether each row of the embedding goes through a norm without weights
+    pub even_rows: bool,
     pub factors: Factors,
 }
 
@@ -476,6 +586,7 @@ impl Sizes {
         Ok(Self {
             vocabulary: settings.size("vocab_size")?,
             unused_rows: 0,
+            unused_scores: 0,
             context: settings.size("max_position_embeddings")?,
             layers: settings.size("num_hidden_layers")?,
             hidden,
@@ -485,6 +596,7 @@ impl Sizes {
             norm: Norm::rms(settings.required("rms_norm_eps")?),
             tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
             even_head: false,
+            even_rows: false,
             factors: Factors {
                 embedding: 1.0,
                 residual: 1.0,

@@ -104,6 +104,8 @@ def our_name(official, count):
     dropped = {"nvidia", "instruct", "it", "chat", "sft", "pt", *BITS, *GGUF} - {"bitnet"}
     name, sizes = [], []
     words = official.lower().replace("_", "-").split("-")
+    # `7a1b` is the same as `7b-a1b`.
+    words = [re.sub(r"^([\d.]+)a[\d.]+b$", r"\1b", word) for word in words]
     for word, following in zip(words, [*words[1:], ""]):
         is_month = re.fullmatch(r"\d\d", word) and re.fullmatch(r"\d{4}", following)
         if word in dropped or is_month or re.fullmatch(r"\d{4,}|a[\d.]+[mbt]|\d+e", word):

@@ -11,7 +11,7 @@ use crate::{
 };
 
 #[derive(Clone)]
-pub(super) struct StateSpaceConfig {
+pub(crate) struct StateSpaceEachConfig {
     pub hidden: usize,
     /// Each head has one value.
     pub heads: usize,
@@ -22,13 +22,14 @@ pub(super) struct StateSpaceConfig {
     /// How many positions the convolution sees
     pub window: usize,
     pub window_bias: bool,
-    pub norm: Norm,
+    /// For what the steps are made from, and how to write and read the states
+    pub norm: Option<Norm>,
 }
 
 /// A selective state space model, as in the first Mamba: many heads with one value each, and
-/// a state that fades, as in [`selective_scan_each`]. Here, three norms were added to it.
-pub(super) struct StateSpace {
-    config: StateSpaceConfig,
+/// a state that fades, as in [`selective_scan_each`]. Some models have three norms in it.
+pub(crate) struct StateSpaceEach {
+    config: StateSpaceEachConfig,
     /// Values and gates, next to each other
     input: Linear,
     /// `[window, heads]`
@@ -36,7 +37,7 @@ pub(super) struct StateSpace {
     mixing_bias: Option<Tensor>,
     /// Gives what the steps are made from, and how to write and read the states
     inner: Linear,
-    norms: [RmsNorm; 3],
+    norms: Option<[RmsNorm; 3]>,
     /// `[heads, rank]`
     steps: Tensor,
     steps_bias: Tensor,
@@ -49,9 +50,9 @@ pub(super) struct StateSpace {
     dtype: DType,
 }
 
-impl StateSpace {
-    pub fn open(weights: &Weights, name: &str, config: StateSpaceConfig) -> Result<Self> {
-        let StateSpaceConfig {
+impl StateSpaceEach {
+    pub fn open(weights: &Weights, name: &str, config: StateSpaceEachConfig) -> Result<Self> {
+        let StateSpaceEachConfig {
             hidden,
             heads,
             state,
@@ -61,17 +62,20 @@ impl StateSpace {
         } = config;
         let name = |part: &str| format!("{name}.{part}");
         let bias = || weights.tensor(&name("conv1d.bias"), &[heads]);
-        let norm = |part, size| weights.rms_norm(&name(part), size, config.norm);
+        let norms = |norm| -> Result<_> {
+            let one = |part, size| weights.rms_norm(&name(part), size, norm);
+            Ok([
+                one("dt_layernorm", rank)?,
+                one("b_layernorm", state)?,
+                one("c_layernorm", state)?,
+            ])
+        };
         Ok(Self {
             input: weights.linear(&name("in_proj"), 2 * heads, hidden, false)?,
             mixing: weights.convolution(&[(name("conv1d"), heads)], window)?,
             mixing_bias: config.window_bias.then(bias).transpose()?,
             inner: weights.linear(&name("x_proj"), rank + 2 * state, heads, false)?,
-            norms: [
-                norm("dt_layernorm", rank)?,
-                norm("b_layernorm", state)?,
-                norm("c_layernorm", state)?,
-            ],
+            norms: config.norm.map(norms).transpose()?,
             steps: weights.tensor(&name("dt_proj.weight"), &[heads, rank])?,
             // These have to be exact, because small changes add up from step to step.
             steps_bias: weights.tensor_as(&name("dt_proj.bias"), &[heads], DType::F32)?,
@@ -83,11 +87,15 @@ impl StateSpace {
             config,
         })
     }
-}
 
-impl Mixer for StateSpace {
-    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
-        let StateSpaceConfig {
+    /// The gate for each value, and what the states give.
+    pub fn values(
+        &self,
+        x: &Tensor,
+        pages: &Pages,
+        cache: &LayerCache,
+    ) -> nn::Result<(Tensor, Tensor)> {
+        let StateSpaceEachConfig {
             heads, state, rank, ..
         } = self.config;
         let [recent, states] = &cache.parts;
@@ -102,14 +110,31 @@ impl Mixer for StateSpace {
 
         let inner = self.inner.forward(&v)?;
         let starts = [0, rank, rank + state, rank + 2 * state];
-        let part = |i: usize| self.norms[i].forward(&inner.slice(1, starts[i]..starts[i + 1])?);
+        let part = |i: usize| {
+            let part = inner.slice(1, starts[i]..starts[i + 1])?;
+            match &self.norms {
+                Some(norms) => norms[i].forward(&part),
+                None => Ok(part),
+            }
+        };
         let [steps, write, read] = [part(0)?, part(1)?, part(2)?];
         let steps = linear(&steps, &self.steps, None)?.cast(DType::F32)?;
         let steps = softplus(&add(&steps, &self.steps_bias)?)?;
 
         let y = selective_scan_each(&read, &write, &v, &self.speed, &steps, states, pages)?;
-        let y = add(&y, &mul(&v, &self.direct)?)?;
-        self.output.forward(&swiglu(&gate, &y)?)
+        Ok((gate, add(&y, &mul(&v, &self.direct)?)?))
+    }
+
+    /// What the layer makes from both.
+    pub fn finish(&self, gate: &Tensor, y: &Tensor) -> nn::Result<Tensor> {
+        self.output.forward(&swiglu(gate, y)?)
+    }
+}
+
+impl Mixer for StateSpaceEach {
+    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+        let (gate, y) = self.values(x, pages, cache)?;
+        self.finish(&gate, &y)
     }
 
     fn cache(&self, room: Room) -> nn::Result<LayerCache> {

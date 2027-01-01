@@ -1,0 +1,16 @@
+publisher: LLM-jp
+accounts: [llm-jp]
+checked: 2026-12-31
+
+models:
+  - name: llm-jp4.2-thinking:8b
+    added: 2026-12-22
+    type: llama
+    parameters: 8.59B
+    context: 65536
+    capabilities: [tools, reasoning]
+    support: compared
+    versions:
+      bf16: https://huggingface.co/llm-jp/llm-jp-4.2-8b-thinking/tree/505077473272386be3de44eea539cb3fbda72dc3
+      fp8: https://huggingface.co/llm-jp/llm-jp-4.2-8b-thinking-FP8/tree/4a2314c1665f617fcfbf5a42e4899ef3758a5dcb
+      q4_k_m: https://huggingface.co/llm-jp/llm-jp-4.2-8b-thinking-GGUF/blob/65a67ffcb6a89e8227fde913a473d7eeb86db184/llm-jp-4.2-8b-thinking-Q4_K_M.gguf

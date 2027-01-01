@@ -1,6 +1,6 @@
 use nn::{
-    DType, Device, Linear, Pages, Tensor, add, causal_conv1d, exp, mul, rms_norm, selective_scan,
-    silu, softplus, swiglu,
+    DType, Device, Linear, Pages, Tensor, add, cat, causal_conv1d, exp, mul, rms_norm,
+    selective_scan, silu, softplus, swiglu,
 };
 
 use crate::{
@@ -118,7 +118,32 @@ impl StateSpace {
         } = config;
         let (values, channels) = (config.values(), config.channels());
         let name = |part: &str| format!("{name}.{part}");
-        let bias = || weights.tensor(&name("conv1d.bias"), &[channels]);
+        // Some files have a matrix for each part of the input, and the same for the
+        // convolution.
+        let states = config.groups * config.state;
+        let mixed = [("x", values), ("B", states), ("C", states)];
+        let of = |layer: &str, part: &str| name(&format!("{layer}.{part}"));
+        let is_split = weights.has(&format!("{}.weight", of("in_proj", "z")));
+        let (input, mixing) = if is_split {
+            let all = [("z", values)]
+                .into_iter()
+                .chain(mixed)
+                .chain([("dt", heads)]);
+            let all: Vec<_> = all
+                .map(|(part, size)| (of("in_proj", part), size))
+                .collect();
+            let mixed = mixed.map(|(part, size)| (of("conv1d", part), size));
+            (all, mixed.to_vec())
+        } else {
+            let all = vec![(name("in_proj"), values + channels + heads)];
+            (all, vec![(name("conv1d"), channels)])
+        };
+        let bias = || -> Result<_> {
+            let part =
+                |(name, size): &(String, usize)| weights.tensor(&format!("{name}.bias"), &[*size]);
+            let parts: Vec<_> = mixing.iter().map(part).collect::<Result<_>>()?;
+            Ok(cat(&parts.iter().collect::<Vec<_>>(), 0)?)
+        };
         // These have to be exact, because small changes add up from step to step.
         let exact = |part| weights.tensor_as(&name(part), &[heads], DType::F32);
         let norm = |groups| -> Result<_> {
@@ -133,8 +158,8 @@ impl StateSpace {
             Ok(all.cast(weights.dtype())?)
         };
         Ok(Self {
-            input: weights.linear(&name("in_proj"), values + channels + heads, hidden, false)?,
-            mixing: weights.convolution(&[(name("conv1d"), channels)], window)?,
+            input: weights.joined(&input, hidden, false)?,
+            mixing: weights.convolution(&mixing, window)?,
             mixing_bias: config.window_bias.then(bias).transpose()?,
             step_bias: exact("dt_bias")?,
             forget_scale: weights.forget_scale(&name("A_log"), &[heads])?,

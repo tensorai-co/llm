@@ -24,7 +24,7 @@ models:
     layers: [full_attention, sliding_attention]
     input_modalities: [text, image, video]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B/tree/570aa4b15a4f45ba1133072b45f50198f6e3b4fd
       fp8: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B-FP8/tree/69570ad5d9a5159816ef267f2f4d37e36447f1be
@@ -51,7 +51,7 @@ models:
     context: 131072
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B/tree/a1d54d1c148c30881ed27e035b650da489b51b92
       fp8: https://huggingface.co/LGAI-EXAONE/EXAONE-4.0-32B-FP8/tree/6a5e41ceba603b47b593cffa1dae8b70947bc819
@@ -88,7 +88,7 @@ models:
     parameters: 32B
     context: 32768
     capabilities: [reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B/tree/4e9a4c20b6c3f9093777bfe6a98b2be508abb919
       q8_0: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-32B-GGUF/blob/4ba3a5454685aa7fda2b77c62c810879c084d78c/EXAONE-Deep-32B-Q8_0.gguf

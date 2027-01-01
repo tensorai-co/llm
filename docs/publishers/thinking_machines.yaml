@@ -11,7 +11,7 @@ models:
     experts: 128
     input_modalities: [text, image]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       nvfp4: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
 

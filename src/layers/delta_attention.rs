@@ -1,6 +1,6 @@
 use nn::{
     DType, Device, Linear, Pages, RmsNorm, Tensor, add, affine, causal_conv1d_silu, exp,
-    gated_delta, glu, mul, sigmoid,
+    gated_delta, glu, mul, sigmoid, softplus, sub,
 };
 
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-pub(super) struct DeltaConfig {
+pub(crate) struct DeltaConfig {
     pub hidden: usize,
     pub heads: usize,
     pub head_dim: usize,
@@ -19,19 +19,26 @@ pub(super) struct DeltaConfig {
     pub window: usize,
     /// The logarithm of what is left of a value that fades as fast as possible
     pub fastest: f32,
+    /// If how fast each value fades comes from two layers: how many values are between them
+    pub between: Option<usize>,
+    /// Whether each head has a second number, for how much of a new value it writes. Without
+    /// it, that is as much as it forgets of the old one.
+    pub writes: bool,
     /// For the results
     pub eps: f32,
 }
 
 /// Kimi Delta Attention: linear attention as in [`gated_delta`], where each value of a key
 /// fades at its own speed.
-pub(super) struct DeltaAttention {
+pub(crate) struct DeltaAttention {
     config: DeltaConfig,
-    /// Queries, keys, values, gates, how fast each value fades, and how fast each head
-    /// learns, next to each other
+    /// Queries, keys, values, gates, how fast each value fades, how fast each head learns, and
+    /// how much it writes, next to each other
     input: Linear,
     /// How fast each head learns, if it is not a part of `input`
     learning: Option<Linear>,
+    /// The second layer for how fast each value fades
+    fading: Option<Linear>,
     /// `[window, channels]`, for queries, keys and values
     mixing: Tensor,
     /// Added to how fast each value fades
@@ -55,14 +62,20 @@ impl DeltaAttention {
         let all = heads * head_dim;
         let name = |part: &str| format!("{name}.{part}");
         let layer = |part: &str, out| (name(&format!("{part}_proj")), out);
-        let input = [
+        let fade = match config.between {
+            Some(between) => layer("f_a", between),
+            None => layer("f", all),
+        };
+        let mut input = vec![
             layer("q", all),
             layer("k", all),
             layer("v", all),
             layer("g", all),
-            layer("f", all),
+            fade,
             layer("b", heads),
         ];
+        input.extend(config.writes.then(|| layer("w", heads)));
+        let fading = |between| weights.linear(&name("f_b_proj"), all, between, false);
         // FP8 files have plain values only for the last one.
         let (input, learning) = if weights.can_join(&input) {
             (weights.joined(&input, hidden, false)?, None)
@@ -86,6 +99,7 @@ impl DeltaAttention {
         Ok(Self {
             input,
             learning,
+            fading: config.between.map(fading).transpose()?,
             mixing: weights.convolution(&mixing, config.window)?,
             bias,
             scale,
@@ -115,14 +129,34 @@ impl Mixer for DeltaAttention {
         let qkv = causal_conv1d_silu(&qkv, &self.mixing, recent, pages)?;
         let (q, k, v) = (by_head(&qkv, 0)?, by_head(&qkv, 1)?, by_head(&qkv, 2)?);
 
-        let fade = add(&by_head(&parts, 4)?.cast(DType::F32)?, &self.bias)?;
+        let (fade, rest) = match &self.fading {
+            Some(layer) => {
+                let end = 4 * all + self.config.between.unwrap_or_default();
+                (layer.forward(&parts.slice(1, 4 * all..end)?)?, end)
+            }
+            None => (parts.slice(1, 4 * all..5 * all)?, 5 * all),
+        };
+        let fade = fade.reshape([length, heads, head_dim])?.cast(DType::F32)?;
+        let fade = add(&fade, &self.bias)?;
         let fade = sigmoid(&mul(&fade, &self.scale)?)?;
         let keep = exp(&affine(&fade, self.config.fastest, 0.0)?)?;
         let learn = match &self.learning {
             Some(learning) => learning.forward(x)?,
-            None => parts.slice(1, 5 * all..5 * all + heads)?,
+            None => parts.slice(1, rest..rest + heads)?,
         };
-        let learn = sigmoid(&learn.cast(DType::F32)?)?;
+        let learn = learn.cast(DType::F32)?;
+        let mut v = v;
+        if self.config.writes {
+            // `gated_delta` has one number for both, so the values have to make up for it: they
+            // are multiplied with `sigmoid(learn + more) / sigmoid(learn)`.
+            let more = parts.slice(1, rest + heads..rest + 2 * heads)?;
+            let write = add(&learn, &more.cast(DType::F32)?)?;
+            let low = |x: &Tensor| softplus(&affine(x, -1.0, 0.0)?);
+            let times = exp(&sub(&low(&learn)?, &low(&write)?)?)?;
+            let times = times.reshape([length, heads, 1])?;
+            v = mul(&v.cast(DType::F32)?, &times)?.cast(self.dtype)?;
+        }
+        let learn = sigmoid(&learn)?;
 
         let y = gated_delta(&q, &k, &v, &keep, &learn, tables, pages)?;
         let y = glu(&self.norm.forward(&y)?, &by_head(&parts, 3)?)?;

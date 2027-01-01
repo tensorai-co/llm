@@ -11,7 +11,7 @@ models:
     experts: 128
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/CohereLabs/North-Mini-Code-1.0/tree/d11e61a842617a22dc328552fa5bb86231ee4f37
       fp8: https://huggingface.co/CohereLabs/North-Mini-Code-1.0-fp8/tree/736dde3c255d7726551e6e12af59967f08a20eb6
@@ -26,6 +26,7 @@ models:
     input_modalities: [text, image]
     capabilities: [tools, reasoning]
     support: planned
+    unknown_settings: [adapter_layer_norm_eps, alignment_activation_fn, alignment_intermediate_size, downsample_factor, enable_adapter_layer_norm, image_token, max_splits_per_img, vision_feature_select_strategy]
     versions:
       bf16: https://huggingface.co/CohereLabs/command-a-plus-05-2026-bf16/tree/5fb6fde5fd12ff89356aae552e11883bc49f069b
       fp8: https://huggingface.co/CohereLabs/command-a-plus-05-2026-fp8/tree/b2773839a95560b2bf0443865b118d6debe2d1b5

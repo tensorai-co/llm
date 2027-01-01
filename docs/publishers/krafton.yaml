@@ -10,7 +10,7 @@ models:
     context: 262144
     experts: 128
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       mxfp8: https://huggingface.co/KRAFTON/Raon-1-mini/tree/cbb5887d8e04eb8f24b587f23e4947abb8f9bb9c
       q4_k_m: https://huggingface.co/KRAFTON/Raon-1-mini-gguf/blob/ff44f2890c82a1e6090bce0a54804edc8b0a47cb/raon-1-mini-Q4_K_M.gguf
@@ -21,7 +21,7 @@ models:
     parameters: 3.53B
     context: 262144
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/KRAFTON/Raon-1-nano/tree/b2ad9e4ba2e3462e903b9b60cb2068c5ecd63bbb
       q8_0: https://huggingface.co/KRAFTON/Raon-1-nano-gguf/blob/680b8f82004a5de0a0726c8611739baeb20bea3a/raon-1-nano-Q8_0.gguf

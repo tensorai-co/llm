@@ -52,6 +52,7 @@ impl Config {
                     sum: settings.required("routed_scaling_factor")?,
                     eps: 1e-6,
                 }),
+                together: false,
                 prefers_early: false,
                 groups: None,
             };

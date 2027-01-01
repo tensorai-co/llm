@@ -94,8 +94,18 @@ fn choose(scores: &Tensor, draws: &[Draw], count: usize) -> nn::Result<Tensor> {
     let chance = column(&Draw::chance)?;
 
     let vocabulary = scores.shape()[1];
+    // Leaves out what is too unlikely next to the best token.
+    let likely = |shares: &Tensor| -> nn::Result<Tensor> {
+        if draws.iter().all(|draw| draw.sampling.min_p == 0.0) {
+            return Ok(shares.clone());
+        }
+        let (best, _) = top_k(shares, 1)?;
+        // Shares are not exact.
+        let least = mul(&best, &column(&|draw| draw.sampling.min_p * (1.0 - 1e-6))?)?;
+        mul(shares, &is_above(shares, &least)?)
+    };
     if count > vocabulary {
-        let sums = running_sum(&softmax(&scores)?)?;
+        let sums = running_sum(&likely(&softmax(&scores)?)?)?;
         let total = sums.slice(1, vocabulary - 1..vocabulary)?;
         return first_above(&sums, &mul(&total, &chance)?);
     }
@@ -109,7 +119,8 @@ fn choose(scores: &Tensor, draws: &[Draw], count: usize) -> nn::Result<Tensor> {
     let largest: Vec<_> = largest.collect();
     let count = largest.iter().copied().max().unwrap_or(count);
     let (scores, tokens) = top_k(&scores, count)?;
-    let sums = running_sum(&softmax(&scores)?)?;
+    let shares = softmax(&scores)?;
+    let sums = running_sum(&shares)?;
     let ends: Vec<_> = largest.iter().map(|&k| k as i32 - 1).collect();
     let ends = Tensor::from_slice(&ends, [rows, 1], device)?;
     let limit = mul(
@@ -118,6 +129,7 @@ fn choose(scores: &Tensor, draws: &[Draw], count: usize) -> nn::Result<Tensor> {
     )?;
     // The token that reaches the limit still counts. Sums are not exact.
     let last = first_above(&sums, &affine(&limit, 1.0, -1e-6)?)?.reshape([rows, 1])?;
+    let sums = running_sum(&likely(&shares)?)?;
     let total = gather(&sums, &last)?;
     let place = first_above(&sums, &mul(&total, &chance)?)?;
     // `gather` takes floats, which can hold every token exactly.
@@ -125,10 +137,15 @@ fn choose(scores: &Tensor, draws: &[Draw], count: usize) -> nn::Result<Tensor> {
     tokens.reshape([rows])?.cast(DType::I32)
 }
 
+/// 1 for each value above the `limit` of its row, and 0 for the others.
+fn is_above(x: &Tensor, limit: &Tensor) -> nn::Result<Tensor> {
+    clamp(&affine(&sub(x, limit)?, 1e30, 0.0)?, 0.0, 1.0)
+}
+
 /// The first column of each row with a value above `limit`.
 fn first_above(x: &Tensor, limit: &Tensor) -> nn::Result<Tensor> {
-    // Everything above becomes 1, and the first of the largest values wins.
-    argmax(&clamp(&affine(&sub(x, limit)?, 1e30, 0.0)?, 0.0, 1.0)?)
+    // The first of the largest values wins.
+    argmax(&is_above(x, limit)?)
 }
 
 /// The sum of each value and all before it in its row.
@@ -166,12 +183,13 @@ mod tests {
     use super::*;
     use nn::Device;
 
-    fn draw(temperature: f32, top_k: usize, top_p: f32, number: usize) -> Draw {
+    fn draw(temperature: f32, top_k: usize, [top_p, min_p]: [f32; 2], number: usize) -> Draw {
         let seed = 7;
         let sampling = Sampling {
             temperature,
             top_k,
             top_p,
+            min_p,
             repetition_penalty: 1.0,
             seed,
         };
@@ -184,6 +202,7 @@ mod tests {
             temperature,
             top_k,
             top_p,
+            min_p,
             ..
         } = draw.sampling;
         let mut order: Vec<_> = (0..scores.len()).collect();
@@ -205,8 +224,9 @@ mod tests {
             sum += weight(token);
             sum >= total * (f64::from(top_p) - 1e-6)
         });
-        let limit = sum * f64::from(draw.chance());
         order.truncate(kept.map_or(order.len(), |last| last + 1));
+        order.retain(|token| weight(token) >= f64::from(min_p) * (1.0 - 1e-6));
+        let limit = order.iter().map(weight).sum::<f64>() * f64::from(draw.chance());
         let mut sum = 0.0;
         let chosen = order.iter().find(|token| {
             sum += weight(token);
@@ -228,19 +248,22 @@ mod tests {
     fn chooses_like_the_slow_way() {
         for vocabulary in [1, 7, 100, 1500] {
             let settings = [
-                (0.0, 0, 1.0),
-                (1.0, 0, 1.0),
-                (0.7, 5, 1.0),
-                (1.3, 0, 0.9),
-                (0.9, 20, 0.5),
-                (0.5, 1200, 0.95),
-                (1.0, 1, 1.0),
-                (1.0, 0, 1e-9),
+                (0.0, 0, 1.0, 0.0),
+                (1.0, 0, 1.0, 0.0),
+                (0.7, 5, 1.0, 0.0),
+                (1.3, 0, 0.9, 0.0),
+                (0.9, 20, 0.5, 0.0),
+                (0.5, 1200, 0.95, 0.0),
+                (1.0, 1, 1.0, 0.0),
+                (1.0, 0, 1e-9, 0.0),
+                (1.0, 0, 1.0, 0.1),
+                (0.8, 50, 0.9, 0.3),
+                (1.2, 0, 0.8, 0.02),
             ];
             let draws: Vec<_> = (0..200)
                 .map(|number| {
-                    let (temperature, top_k, top_p) = settings[number % settings.len()];
-                    draw(temperature, top_k, top_p, number)
+                    let (temperature, top_k, top_p, min_p) = settings[number % settings.len()];
+                    draw(temperature, top_k, [top_p, min_p], number)
                 })
                 .collect();
             // Every score is different, so the order is clear.
@@ -284,8 +307,10 @@ mod tests {
         // 10%, 20%, 30% and 40%
         let scores = [0.1f32, 0.2, 0.3, 0.4].map(f32::ln).repeat(10_000);
         let scores = Tensor::from_slice(&scores, [10_000, 4], &Device::cpu()).unwrap();
-        let count = |top_k, top_p| {
-            let draws: Vec<_> = (0..10_000).map(|i| draw(1.0, top_k, top_p, i)).collect();
+        let count = |top_k, top_p, min_p| {
+            let draws: Vec<_> = (0..10_000)
+                .map(|i| draw(1.0, top_k, [top_p, min_p], i))
+                .collect();
             let mut counts = [0i32; 4];
             for token in sample(&scores, &draws).unwrap().to_vec::<i32>().unwrap() {
                 counts[token as usize] += 1;
@@ -299,9 +324,12 @@ mod tests {
                 "{counts:?}, not {expected:?}"
             );
         };
-        close(count(0, 1.0), [1000, 2000, 3000, 4000]);
-        close(count(2, 1.0), [0, 0, 4286, 5714]);
+        close(count(0, 1.0, 0.0), [1000, 2000, 3000, 4000]);
+        close(count(2, 1.0, 0.0), [0, 0, 4286, 5714]);
         // The third token is needed to reach 75%.
-        close(count(0, 0.75), [0, 2222, 3333, 4444]);
+        close(count(0, 0.75, 0.0), [0, 2222, 3333, 4444]);
+        // 20% is half of 40%.
+        close(count(0, 1.0, 0.45), [0, 2222, 3333, 4444]);
+        close(count(0, 0.95, 0.6), [0, 0, 4286, 5714]);
     }
 }

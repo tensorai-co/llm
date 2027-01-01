@@ -2,11 +2,13 @@
 
 mod config;
 
+use tokenizer::Tokenizer;
+
 use self::config::Config;
 use super::ModelKind;
 use crate::{
     Decoder, Error, Result,
-    chat::think,
+    chat::{Format, between_first},
     config::Settings,
     layers::{Attention, Between, Plain},
     weights::{Names, Weights},
@@ -39,8 +41,18 @@ pub(super) const MODEL: ModelKind = ModelKind {
     build,
     gguf: Some(GGUF),
     pictures: None,
-    format: think,
+    format: reasoning,
 };
+
+/// Apertus 1.1 has no names for its tokens.
+const THINK: &[[&str; 2]] = &[
+    ["<|inner_prefix|>", "<|inner_suffix|>"],
+    ["<SPECIAL_69>", "<SPECIAL_70>"],
+];
+
+pub(super) fn reasoning(tokenizer: &Tokenizer) -> Box<dyn Format> {
+    between_first(tokenizer, THINK)
+}
 
 pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;

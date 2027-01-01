@@ -9,7 +9,9 @@ use crate::{Decoder, Result, chat::think, config::Settings, layers::Inputs, weig
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "qwen3_next",
-    compared: &[],
+    compared: &[
+        "https://huggingface.co/VillanovaAI/Villanova2-15B-A3B/tree/506434ce573c46b0c881ad8b4b89392866be03ec",
+    ],
     build,
     gguf: None,
     pictures: None,

@@ -80,7 +80,7 @@ models:
     context: 65536
     layers: [full_attention, sliding_attention]
     capabilities: [tools]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/allenai/Olmo-3.1-32B-Instruct/tree/ac0587e4a7744a551c059d8cd17ba220bc940dae
       q8_0: https://huggingface.co/unsloth/Olmo-3.1-32B-Instruct-GGUF/blob/8560671d3678feb9071a684b7110b2df87b49473/Olmo-3.1-32B-Instruct-Q8_0.gguf
@@ -105,7 +105,7 @@ models:
     parameters: 33.3B
     context: 4096
     experts: 7
-    support: untested
+    support: compared
     versions:
       f32: https://huggingface.co/allenai/FlexOlmo-7x7B-1T/tree/0dabfa2e5fd7d8c4bec7e3d3b1a05608255fb096
 
@@ -125,7 +125,7 @@ models:
     type: olmo2
     parameters: 32.2B
     context: 4096
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct/tree/6be039a1d9a088cf7f1b835cf1f570d0eac956f8
       q8_0: https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct-GGUF/blob/66b39389b9c7839798fb4c9b85c849f194ad8c67/OLMo-2-0325-32B-Instruct-Q8_0.gguf

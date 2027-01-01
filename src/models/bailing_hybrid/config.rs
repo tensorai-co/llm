@@ -1,10 +1,11 @@
 use nn::Device;
 
-use super::delta_attention::DeltaConfig;
 use crate::{
     Result,
     config::{Settings, Sizes},
-    layers::{ExpertsConfig, LatentAttentionConfig, Rope, RouterConfig, Shares, Total},
+    layers::{
+        DeltaConfig, ExpertsConfig, Gates, LatentAttentionConfig, Rope, RouterConfig, Shares, Total,
+    },
 };
 
 /// The settings of Ling 3.
@@ -31,6 +32,8 @@ impl Config {
             head_dim: sizes.head_dim,
             window: settings.size("short_conv_kernel_size")?,
             fastest: settings.required("kda_lower_bound")?,
+            between: None,
+            writes: false,
             eps: sizes.norm.eps,
         };
         settings.only("kda_safe_gate", true)?;
@@ -65,9 +68,11 @@ impl Config {
             still,
             turning,
             value: settings.size("v_head_dim")?,
-            has_gates: true,
+            apart: false,
+            factors: [1.0; 2],
+            gates: Some(Gates::Heads),
             norm: sizes.norm,
-            rope: Rope::read(&mut settings, &sizes, device)?,
+            rope: Some(Rope::read(&mut settings, &sizes, device)?),
         };
 
         settings.only("hidden_act", "silu")?;
@@ -107,6 +112,7 @@ impl Config {
                         sum: settings.required("routed_scaling_factor")?,
                         eps: 1e-20,
                     }),
+                    together: false,
                     prefers_early: false,
                     groups: (groups[0] != groups[1]).then_some(groups),
                 }),

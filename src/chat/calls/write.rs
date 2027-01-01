@@ -33,19 +33,65 @@ pub(crate) struct Writing {
 
 /// Control tokens in a text are only one of them in the rules, and not their letters.
 pub(crate) fn marks(tokenizer: &Tokenizer, text: &str) -> Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    for id in tokenizer.encode_prompt(text)? {
-        // Some tokenizers put a space before the first word.
-        let is_first = bytes.is_empty() && !text.starts_with(' ');
-        if tokenizer.is_control(id) {
-            bytes.extend(Vocabulary::control(id));
-        } else {
-            let word = tokenizer.token_bytes(id).unwrap_or_default();
-            bytes.extend(word.strip_prefix(b" ").filter(|_| is_first).unwrap_or(word));
-        }
+    // Some tokenizers put a space before the first word.
+    let bytes = in_rules(tokenizer, &tokenizer.encode_prompt(text)?);
+    let spaces = |text: &[u8]| text.iter().take_while(|&&byte| byte == b' ').count();
+    let has_space = spaces(&bytes) > spaces(text.as_bytes());
+    Ok(bytes[usize::from(has_space)..].into())
+}
+
+/// The same for a text that something else follows. Some tokenizers put a space after each
+/// control token.
+fn open_marks(tokenizer: &Tokenizer, text: &str) -> Result<Vec<u8>> {
+    let mut bytes = marks(tokenizer, text)?;
+    let ids = tokenizer.encode_prompt(&format!("{text}x"))?;
+    let (marks, rest) = ids.split_at(
+        ids.iter()
+            .rposition(|&id| tokenizer.is_control(id))
+            .map_or(0, |at| at + 1),
+    );
+    if !marks.is_empty() && in_rules(tokenizer, rest) == b" x" {
+        bytes.push(b' ');
     }
     Ok(bytes)
 }
+
+/// How tokens look in the rules
+pub(crate) fn in_rules(tokenizer: &Tokenizer, ids: &[u32]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for &id in ids {
+        if tokenizer.is_control(id) {
+            bytes.extend(Vocabulary::control(id));
+        } else {
+            bytes.extend(tokenizer.token_bytes(id).unwrap_or_default());
+        }
+    }
+    bytes
+}
+
+/// A text from the template. The model can write other numbers of calls.
+fn with_ids(nodes: &mut Nodes, mut text: &[u8]) -> Id {
+    let mut parts = Vec::new();
+    let is_id = |id: &[u8]| id.starts_with(b"call") && id.ends_with(b"abcd");
+    while let Some(at) = text.windows(ID_SIZE).position(is_id) {
+        parts.push(nodes.text(&text[..at]));
+        let ranges = [
+            (b'a', b'z'),
+            (b'A', b'Z'),
+            (b'0', b'9'),
+            (b'_', b'_'),
+            (b'-', b'-'),
+        ];
+        let byte = nodes.byte(&ranges);
+        parts.push(nodes.repeat(byte, 1, Some(64)));
+        text = &text[at + ID_SIZE..];
+    }
+    parts.push(nodes.text(text));
+    nodes.sequence(parts)
+}
+
+/// The length of `call0abcd`
+const ID_SIZE: usize = 9;
 
 const NAME: &str = "get_weather";
 const KEYS: [&str; 2] = ["city", "town"];
@@ -67,22 +113,38 @@ impl Writing {
             Error::Template("it is not clear how the model writes its calls".into())
         })?;
         let marks = |text: &str| marks(tokenizer, text);
+        let open_marks = |text: &str| open_marks(tokenizer, text);
+        let before = open_marks(&[tools.form.start, found.before].concat())?;
+        let start = marks(tools.form.start)?;
+        let close = marks(found.close.trim_end())?;
         let values = found.values.map(|values| {
             Ok::<_, Error>(Values {
-                start: marks(values.start)?,
-                middle: marks(values.middle)?,
+                start: open_marks(values.start)?,
+                middle: open_marks(values.middle)?,
+                other_middle: match tools.form.kind {
+                    Kind::Tags(_) => marks(&values.middle.replace("=\"true\"", "=\"false\""))?,
+                    _ => Vec::new(),
+                },
                 end: marks(values.end)?,
                 between: marks(values.between)?,
                 is_raw: matches!(tools.form.kind, Kind::Tags(_)),
             })
         });
         Ok(Self {
-            start: marks(tools.form.start)?,
-            before: marks(found.before)?,
-            open: marks(found.open)?,
-            next: found.next.map(marks).transpose()?,
-            close: marks(found.close.trim_end())?,
-            spaces: found.close[found.close.trim_end().len()..].into(),
+            before: before[start.len()..].into(),
+            start,
+            open: match tools.form.kind {
+                // With the first character, to see whether a space comes before it.
+                Kind::Json => {
+                    let mut open = marks(&format!("{}{{", found.open))?;
+                    open.pop();
+                    open
+                }
+                _ => marks(found.open)?,
+            },
+            next: found.next.map(open_marks).transpose()?,
+            spaces: marks(found.close)?[close.len()..].into(),
+            close,
             style: match tools.form.kind {
                 Kind::Json => Style::Json,
                 // Between tags, some models write `True` and others `true`.
@@ -114,19 +176,19 @@ impl Writing {
     pub fn calls(&self, nodes: &mut Nodes, tools: &[&Tool], is_parallel: bool) -> Result<Id> {
         let mut choices = Vec::new();
         for tool in tools {
-            let start = [tool.name.as_bytes(), &self.open].concat();
-            let start = nodes.text(start);
+            let name = nodes.text(&tool.name);
+            let open = with_ids(nodes, &self.open);
             let arguments = self.arguments(nodes, tool)?;
-            choices.push(nodes.sequence([start, arguments]));
+            choices.push(nodes.sequence([name, open, arguments]));
         }
         let call = nodes.choice(choices);
-        let mut parts = vec![nodes.text(&self.before), call];
+        let mut parts = vec![with_ids(nodes, &self.before), call];
         if let Some(next) = self.next.as_ref().filter(|_| is_parallel) {
-            let next = nodes.text(next);
+            let next = with_ids(nodes, next);
             let more = nodes.sequence([next, call]);
             parts.push(nodes.repeat(more, 0, None));
         }
-        parts.push(nodes.text(&self.close));
+        parts.push(with_ids(nodes, &self.close));
         if !self.spaces.is_empty() {
             let spaces = nodes.text(&self.spaces);
             parts.push(nodes.optional(spaces));
@@ -202,7 +264,9 @@ fn take_apart<'a>(
                 .map(|at| (start + at, start + at + what.len()))
         };
         let form = tools.form;
-        let (name, open) = after(0, NAME)?;
+        // The name can also be in a header before the call.
+        let (_, first) = after(0, form.start)?;
+        let (name, open) = after(first, NAME)?;
         // A message for a tool has a header, which is not a part of this.
         let head = &text[..name];
         let start = if form.start.is_empty() {
@@ -251,9 +315,14 @@ fn take_apart<'a>(
         let between = text[first_end..].strip_prefix(quote)?;
         let between = &between[..between.find(KEYS[1])?];
         let between = between.strip_suffix(start_mark)?;
-        // Tags have an end after each value, and the others something between two values.
+        // Tags have an end after each value, and the others something between two values. After
+        // the last one, there may be fewer spaces.
         let (value_end, between) = match form.kind {
-            Kind::Tags(_) => (between, ""),
+            Kind::Tags(_) => {
+                let pairs = between.char_indices().zip(text[last..].chars());
+                let other = pairs.into_iter().find(|((_, a), b)| a != b);
+                between.split_at(other.map_or(between.len(), |((at, _), _)| at))
+            }
             _ => ("", between),
         };
         let rest = |at: usize, to: usize| {

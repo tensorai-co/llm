@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// Many small [`Plain`] layers, of which each position uses a few, and one for all.
-pub(super) struct Experts {
+pub(in crate::models) struct Experts {
     router: Router,
     layers: TwoLayers,
     /// Before and after the experts, if they get fewer values
@@ -18,7 +18,21 @@ pub(super) struct Experts {
 }
 
 impl Experts {
-    pub fn open(
+    pub fn new(
+        router: Router,
+        layers: TwoLayers,
+        narrow: Option<[Linear; 2]>,
+        shared: Plain,
+    ) -> Self {
+        Self {
+            router,
+            layers,
+            narrow,
+            shared,
+        }
+    }
+
+    pub(super) fn open(
         weights: &Weights,
         name: &str,
         hidden: usize,

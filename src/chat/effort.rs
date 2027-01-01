@@ -46,10 +46,12 @@ impl Thinking {
             };
             template.render(&prompt, tokenizer).ok()
         };
-        let switch = ["enable_thinking", "thinking"].into_iter().find(|name| {
-            let [on, off] = [true, false].map(|value| render(name, value.into()));
-            on.is_some() && off.is_some() && on != off
-        });
+        let switch = ["enable_thinking", "thinking", "reasoning"]
+            .into_iter()
+            .find(|name| {
+                let [on, off] = [true, false].map(|value| render(name, value.into()));
+                on.is_some() && off.is_some() && on != off
+            });
         let levels = [
             (ReasoningEffort::Low, "low"),
             (ReasoningEffort::Medium, "medium"),

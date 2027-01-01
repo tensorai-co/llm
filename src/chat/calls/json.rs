@@ -7,8 +7,9 @@ use super::Found;
 
 #[derive(Deserialize)]
 struct Call<'a> {
+    #[serde(alias = "tool_name")]
     name: String,
-    #[serde(borrow, default, alias = "parameters")]
+    #[serde(borrow, default, alias = "parameters", alias = "args")]
     arguments: Option<&'a RawValue>,
 }
 
@@ -85,6 +86,12 @@ pub(super) fn after_name(text: &str, between: &str, end: &str) -> Option<Vec<Fou
     let (name, arguments) = text.split_once(between)?;
     let arguments = arguments.trim();
     let arguments = arguments.strip_suffix(end).unwrap_or(arguments).trim();
+    // Anything after the object is not a part of it, such as the end of the reasoning.
+    let mut values = Deserializer::from_str(arguments).into_iter::<&RawValue>();
+    let arguments = match values.next() {
+        Some(Ok(value)) => value.get(),
+        _ => arguments,
+    };
     let name = name.trim();
     (!name.is_empty()).then(|| {
         vec![Found {

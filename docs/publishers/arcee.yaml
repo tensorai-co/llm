@@ -39,7 +39,7 @@ models:
     experts: 128
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/arcee-ai/Trinity-Mini/tree/e7fa016763d03089ab547c9ee19044980073669b
       q8_0: https://huggingface.co/arcee-ai/Trinity-Mini-GGUF/blob/a11737ef4b6f89d958d3f6ab670a9aa26e4b8ad7/Trinity-Mini-Q8_0.gguf

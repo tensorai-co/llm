@@ -1,7 +1,7 @@
 //! Apertus 1.5 from the Swiss AI Initiative, which can also read pictures and sound.
 
 use super::{ModelKind, apertus};
-use crate::{Decoder, Result, chat::think, config::Settings, weights::Weights};
+use crate::{Decoder, Result, config::Settings, weights::Weights};
 
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "apertus1p5",
@@ -11,7 +11,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
     build,
     gguf: Some(apertus::GGUF),
     pictures: None,
-    format: think,
+    format: apertus::reasoning,
 };
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {

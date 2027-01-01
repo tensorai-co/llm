@@ -22,6 +22,7 @@ pub(super) const PARTS: &[(&str, &str)] = &[
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "olmo2",
     compared: &[
+        "https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct/tree/6be039a1d9a088cf7f1b835cf1f570d0eac956f8",
         "https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct/tree/48d788eca847d4d7548f375ad03d3c9312f6139e",
     ],
     build,

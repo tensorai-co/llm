@@ -1,8 +1,8 @@
 use nn::Device;
 
 use crate::{
-    Error, Result,
-    config::{Settings, Sizes, unknown_layer},
+    Result,
+    config::{Settings, Sizes},
     layers::{AttentionConfig, ExpertsConfig},
 };
 
@@ -32,22 +32,8 @@ impl Config {
             ..attention
         };
         let attention = AttentionConfig::of_layers(&mut settings, &sizes, device, change)?;
-        let types: Option<Vec<String>> = settings.optional("mlp_layer_types")?;
-        let has_experts = match types {
-            None => vec![true; sizes.layers],
-            Some(types) => {
-                let kinds = types.iter().map(|kind| match kind.as_str() {
-                    "sparse" => Ok(true),
-                    "dense" => Ok(false),
-                    other => Err(unknown_layer(other)),
-                });
-                kinds.collect::<Result<_>>()?
-            }
-        };
-        if has_experts.len() != sizes.layers {
-            let message = "`mlp_layer_types` has another number of layers";
-            return Err(Error::Config(message.into()));
-        }
+        let has_experts = settings.expert_layers(sizes.layers)?;
+        let has_experts = has_experts.unwrap_or_else(|| vec![true; sizes.layers]);
         let config = Self {
             attention,
             has_experts,

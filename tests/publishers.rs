@@ -49,7 +49,8 @@ impl Model {
         self.get("page").or(first).expect("no link")
     }
 
-    /// Whether the versions are from others, because the publisher's need a login
+    /// Whether the versions are from others, because the publisher's need a login or have no
+    /// chat template
     fn is_copied(&self) -> bool {
         self.get("page").is_some() && !self.versions.is_empty()
     }
@@ -180,7 +181,16 @@ fn name(official: &str, parameters: Option<&str>) -> String {
     const NOT_IN_NAMES: &[&str] = &["nvidia", "instruct", "it", "chat", "sft", "pt"];
 
     let official = official.to_lowercase().replace('_', "-");
-    let words: Vec<_> = official.split('-').collect();
+    // `7a1b` is the same as `7b-a1b`.
+    let split = |word: &str| {
+        let (size, active) = word.strip_suffix('b')?.split_once('a')?;
+        (is_number(size) && is_number(active)).then(|| format!("{size}b"))
+    };
+    let words = official.split('-');
+    let words: Vec<_> = words
+        .map(|word| split(word).unwrap_or_else(|| word.into()))
+        .collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let mut name: Vec<String> = Vec::new();
     let mut sizes = Vec::new();
     for (i, &word) in words.iter().enumerate() {
@@ -252,6 +262,7 @@ fn names_follow_from_the_official_ones() {
         ),
         ("Kimi-K2.5", Some("1030B"), "kimi-k2.5:1t"),
         ("A.X-3.1-Light", Some("7.26B"), "a.x3.1-light:7.3b"),
+        ("Olala-v1.0-mini-7A1B", None, "olala-v1.0-mini:7b"),
     ] {
         assert_eq!(name(official, parameters), ours);
     }
@@ -268,6 +279,7 @@ const KEYS: &[&str] = &[
     "input_modalities",
     "capabilities",
     "gated",
+    "incomplete",
     "support",
     "unknown_settings",
     "page",
@@ -311,8 +323,8 @@ fn every_model_and_version_is_there_once() {
             );
             let is_copied = model.is_copied();
             assert!(
-                !is_copied || model.get("gated").is_some(),
-                "{ours}: anybody can download the original"
+                !is_copied || model.get("gated").or(model.get("incomplete")).is_some(),
+                "{ours}: anybody can use the original"
             );
             // Models with only GGUF files need the rest from somewhere else.
             let first = model.versions.first().map(|(_, link)| split_link(link).2);
@@ -401,6 +413,29 @@ fn every_fact_agrees_with_the_code() {
 
 fn is_compared(link: &str) -> bool {
     MODELS.iter().any(|model| model.compared.contains(&link))
+}
+
+/// Models from before 2025, which stand in for the first ones of their types. They are not in
+/// the lists.
+const OLDER: &[&str] = &[
+    "Qwen/Qwen2.5-1.5B-Instruct",
+    "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+    "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+];
+
+#[test]
+fn every_compared_version_is_in_the_lists() {
+    let publishers = publishers();
+    let models = publishers.iter().flat_map(|publisher| &publisher.models);
+    let links: BTreeSet<_> = models
+        .flat_map(|model| &model.versions)
+        .map(|(_, link)| link.as_str())
+        .collect();
+    for link in MODELS.iter().flat_map(|model| model.compared) {
+        let (account, repo, _) = split_link(link);
+        let is_older = OLDER.contains(&format!("{account}/{repo}").as_str());
+        assert!(is_older != links.contains(link), "{link}");
+    }
 }
 
 #[test]

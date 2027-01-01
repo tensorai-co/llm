@@ -1,7 +1,5 @@
 //! Ministral 3 and Devstral 2 from Mistral.
 
-mod vision;
-
 use super::{ModelKind, mistral};
 use crate::chat::between;
 
@@ -20,6 +18,6 @@ pub(super) const MODEL: ModelKind = ModelKind {
         parts: &[],
         is_turned: true,
     }),
-    pictures: Some(vision::PICTURES),
+    pictures: Some(mistral::PICTURES),
     format: |tokenizer| between(tokenizer, ["[THINK]", "[/THINK]"], false),
 };

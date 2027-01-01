@@ -40,7 +40,7 @@ models:
     parameters: 3.85B
     context: 262144
     capabilities: [reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/microsoft/Phi-4-mini-flash-reasoning/tree/1dff8163d28ec880ca2411c474ddc0a927792810
 

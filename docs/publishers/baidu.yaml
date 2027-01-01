@@ -20,7 +20,7 @@ models:
     parameters: 300B
     context: 131072
     experts: 64
-    support: planned
+    support: untested
     versions:
       bf16: https://huggingface.co/baidu/ERNIE-4.5-300B-A47B-PT/tree/47bbaf1c9e356313c3cb2ded9078a494fb152f0e
       q8_0: https://huggingface.co/unsloth/ERNIE-4.5-300B-A47B-PT-GGUF/blob/d09b64f89a96e3896ca84df7184c98a74604c04d/Q8_0/ERNIE-4.5-300B-A47B-PT-Q8_0-00001-of-00007.gguf
@@ -32,7 +32,7 @@ models:
     parameters: 21.9B
     context: 131072
     experts: 64
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/baidu/ERNIE-4.5-21B-A3B-PT/tree/87db95487941cb39592ee0abca3b9155a6d19c5c
       q8_0: https://huggingface.co/unsloth/ERNIE-4.5-21B-A3B-PT-GGUF/blob/de45a831ceac3c876bb63f39bc60406a7d07e3bb/ERNIE-4.5-21B-A3B-PT-Q8_0.gguf

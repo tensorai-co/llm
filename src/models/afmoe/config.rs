@@ -69,6 +69,7 @@ impl Config {
                 sum: settings.required("route_scale")?,
                 eps: 1e-20,
             }),
+            together: false,
             prefers_early: false,
             groups: None,
         };

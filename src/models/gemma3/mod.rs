@@ -1,6 +1,7 @@
 //! Gemma 3 from Google. Most layers see only a part of the earlier positions.
 
 mod config;
+mod vision;
 
 use self::config::Config;
 use super::ModelKind;
@@ -31,7 +32,7 @@ pub(super) const MODEL: ModelKind = ModelKind {
         ],
         is_turned: false,
     }),
-    pictures: None,
+    pictures: Some(vision::PICTURES),
     format: think,
 };
 

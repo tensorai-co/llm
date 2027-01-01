@@ -44,11 +44,9 @@ NOT_YET = {
     # if a chat has no system message.
     "tools": ["falcon-h1:*", "falcon-h1-deep:*", "granite3.2:*", "granite3.3:*", "motif2:*",
               "smollm3:*", "yandexgpt5-lite:*"],
-    # `llm` cannot tell their reasoning from the answer.
-    "reasoning": ["granite3.2:*", "granite3.3:*", "apertus:*", "mimo-rl:*", "minicpm4.1:*"],
-    # The first has no part of its own for pictures, and reads them in both directions. The
-    # others work with text so far.
-    "image": ["gemma4:12b", "gemma3:*", "gemma3n:*", "apertus-v1.5:*"],
+    # They work with text so far.
+    "image": ["gemma3n:*", "apertus-v1.5:*", "inkling2-mini:*", "muse-glimmer:*",
+              "muse-glimmer1.5:*"],
 }
 READS = ["text", "image"]
 # These work with every model, because the engine does them.
@@ -104,8 +102,16 @@ def describe(version, address, sees):
 SETTINGS = {}
 
 
+def without_gguf():
+    """The kinds of models whose GGUF files `llm` cannot read"""
+    code = "\n".join(path.read_text() for path in (ROOT / "src/models").glob("*/mod.rs"))
+    kinds = re.findall(r'model_type: "(\w+)",.*?\n    gguf: (\w+)', code, re.S)
+    return {kind for kind, gguf in kinds if gguf == "None"}
+
+
 def models():
     """The compared models from the lists of publishers. A test checks that they were."""
+    unreadable = without_gguf()
     for file in sorted((ROOT / "docs/publishers").glob("*.yaml")):
         head, *entries = re.split(r"\n(?=  - name: )", file.read_text())
         publisher = re.search(r"^publisher: (.+)$", head, re.M)[1]
@@ -116,6 +122,8 @@ def models():
                     SETTINGS[re.search(r"name: (\S+)", entry)[1]] = settings[1]
                 name = re.search(r"name: (\S+)", entry)[1]
                 added = re.search(r"added: (\S+)", entry)[1]
+                if re.search(r"type: (\S+)", entry)[1] in unreadable:
+                    versions = {v: page for v, page in versions.items() if "/tree/" in page}
                 yield name, publisher, added, versions
     for name, (publisher, added, versions) in OLDER.items():
         yield name, publisher, added, {v: f"{SITE}/{path}" for v, path in versions.items()}
@@ -131,7 +139,7 @@ def abilities():
             reads = facts.get("input_modalities", "text").split(", ")
             can = facts.get("capabilities", "")
             can = [word for word in can.split(", ") if word]
-            can = [word for word in can if not any(fnmatch(name, no) for no in NOT_YET[word])]
+            can = [word for word in can if not any(fnmatch(name, no) for no in NOT_YET.get(word, []))]
             not_yet = [word for word, names in NOT_YET.items() if any(fnmatch(name, no) for no in names)]
             found[name] = [word for word in reads if word in READS and word not in not_yet], can
     return found

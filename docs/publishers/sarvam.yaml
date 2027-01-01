@@ -10,7 +10,7 @@ models:
     context: 131072
     experts: 128
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       f32: https://huggingface.co/sarvamai/sarvam-30b/tree/c4565384b0c451d85d6edc1ec799d960210f97b7
       fp8: https://huggingface.co/sarvamai/sarvam-30b-fp8/tree/2539d9c6e243087021bedd20cbfdb6e1a404138e

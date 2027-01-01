@@ -1,4 +1,4 @@
-use nn::{DType, Linear, Tensor, add, add_gated, softmax, top_k};
+use nn::{DType, Linear, Tensor, add, add_gated, div, sigmoid, softmax, sum, top_k};
 
 use super::{Activation, Gated, Pair, Router, RouterConfig, TwoLayers, mixture, share_out};
 use crate::{
@@ -15,6 +15,8 @@ pub(crate) enum Shares {
     Chosen,
     /// The `softmax` of all scores, so that the shares add up to less than 1
     All,
+    /// The `sigmoid` of each score, and whether they are then changed to add up to 1
+    Each { is_normalized: bool },
     /// See [`Router`]
     Router(RouterConfig),
     /// See [`Pair`]. This is its limit.
@@ -65,6 +67,7 @@ impl ExpertsConfig {
 enum Choice {
     Chosen(Linear, usize),
     All(Linear, usize),
+    Each(Linear, usize, bool),
     Router(Box<Router>),
     Pair(Linear, Pair),
 }
@@ -76,6 +79,7 @@ pub(crate) struct Experts {
     layers: TwoLayers,
     /// The expert for every position, and how much of it to keep if not all
     shared: Option<(Gated, Option<Linear>)>,
+    activation: Activation,
 }
 
 impl Experts {
@@ -113,6 +117,17 @@ impl Experts {
         } else {
             separate(weights, name, config)?
         };
+        Self::with(weights, name, config, layers)
+    }
+
+    /// The same for files that have the layers of all experts in another form
+    pub fn with(
+        weights: &Weights,
+        name: &str,
+        config: &ExpertsConfig,
+        layers: TwoLayers,
+    ) -> Result<Self> {
+        let ExpertsConfig { hidden, count, .. } = *config;
         let shared = |inner| -> Result<_> {
             let plain = format!("{name}.shared_experts");
             if weights.has(&format!("{plain}.up_proj.weight")) {
@@ -129,6 +144,7 @@ impl Experts {
         let choice = match config.shares {
             Shares::Chosen => Choice::Chosen(scores()?, per_token),
             Shares::All => Choice::All(scores()?, per_token),
+            Shares::Each { is_normalized } => Choice::Each(scores()?, per_token, is_normalized),
             Shares::Router(router) => {
                 let sizes = [count, hidden];
                 let router = Router::open(weights, &gate, sizes, per_token, router)?;
@@ -146,7 +162,16 @@ impl Experts {
             choice,
             layers,
             shared: config.shared.map(shared).transpose()?,
+            activation: Activation::Silu,
         })
+    }
+
+    /// The same with another one between the two layers of each expert
+    pub fn activation(mut self, activation: Activation) -> Self {
+        self.activation = activation;
+        let of_shared = |(shared, gate): (Gated, _)| (shared.activation(activation), gate);
+        self.shared = self.shared.map(of_shared);
+        self
     }
 
     /// For files that already have all experts in two pieces, under other names.
@@ -182,12 +207,13 @@ impl Experts {
             choice: Choice::Chosen(router, config.per_token),
             layers,
             shared: shared.map(|shared| (shared, None)),
+            activation: Activation::Silu,
         })
     }
 }
 
 /// The layers of all experts, from files with three matrices for each one
-fn separate(weights: &Weights, name: &str, config: &ExpertsConfig) -> Result<TwoLayers> {
+pub(crate) fn separate(weights: &Weights, name: &str, config: &ExpertsConfig) -> Result<TwoLayers> {
     let part = |expert, part| format!("{name}.experts.{expert}.{part}");
     let both = |expert| [part(expert, "gate_proj"), part(expert, "up_proj")];
     let experts = 0..config.count;
@@ -207,7 +233,7 @@ fn separate(weights: &Weights, name: &str, config: &ExpertsConfig) -> Result<Two
 impl FeedForward for Experts {
     fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
         let run = |x: &Tensor, experts: &Tensor| {
-            let activation = |both: &Tensor| Activation::Silu.forward(both);
+            let activation = |both: &Tensor| self.activation.forward(both);
             self.layers.forward(x, experts, activation)
         };
         let y = match &self.choice {
@@ -215,6 +241,15 @@ impl FeedForward for Experts {
             Choice::All(scores, count) => {
                 let all = softmax(&scores.forward(x)?.cast(DType::F32)?)?;
                 let (shares, experts) = top_k(&all, *count)?;
+                share_out(x, &experts, &shares, run)?
+            }
+            Choice::Each(scores, count, is_normalized) => {
+                let scores = scores.forward(x)?.cast(DType::F32)?;
+                let (best, experts) = top_k(&scores, *count)?;
+                let mut shares = sigmoid(&best)?;
+                if *is_normalized {
+                    shares = div(&shares, &sum(&shares, 1)?.reshape([x.shape()[0], 1])?)?;
+                }
                 share_out(x, &experts, &shares, run)?
             }
             Choice::Router(router) => {

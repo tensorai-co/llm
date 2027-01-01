@@ -21,10 +21,20 @@ pub(crate) struct Answer {
     spaces: String,
     /// Finds calls, if the request has tools
     calls: Option<Calls>,
+    /// Calls in the reasoning, until it is known what follows them
+    held: Option<Held>,
     /// The text of a message for a tool
     message: String,
     /// Who it is for
     tool: Option<String>,
+}
+
+/// Some models call a tool without the end of their reasoning. Others only think about a call,
+/// and then go on.
+#[derive(Default)]
+struct Held {
+    tokens: Vec<u32>,
+    text: Vec<u8>,
 }
 
 /// A piece of an answer
@@ -49,6 +59,7 @@ impl Answer {
             trim: false,
             spaces: String::new(),
             calls: None,
+            held: None,
             message: String::new(),
             tool: None,
         }
@@ -72,6 +83,7 @@ impl Answer {
             trim: false,
             spaces: String::new(),
             calls: None,
+            held: None,
             message: String::new(),
             tool: None,
         })
@@ -107,6 +119,13 @@ impl Answer {
             .is_some_and(|calls| calls.is_start(token));
         let part = match &mut self.reader {
             Some(Reader::Tokens(reader)) => {
+                if self.part == Some(Part::Reasoning)
+                    && (is_call || self.held.is_some())
+                    && self.calls.as_ref().is_some_and(Calls::has_end)
+                {
+                    let part = reader.read(token);
+                    return self.hold(token, part, pieces);
+                }
                 if is_call {
                     reader.call();
                 }
@@ -122,23 +141,73 @@ impl Answer {
             }
             None => Some(Part::Text),
         };
-        if part != self.part {
-            if self.close(pieces) {
-                return true;
-            }
-            self.decoder = self.tokenizer.decode_stream();
-            if let Some(part) = part {
-                if let (Part::Call, Some(Reader::Tokens(reader))) = (part, &self.reader) {
-                    self.tool = reader.tool().map(str::to_owned);
-                }
-                self.open(part);
-            }
+        if self.change(part, pieces) {
+            return true;
         }
         let Some(part) = part else {
             return false;
         };
         let text = self.decode(token).unwrap_or_default();
         self.add(part, &text, pieces)
+    }
+
+    /// Goes on with this part. Returns whether a stop word was found.
+    fn change(&mut self, part: Option<Part>, pieces: &mut Vec<Piece>) -> bool {
+        if part == self.part {
+            return false;
+        }
+        if self.close(pieces) {
+            return true;
+        }
+        self.decoder = self.tokenizer.decode_stream();
+        if let Some(part) = part {
+            if let (Part::Call, Some(Reader::Tokens(reader))) = (part, &self.reader) {
+                self.tool = reader.tool().map(str::to_owned);
+            }
+            self.open(part);
+        }
+        false
+    }
+
+    /// Keeps a token of a call in the reasoning. More text after the call means that the model
+    /// only thought about it. `part` is what the token belongs to without the call.
+    fn hold(&mut self, token: u32, part: Option<Part>, pieces: &mut Vec<Piece>) -> bool {
+        let held = self.held.get_or_insert_default();
+        let is_over = part != Some(Part::Reasoning);
+        if !is_over {
+            held.tokens.push(token);
+            let bytes = self.tokenizer.token_bytes(token).unwrap_or_default();
+            held.text.extend_from_slice(bytes);
+        }
+        let text = String::from_utf8_lossy(&held.text);
+        let after = self.calls.as_ref().and_then(|calls| calls.after(&text));
+        if !is_over && after.is_none_or(str::is_empty) {
+            return false;
+        }
+        let is_call = after.is_some_and(str::is_empty);
+        self.release(is_call, pieces) || is_over && self.change(part, pieces)
+    }
+
+    /// Adds the tokens that were kept, as calls or as reasoning.
+    fn release(&mut self, is_call: bool, pieces: &mut Vec<Piece>) -> bool {
+        let Some(held) = self.held.take() else {
+            return false;
+        };
+        if is_call && self.change(Some(Part::Text), pieces) {
+            return true;
+        }
+        held.tokens.into_iter().any(|token| {
+            if is_call {
+                let text = self.decode(token).unwrap_or_default();
+                return self.add(Part::Text, &text, pieces);
+            }
+            let hidden = self.calls.as_ref().and_then(|calls| calls.hidden(token));
+            let text = match hidden {
+                Some(text) => text,
+                None => self.decoder.push(token).ok().flatten().unwrap_or_default(),
+            };
+            self.add(Part::Reasoning, &text, pieces)
+        })
     }
 
     /// Adds parts that were found in the text.
@@ -160,6 +229,10 @@ impl Answer {
 
     /// Ends the answer. Returns whether a stop word was found.
     pub fn finish(&mut self, pieces: &mut Vec<Piece>) -> bool {
+        // Nothing follows.
+        if self.release(true, pieces) {
+            return true;
+        }
         let Some(Reader::Text(tags)) = &mut self.reader else {
             return self.close(pieces);
         };

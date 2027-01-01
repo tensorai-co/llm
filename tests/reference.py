@@ -26,63 +26,76 @@ from transformers import (
     Apertus1p5TextConfig,
     ApertusConfig,
     ArceeConfig,
-    BailingHybridConfig,
-    BitNetConfig,
     AutoConfig,
     AutoModelForCausalLM,
     AutoModelForMultimodalLM,
     AutoTokenizer,
+    BailingHybridConfig,
+    BitNetConfig,
     Cohere2Config,
+    Cohere2MoeConfig,
     DeepseekV3Config,
     Ernie4_5Config,
+    Ernie4_5_MoeConfig,
     Exaone4Config,
     ExaoneConfig,
     FalconH1Config,
-    FlexOlmoConfig,
     FineGrainedFP8Config,
-    Gemma3nTextConfig,
+    FlexOlmoConfig,
     Gemma3TextConfig,
+    Gemma3nTextConfig,
     Gemma4TextConfig,
     Gemma4UnifiedTextConfig,
     Glm4Config,
+    Glm4MoeLiteConfig,
     GptOssConfig,
     GraniteConfig,
     GraniteMoeHybridConfig,
     GraniteMoeSWAConfig,
     GraniteSWAConfig,
+    HrmTextConfig,
     HunYuanDenseV1Config,
     HyperCLOVAXConfig,
+    Inkling2LoopTextConfig,
     InternLM3Config,
     JambaConfig,
+    LagunaConfig,
     Lfm2Config,
     Lfm2MoeConfig,
     Lfm3Config,
     LlamaConfig,
-    Ministral3Config,
     MellumConfig,
     MiniCPM5MoeConfig,
+    Ministral3Config,
     MistralConfig,
     MixtralConfig,
+    MuseGlimmerTextConfig,
     Mxfp4Config,
     NemotronHConfig,
     Olmo2Config,
     Olmo3Config,
-    OlmoeConfig,
     OlmoHybridConfig,
+    OlmoeConfig,
     Param2MoeConfig,
     Phi3Config,
     PhimoeConfig,
     Qwen2Config,
-    Qwen3_5MoeTextConfig,
-    Qwen3_5TextConfig,
     Qwen3Config,
     Qwen3MoeConfig,
     Qwen3NextConfig,
+    Qwen3_5MoeTextConfig,
+    Qwen3_5TextConfig,
+    SeedOssConfig,
     SmolLM3Config,
     YoutuConfig,
 )
+from transformers import core_model_loading as loading
+from transformers.modeling_outputs import CausalLMOutputWithPast
 from transformers.integrations.mxfp4 import convert_moe_packed_tensors
+from transformers.models.auto.configuration_auto import CONFIG_MAPPING_NAMES
+from transformers.models.inkling2_loop import modeling_inkling2_loop as inkling_model
 from transformers.models.falcon_h1.modeling_falcon_h1 import compute_mup_vector
+from transformers.models.muse_glimmer import modeling_muse_glimmer as muse
 
 try:
     from transformers import BailingMoeConfig
@@ -119,6 +132,28 @@ if BailingMoeConfig:
 
 def without(sizes, name):
     return {key: value for key, value in sizes.items() if key != name}
+
+
+class MuseText(muse.MuseGlimmerPreTrainedModel):
+    """Only the text part of Muse Glimmer, which Transformers has no class for"""
+
+    config: MuseGlimmerTextConfig
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.model = muse.MuseGlimmerTextModel(config)
+        self.lm_head = torch.nn.Linear(config.hidden_size, config.vocab_size, bias=False)
+        self.post_init()
+
+    def forward(self, input_ids, **options):
+        options.pop("logits_to_keep", None)
+        rows = self.model(input_ids, **options).last_hidden_state
+        scores = self.lm_head(rows) * self.config.output_multiplier
+        limit = self.config.final_logit_softcapping
+        return CausalLMOutputWithPast(logits=torch.tanh(scores / limit) * limit)
+
+
+AutoModelForCausalLM.register(MuseGlimmerTextConfig, MuseText, exist_ok=True)
 
 
 SIZES = dict(
@@ -387,6 +422,85 @@ def mxfp4(weights):
     return weights, new, settings
 
 
+def inkling(weights):
+    """NVFP4 for the experts of all layers but the last, which has MXFP8. Each expert has one
+    more factor in NVFP4."""
+    weights, new = dict(weights), {}
+    steps = torch.tensor([0.0, 0.5, 1, 1.5, 2, 3, 4, 6])
+    last = max(int(name.split(".")[3]) for name in weights if ".layers." in name)
+    for name, weight in weights.items():
+        if ".experts." not in name:
+            new[name] = weight
+            continue
+        count, rows, columns = weight.shape
+        is_small = f".layers.{last}." not in name
+        blocks = weight.reshape(count, rows, -1, 16 if is_small else 32)
+        most = blocks.abs().amax(-1)
+        if is_small:
+            whole = weight.abs().amax((1, 2))
+            factor = whole / 2688  # so that the largest scale is the largest FP8 number
+            scale = (most / 6 / factor[:, None, None]).to(torch.float8_e4m3fn)
+            by = (scale.float() * factor[:, None, None])[..., None]
+            code = ((blocks / by).abs()[..., None] - steps).abs().argmin(-1)
+            weights[name] = (steps[code] * blocks.sign() * by).reshape(weight.shape)
+            code = (code + 8 * (blocks < 0)).reshape(count, rows, -1).to(torch.uint8)
+            new[name] = code[..., ::2] | code[..., 1::2] << 4
+            new[name + "_amax"] = whole
+            new[name + "_outer_scale_denominator"] = torch.tensor([2688.0])
+        else:
+            power = (most / 448).log2().ceil()
+            code = (blocks / power.exp2()[..., None]).to(torch.float8_e4m3fn)
+            weights[name] = (code.float() * power.exp2()[..., None]).reshape(weight.shape)
+            new[name] = code.reshape(weight.shape)
+            scale = (power + 127).to(torch.uint8)
+        new[name + "_scale"] = scale
+    new["model.visual.proj_in.weight"] = torch.ones(3)
+    return weights, new, None
+
+
+def inkling_settings(config):
+    """The settings in the form that Thinking Machines uses."""
+    names = {
+        "max_position_embeddings": "model_max_length",
+        "conv_kernel_size": "sconv_kernel_size",
+        "moe_intermediate_size": "intermediate_size",
+    }
+    kept = (
+        "hidden_size", "num_hidden_layers", "vocab_size", "num_attention_heads",
+        "num_key_value_heads", "head_dim", "d_rel", "rel_extent", "log_scaling_n_floor",
+        "log_scaling_alpha", "rms_norm_eps", "qk_l2_clip_threshold", "rel_l2_clip_threshold",
+        "unpadded_vocab_size", "final_logit_softcapping", "swa_head_dim",
+        "swa_num_attention_heads", "swa_num_key_value_heads", "sliding_window_size",
+        "n_layers_per_attn_res_block", "n_routed_experts", "num_experts_per_tok",
+        "mlp_gate_softcap", "mlp_up_softcap", "route_scale", *names,
+    )
+    types = config["layer_types"]
+    text = {names.get(name, name): config[name] for name in kept} | dict(
+        model_type="inkling2_loop_text",
+        local_layer_ids=[i for i, kind in enumerate(types) if kind == "hybrid_sliding"],
+        q_bias=False,
+        o_bias=False,
+        use_value_norm_no_gamma=True,
+        attn_res_normalize_values=True,
+        n_shared_experts=0,
+        use_gate_bias=True,
+        loop_config=dict(
+            core_start=config["loop_layer_index_start"],
+            core_end=config["loop_layer_index_end"],
+            num_passes=config["loop_num_passes"],
+            gate_rank=config["loop_gate_rank"],
+            is_varloop=False,
+        ),
+    )
+    return {
+        "model_type": "inkling2_loop",
+        "text_config": text,
+        "vision_config": {"num_hidden_layers": 1},
+        "mtp_config": {"num_hidden_layers": 1},
+        "quantization_config": {"quant_method": "modelopt", "quant_algo": "NVFP4"},
+    }
+
+
 def nested(weights):
     """Puts the model into a larger one, which could also read pictures."""
     new, experts = {}, {}
@@ -565,6 +679,31 @@ TINY = {
         ),
         None,
     ),
+    "cohere2_moe": (
+        Cohere2MoeConfig(
+            **SIZES | EXPERTS | WINDOW,
+            num_experts=6,
+            mlp_layer_types=["dense", "sparse", "sparse"],
+            prefix_dense_intermediate_size=40,
+            expert_selection_fn="sigmoid",
+            norm_topk_prob=False,
+            rms_norm_eps=1e-6,
+            logit_scale=0.5,
+            pad_token_id=None,
+        ),
+        None,
+    ),
+    "cohere2_moe_shared": (
+        Cohere2MoeConfig(
+            **SIZES | EXPERTS | WINDOW,
+            num_experts=6,
+            num_shared_experts=2,
+            expert_selection_fn="sigmoid",
+            logit_scale=0.5,
+            pad_token_id=None,
+        ),
+        None,
+    ),
     "deepseek_v3": (
         DeepseekV3Config(
             **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
@@ -595,6 +734,18 @@ TINY = {
         lambda weights: fp8(weights, "_proj"),
     ),
     "ernie4_5": (Ernie4_5Config(**SIZES), None),
+    "ernie4_5_moe": (
+        Ernie4_5_MoeConfig(
+            **without(SIZES, "head_dim") | dict(num_hidden_layers=3),
+            moe_intermediate_size=32,
+            moe_k=3,
+            moe_num_experts=6,
+            moe_num_shared_experts=2,
+            moe_layer_start_index=1,
+            moe_layer_end_index=-1,
+        ),
+        None,
+    ),
     "exaone": (
         ExaoneConfig(
             **SIZES,
@@ -610,6 +761,7 @@ TINY = {
         lambda weights: (weights, weights, None),
     ),
     "exaone4": (Exaone4Config(**SIZES | WINDOW, pad_token_id=None), None),
+    "exaone4_5": (Exaone4Config(**SIZES | WINDOW, pad_token_id=None), None),
     "falcon_h1": (
         FalconH1Config(
             **SIZES,
@@ -744,6 +896,23 @@ TINY = {
         ),
         None,
     ),
+    "glm4_moe_lite": (
+        Glm4MoeLiteConfig(
+            **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
+            kv_lora_rank=24,
+            q_lora_rank=20,
+            qk_nope_head_dim=16,
+            qk_rope_head_dim=8,
+            v_head_dim=12,
+            n_routed_experts=6,
+            n_shared_experts=1,
+            moe_intermediate_size=32,
+            first_k_dense_replace=1,
+            routed_scaling_factor=1.8,
+            pad_token_id=None,
+        ),
+        None,
+    ),
     "granite": (GraniteConfig(**without(SIZES, "head_dim") | GRANITE), None),
     "granite_swa": (
         GraniteSWAConfig(**without(SIZES, "head_dim") | GRANITE | WINDOW),
@@ -807,6 +976,38 @@ TINY = {
             attn_layer_offset=1,
             mamba_d_state=8,
             mamba_dt_rank=12,
+        ),
+        None,
+    ),
+    "laguna": (
+        LagunaConfig(
+            **SIZES | EXPERTS | WINDOW | SHARED,
+            num_attention_heads_per_layer=[4, 2, 6],
+            moe_routed_scaling_factor=2.5,
+            rope_parameters={
+                "full_attention": {
+                    "rope_type": "yarn",
+                    "rope_theta": 10000.0,
+                    "factor": 4.0,
+                    "original_max_position_embeddings": 32,
+                    "partial_rotary_factor": 0.5,
+                },
+                "sliding_attention": {
+                    "rope_type": "default",
+                    "rope_theta": 1000.0,
+                    "partial_rotary_factor": 1.0,
+                },
+            },
+        ),
+        None,
+    ),
+    "laguna_values": (
+        LagunaConfig(
+            **SIZES | EXPERTS | SHARED,
+            gating="per-element",
+            rope_parameters={
+                "full_attention": {"rope_type": "default", "rope_theta": 10000.0}
+            },
         ),
         None,
     ),
@@ -929,6 +1130,17 @@ TINY = {
         ),
         None,
     ),
+    "muse_glimmer": (
+        MuseGlimmerTextConfig(
+            **SIZES | WINDOW,
+            final_logit_softcapping=20.0,
+            layer_rope_theta=[0, 10000.0, 0],
+            output_multiplier=0.4,
+            post_norm_eps=1e-8,
+            qk_scale_factor=3.87,
+        ),
+        None,
+    ),
     "nemotron_h": (
         NemotronHConfig(
             **without(SIZES | EXPERTS, "num_hidden_layers"),
@@ -1038,6 +1250,10 @@ TINY = {
         ),
         fp8,
     ),
+    "seed_oss": (
+        SeedOssConfig(**SIZES, attention_bias=True, attention_out_bias=False, pad_token_id=None),
+        None,
+    ),
     "smollm3": (
         SmolLM3Config(
             **without(SIZES, "head_dim") | dict(num_hidden_layers=4),
@@ -1073,6 +1289,40 @@ if Bienenelfe1Config:
         ),
         lambda weights: fp8(weights, "_proj"),
     )
+# This one runs its second block of layers three times.
+TINY["inkling2_loop"] = (
+    Inkling2LoopTextConfig(
+        **without(SIZES, "intermediate_size") | dict(vocab_size=70, num_hidden_layers=6),
+        unpadded_vocab_size=64,
+        swa_num_attention_heads=SIZES["num_attention_heads"],
+        swa_num_key_value_heads=SIZES["num_key_value_heads"],
+        swa_head_dim=SIZES["head_dim"],
+        sliding_window_size=8,
+        d_rel=4,
+        rel_extent=12,
+        layer_types=["hybrid_sliding", "hybrid"] * 3,
+        log_scaling_n_floor=16,
+        moe_intermediate_size=32,
+        n_routed_experts=6,
+        num_experts_per_tok=2,
+        qk_l2_clip_threshold=3.0,
+        rel_l2_clip_threshold=1.0,
+        n_layers_per_attn_res_block=2,
+        loop_layer_index_start=2,
+        loop_layer_index_end=4,
+        loop_gate_rank=8,
+    ),
+    inkling,
+)
+TINY["hrm_text"] = (
+    HrmTextConfig(
+        **without(SIZES, "num_key_value_heads") | dict(num_hidden_layers=1, hidden_act="silu"),
+        H_cycles=2,
+        L_cycles=2,
+        embedding_scale=3.0,
+    ),
+    None,
+)
 if DoryConfig:
     TINY["dory"] = (
         DoryConfig(
@@ -1202,12 +1452,12 @@ def long_head(model):
         model.lm_head.weight.data = (weight.float() / long).to(weight.dtype)
 
 
-def scores(model, tokens):
+def scores(model, tokens, **more):
     # Gemma 3n: the tokens after these are for pictures and sound.
     text = model.config.get_text_config()
     known = text.vocab_size_per_layer_input if text.model_type == "gemma3n_text" else None
     with torch.inference_mode():
-        found = model(tokens[None].to(model.device)).logits[0]
+        found = model(tokens[None].to(model.device), **more).logits[0]
     return found[:, :known].float().cpu().contiguous()
 
 
@@ -1225,16 +1475,22 @@ def tiny(*names):
                     weight.normal_(std=0.3)
                 else:
                     weight.uniform_(0.5, 1.5)
+            if config.model_type == "inkling2_loop_text":
+                # Its layers run several times, which makes small differences large.
+                small = "message_gate", "query", "conv", "static_weight", "weight_proj"
+                for key, weight in model.named_parameters():
+                    if any(part in key for part in small):
+                        weight.mul_(0.2)
             if config.model_type == "dory":
                 # These are small, and each model has them close to the same number.
-                for name, weight in model.named_parameters():
-                    if name.endswith(("sqk", "s_gate", "lambda_1", "lambda_2", "logit_scale")):
+                for key, weight in model.named_parameters():
+                    if key.endswith(("sqk", "s_gate", "lambda_1", "lambda_2", "logit_scale")):
                         weight.mul_(config.initializer_range)
-            for name, weight in model.named_buffers():
-                if name.endswith(("layer_scalar", "score_correction_bias", "expert_bias", "balancing_biases")):
+            for key, weight in model.named_buffers():
+                if key.endswith(("layer_scalar", "score_correction_bias", "expert_bias", "balancing_biases")):
                     weight.uniform_(0.5, 1.5)
         model.save_pretrained(folder)
-        (folder / "generation_config.json").unlink()
+        (folder / "generation_config.json").unlink(missing_ok=True)
         if convert:
             file = folder / "model.safetensors"
             weights, new, settings = convert(load_file(file))
@@ -1252,7 +1508,8 @@ def tiny(*names):
                 config["num_global_key_value_heads"] = sizes.get("num_key_value_heads")
             if config["model_type"] == "lfm3":
                 config["rope_parameters"]["full_attention"]["rope_type"] = "default"
-            if any("vision" in name or "visual" in name for name in new):
+            has_pictures = any("vision" in name or "visual" in name for name in new)
+            if has_pictures and convert is not inkling:
                 kind = config["model_type"].removesuffix("_text")
                 config = {
                     "model_type": kind,
@@ -1269,6 +1526,10 @@ def tiny(*names):
             elif settings:
                 config["quantization_config"] = settings
             (folder / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+        if model.config.model_type == "inkling2_loop_text":
+            file = folder / "config.json"
+            config = inkling_settings(json.loads(file.read_text()))
+            file.write_text(json.dumps(config, indent=2) + "\n")
         if model.config.model_type == "bailing_hybrid":
             file = folder / "config.json"
             config = ling_3_settings(json.loads(file.read_text()))
@@ -1289,6 +1550,10 @@ def tiny(*names):
                 save_file(weights, file, {"format": "pt"})
         tokens = torch.randint(0, SIZES["vocab_size"], (40,))
         found = {"tokens": tokens.int(), "scores": scores(model, tokens)}
+        if model.config.model_type == "hrm_text":
+            # The prompt has the first 24 tokens, and each of them sees all others.
+            prompt = (torch.arange(40) < 24).int()
+            found["ahead"] = scores(model, tokens, token_type_ids=prompt[None])
         save_file(found, folder / "expected.data")
 
 
@@ -1318,8 +1583,9 @@ def read_tokens(folder, text):
         from sentencepiece import SentencePieceProcessor
 
         return SentencePieceProcessor(model_file=str(file)).encode(text, add_bos=True)
-    if "auto_map" in json.loads(Path(folder, "config.json").read_text()):
-        # Without the code of the publisher
+    settings = json.loads(Path(folder, "config.json").read_text())
+    if "auto_map" in settings or settings.get("model_type") not in CONFIG_MAPPING_NAMES:
+        # Without the code of the publisher, which Transformers may not even have
         from tokenizers import Tokenizer
 
         return Tokenizer.from_file(str(Path(folder, "tokenizer.json"))).encode(text).ids
@@ -1348,6 +1614,67 @@ class Wide:
 USUAL = {"float32": "float32", "bfloat16": "bfloat16"}
 
 
+class Packed:
+    """Two matrices of all experts of Inkling 2. They stay in their 4 or 8 bits, and each
+    is only unpacked while it is used, because in `F32` they are too large for the memory."""
+
+    def __init__(self, files, name, turns, dtype):
+        ends = "", "_scale", "_amax", "_outer_scale_denominator"
+        self.parts = {end: files[name + end].cuda() for end in ends if name + end in files}
+        self.ends, self.turns, self.dtype = ends, turns, dtype
+
+    def __getitem__(self, expert):
+        i = int(expert)
+        parts = {
+            end: part if end == self.ends[-1] else part[i : i + 1]
+            for end, part in self.parts.items()
+        }
+        target = torch.nn.Module()
+        target.weight = torch.nn.Parameter(torch.empty(0, dtype=self.dtype))
+        options = dict(source_patterns=self.ends, target_patterns=["weight"])
+        unpack = loading.Inkling2LoopDequantizeExperts().convert
+        weight = unpack(parts, model=target, full_layer_name="weight", **options)
+        if self.turns:
+            weight = loading.Interleave(dim=1).convert(weight, **options)
+        return weight["weight"][0]
+
+
+def open_packed(folder, config, dtype):
+    """Inkling 2 with `Packed` experts"""
+    files = {}
+    for file in sorted(Path(folder).glob("model-*.safetensors")):
+        files |= load_file(file)
+    rest = {name: weight for name, weight in files.items() if ".experts." not in name}
+    experts = inkling_model.Inkling2LoopExperts
+
+    def init(self, config):
+        torch.nn.Module.__init__(self)
+        self.config, self.num_experts = config, config.n_routed_experts
+        self.act_fn = inkling_model.Inkling2LoopSoftcappedSwiGLU(config)
+        self._is_hf_initialized = True
+
+    experts.__init__ = init
+    with tempfile.TemporaryDirectory(dir=folder) as plain:
+        rest = {name: weight for name, weight in rest.items() if ".visual." not in name}
+        save_file(rest, Path(plain, "model.safetensors"), {"format": "pt"})
+        name = "generation_config.json"
+        Path(plain, name).write_bytes(Path(folder, name).read_bytes())
+        model = AutoModelForCausalLM.from_pretrained(
+            plain,
+            config=config.text_config,
+            dtype=dtype,
+            attn_implementation="eager",
+            experts_implementation="eager",
+        ).cuda()
+    for name, part in model.named_modules():
+        if isinstance(part, experts):
+            layer = re.search(r"layers\.(\d+)\.", name)[1]
+            start = f"model.llm.layers.{layer}.mlp.experts."
+            part.gate_up_proj = Packed(files, start + "w13_weight", True, dtype)
+            part.down_proj = Packed(files, start + "w2_weight", False, dtype)
+    return model
+
+
 def real(folder, text, out, kinds=USUAL):
     tokens = read_tokens(folder, text)
     tokens = torch.tensor(tokens)
@@ -1360,6 +1687,11 @@ def real(folder, text, out, kinds=USUAL):
     for name, kind in kinds.items():
         kind = getattr(torch, kind)
         config = open_config(folder)
+        if config.model_type == "inkling2_loop":
+            model = open_packed(folder, config, kind).eval()
+            found[name] = scores(model, tokens).to(torch.float32)
+            del model
+            continue
         # Apertus 1.5 is only there together with its pictures.
         whole = type(config) not in AutoModelForCausalLM._model_mapping
         model = (AutoModelForMultimodalLM if whole else AutoModelForCausalLM).from_pretrained(
@@ -1383,13 +1715,13 @@ def real(folder, text, out, kinds=USUAL):
 
 
 # Types with the same layers as another one
-SAME = {"gravity_moe": "deepseek_v3", "parambharatgen": "llama"}
+SAME = {"exaone4_5": "exaone4", "gravity_moe": "deepseek_v3", "parambharatgen": "llama"}
 DECIMAL = "routed_scaling_factor", "kda_lower_bound"
 
 
 def open_config(folder):
     settings = json.loads(Path(folder, "config.json").read_text())
-    if settings["model_type"] in SAME:
+    if settings["model_type"] in SAME and "text_config" not in settings:
         config = AutoConfig.for_model(**settings | {"model_type": SAME[settings["model_type"]]})
     elif settings["model_type"] == "bailing_moe" and "score_function" not in settings:
         settings["head_dim"] = settings["hidden_size"] // settings["num_attention_heads"]
@@ -1408,6 +1740,20 @@ def open_config(folder):
         if rope.get("partial_rotary_factor", 1.0) < 1.0:
             rope["rope_type"] = "proportional"
     return config
+
+
+EXAONE = {
+    "transformer.wte.": "model.embed_tokens.",
+    "transformer.h.": "model.layers.",
+    "transformer.ln_f.": "model.norm.",
+    ".ln_1.": ".input_layernorm.",
+    ".ln_2.": ".post_attention_layernorm.",
+    ".attn.attention.out_proj.": ".self_attn.o_proj.",
+    ".attn.attention.": ".self_attn.",
+    ".c_fc_0.": ".gate_proj.",
+    ".c_fc_1.": ".up_proj.",
+    ".c_proj.": ".down_proj.",
+}
 
 
 def common(name):
@@ -1429,10 +1775,18 @@ def common(name):
         name = name.replace(f".attention.{old}.", f".self_attn.{new}.")
     name = name.replace("model.word_embeddings.", "model.embed_tokens.")
     name = name.replace(".mlp.gate.expert_bias", ".mlp.gate.e_score_correction_bias")
+    # EXAONE Deep
+    if name.startswith("transformer."):
+        for old, new in EXAONE.items():
+            name = name.replace(old, new)
     # Aleph Alpha
     name = name.replace(".post_attn_norm.", ".post_self_attn_layernorm.")
     name = name.replace(".post_ffn_norm.", ".post_mlp_layernorm.")
     name = name.replace(".moe.router.expert_bias", ".mlp.gate.e_score_correction_bias")
+    # Laguna
+    old = ".mlp.experts.e_score_correction_bias"
+    name = name.replace(old, ".mlp.gate.e_score_correction_bias")
+    name = name.replace(".mlp.moe_statics.", ".mlp.gate.moe_statics.")  # ERNIE
     # Mixtral
     name = re.sub(r"\.block_sparse_moe\.(gate\.|experts\.\d)", r".mlp.\1", name)
     return name.replace(".router.layer.", ".router.")
@@ -1510,6 +1864,8 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
             name = prefix + name
             if name not in where:  # MiniCPM5
                 name = name.replace(".q_gate_proj.", ".q_proj.")
+            if name not in where:  # Laguna
+                name = name.replace(".shared_experts.", ".shared_expert.")
             joined = re.sub(r"\.[qkv]_proj\.", ".query_key_value.", name)
             if name in where:
                 pairs = [(target.data, read(name))]

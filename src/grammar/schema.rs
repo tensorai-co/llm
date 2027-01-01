@@ -47,6 +47,8 @@ pub(crate) struct Values {
     pub start: Vec<u8>,
     /// Between the name and the value
     pub middle: Vec<u8>,
+    /// Another form of it, which some models use for what is not a text
+    pub other_middle: Vec<u8>,
     pub end: Vec<u8>,
     /// Between two values
     pub between: Vec<u8>,
@@ -907,14 +909,23 @@ impl<'a> Compiler<'a, '_> {
         let raw_end = values.is_raw.then_some(&values.end[..]);
         let mut listed = Vec::new();
         for property in &properties.listed {
-            let name = [&values.start, property.name.as_bytes(), &values.middle].concat();
-            let name = self.nodes.text(name);
+            let name = self
+                .nodes
+                .text([&values.start, property.name.as_bytes()].concat());
+            let middle = self.nodes.text(&values.middle);
+            let other = &values.other_middle;
+            let middle = if other.is_empty() || *other == values.middle {
+                middle
+            } else {
+                let other = self.nodes.text(other);
+                self.nodes.choice([middle, other])
+            };
             let value = self.rule(&property.items, raw_end)?;
             let end = self
                 .nodes
                 .text(if values.is_raw { &[][..] } else { &values.end });
             listed.push((
-                self.nodes.sequence([name, value, end]),
+                self.nodes.sequence([name, middle, value, end]),
                 property.is_required,
             ));
         }

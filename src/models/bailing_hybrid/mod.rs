@@ -1,16 +1,15 @@
 //! Ling 3 from Ant Group. Most layers use linear attention.
 
 mod config;
-mod delta_attention;
 
-use self::{config::Config, delta_attention::DeltaAttention};
+use self::config::Config;
 use super::ModelKind;
 use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
     decoder::Mixer,
-    layers::{Experts, LatentAttention},
+    layers::{DeltaAttention, Experts, LatentAttention},
     weights::{Names, Weights},
 };
 

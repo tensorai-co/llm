@@ -1,13 +1,13 @@
 use nn::{
-    AttentionOptions, DType, Device, Linear, NewHeads, Pages, RmsNorm, Tensor, affine, attention,
-    glu, mul, rms_norm, store_heads,
+    AttentionOptions, DType, Device, Linear, NewHeads, Pages, RmsNorm, Tensor, Weight, affine,
+    attention, glu, grouped_linear, mul, rms_norm, silu, softplus, store_heads, weighted_sum,
 };
 
-use super::Rope;
+use super::{Rope, Router, RouterConfig};
 use crate::{
     Result,
     config::{Norm, Settings, Sizes, unknown_layer},
-    decoder::{LayerCache, Mixer, Per, Room},
+    decoder::{LayerCache, Mixer, Per, Room, times},
     weights::Weights,
 };
 
@@ -20,6 +20,28 @@ pub(crate) enum Gates {
     Values,
     /// One for each head, from a layer of their own
     Heads,
+}
+
+/// Settings of attention where each position chooses a few layers that give its values.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ValueExpertsConfig {
+    pub count: usize,
+    pub per_token: usize,
+    pub router: RouterConfig,
+}
+
+/// The layers for the values, as one weight, and what chooses them
+struct ValueExperts {
+    router: Router,
+    layers: Weight,
+}
+
+impl ValueExperts {
+    fn forward(&self, x: &Tensor) -> nn::Result<Tensor> {
+        let (experts, shares) = self.router.forward(x)?;
+        let y = silu(&grouped_linear(x, &self.layers, None, &experts)?)?;
+        weighted_sum(&y, &shares)
+    }
 }
 
 /// What differs between models in [`Attention`].
@@ -44,6 +66,9 @@ pub(crate) struct AttentionConfig {
     /// Whether each head has weights of its own there
     pub head_weights: bool,
     pub gates: Option<Gates>,
+    /// If gates go through `softplus`, which can also make results larger, and not through
+    /// `sigmoid`: how sharply it bends
+    pub open_gates: Option<f32>,
     /// How many of the last positions each one sees; the default is all of them
     pub window: Option<usize>,
     /// Multiplies the product of queries and keys. The default depends on the size of
@@ -53,6 +78,8 @@ pub(crate) struct AttentionConfig {
     pub sinks: bool,
     /// For what goes into the last layer
     pub output_norm: Option<Norm>,
+    /// If the values are from experts
+    pub value_experts: Option<ValueExpertsConfig>,
     /// If each value of a query has a learned factor for after it has turned: the file has
     /// the root of it, which still has to be multiplied with this number.
     pub query_factors: Option<f32>,
@@ -109,6 +136,8 @@ impl AttentionConfig {
             joint_norm: false,
             head_weights: false,
             gates: None,
+            open_gates: None,
+            value_experts: None,
             window: None,
             scale: None,
             sinks: false,
@@ -125,6 +154,7 @@ pub(crate) struct Attention {
     input: Linear,
     /// The gates for each head, if they are not in `input`
     gate: Option<Linear>,
+    value_experts: Option<ValueExperts>,
     output: Linear,
     output_norm: Option<RmsNorm>,
     /// For queries and keys
@@ -152,6 +182,8 @@ impl Attention {
         // Some files already have queries, keys and values as one matrix.
         let mut inputs = if weights.has(&name("qkv_proj.weight")) {
             vec![("qkv_proj", queries + 2 * keys)]
+        } else if config.value_experts.is_some() {
+            vec![("q_proj", queries), ("k_proj", keys)]
         } else {
             vec![("q_proj", queries), ("k_proj", keys), ("v_proj", keys)]
         };
@@ -178,6 +210,13 @@ impl Attention {
             let heads = if config.joint_norm { heads } else { 1 };
             weights.rms_norm(&name(part), heads * head_dim, norm)
         };
+        // Some files have the gates as well, before the rest.
+        let all = name("gqkv_proj");
+        let has_all = weights.has(&format!("{all}.weight"));
+        let all = (has_all && !config.bias).then(|| {
+            let order = [results..2 * results + 2 * keys, 0..results];
+            weights.reordered(&all, &order, hidden)
+        });
         let norms = |norm| -> Result<_> {
             let q = one("q_norm", config.heads, norm)?;
             Ok((q, one("k_norm", config.key_heads, norm)?))
@@ -202,8 +241,22 @@ impl Attention {
             let factors = factors.reshape([config.heads, 1, head_dim])?;
             Ok(factors.cast(weights.dtype())?)
         };
+        let value_experts = |config: ValueExpertsConfig| -> Result<_> {
+            let layer = |index| name(&format!("v_experts.{index}"));
+            let layers: Vec<_> = (0..config.count).map(layer).collect();
+            let sizes = [config.count, hidden];
+            let router = name("v_router");
+            Ok(ValueExperts {
+                router: Router::open(weights, &router, sizes, config.per_token, config.router)?,
+                layers: weights.stack(&layers, keys, hidden)?,
+            })
+        };
         Ok(Self {
-            input: weights.joined(joined, hidden, config.bias)?,
+            value_experts: config.value_experts.map(value_experts).transpose()?,
+            input: match all {
+                Some(all) => all?,
+                None => weights.joined(joined, hidden, config.bias)?,
+            },
             gate,
             output: weights.linear(&name("o_proj"), hidden, results, config.output_bias)?,
             output_norm: config.output_norm.map(output_norm).transpose()?,
@@ -218,8 +271,16 @@ impl Attention {
     }
 }
 
-impl Mixer for Attention {
-    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+impl Attention {
+    /// The same as [`Mixer::forward`]. With `ahead`, each position also sees the later ones of
+    /// the same step.
+    pub fn forward_ahead(
+        &self,
+        x: &Tensor,
+        pages: &Pages,
+        cache: &LayerCache,
+        ahead: bool,
+    ) -> nn::Result<Tensor> {
         let AttentionConfig {
             heads,
             key_heads,
@@ -230,10 +291,16 @@ impl Mixer for Attention {
         let length = x.shape()[0];
         let after_queries = gates == Some(Gates::Queries);
         let queries = heads * if after_queries { 2 } else { 1 };
+        // How many heads have values in `input`
+        let value_heads = match self.value_experts {
+            Some(_) => 0,
+            None => key_heads,
+        };
+        let parts = queries + key_heads + value_heads;
         let mut all = self.input.forward(x)?;
         let mut gate = None;
         if let Some(kind @ (Gates::Heads | Gates::Values)) = gates {
-            let size = (queries + 2 * key_heads) * head_dim;
+            let size = parts * head_dim;
             let each = if kind == Gates::Heads { 1 } else { head_dim };
             let gates = match &self.gate {
                 Some(layer) => layer.forward(x)?,
@@ -242,7 +309,7 @@ impl Mixer for Attention {
             gate = Some(gates.reshape([1, length, heads, each])?);
             all = all.slice(1, 0..size)?;
         }
-        let all = all.reshape([1, length, queries + 2 * key_heads, head_dim])?;
+        let all = all.reshape([1, length, parts, head_dim])?;
         let part = |start, count| all.slice(2, start..start + count);
 
         let mut q = part(0, queries)?;
@@ -252,7 +319,13 @@ impl Mixer for Attention {
             gate = Some(both.slice(3, head_dim..2 * head_dim)?);
         }
         let mut k = part(queries, key_heads)?;
-        let v = part(queries + key_heads, key_heads)?.transpose(1, 2)?;
+        let v = match &self.value_experts {
+            Some(experts) => experts
+                .forward(x)?
+                .reshape([1, length, key_heads, head_dim])?,
+            None => part(queries + key_heads, key_heads)?,
+        };
+        let v = v.transpose(1, 2)?;
         let mut norms = self.norms.as_ref();
         if self.config.joint_norm
             && let Some((q_norm, k_norm)) = norms.take()
@@ -314,19 +387,30 @@ impl Mixer for Attention {
             let before = scale.unwrap_or(1.0 / (head_dim as f32).sqrt());
             scale = Some(before * rope.scale() * rope.scale());
         }
-        let mut options = AttentionOptions::new().causal(true).pages(pages.clone());
+        let mut options = AttentionOptions::new().causal(!ahead).pages(pages.clone());
         options.window = self.config.window;
         options.scale = scale;
         options.sink = self.sinks.clone();
         let mut y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
         if let Some(gate) = gate {
-            y = glu(&y, &gate)?;
+            y = if let Some(bend) = self.config.open_gates {
+                let gate = softplus(&times(gate.cast(DType::F32)?, bend)?)?;
+                mul(&y, &times(gate, bend.recip())?.cast(self.dtype)?)?
+            } else {
+                glu(&y, &gate)?
+            };
         }
         let mut y = y.reshape([length, heads * head_dim])?;
         if let Some(norm) = &self.output_norm {
             y = norm.forward(&y)?;
         }
         self.output.forward(&y)
+    }
+}
+
+impl Mixer for Attention {
+    fn forward(&self, x: &Tensor, pages: &Pages, cache: &LayerCache) -> nn::Result<Tensor> {
+        self.forward_ahead(x, pages, cache, false)
     }
 
     fn cache(&self, room: Room) -> nn::Result<LayerCache> {

@@ -1,16 +1,15 @@
 //! Jamba from AI21, where most layers are state space models as in the first Mamba.
 
 mod config;
-mod state_space;
 
-use self::{config::Config, state_space::StateSpace};
+use self::config::Config;
 use super::ModelKind;
 use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
     decoder::Mixer,
-    layers::{Attention, AttentionConfig, Gated},
+    layers::{Attention, AttentionConfig, Gated, StateSpaceEach},
     weights::{Names, Weights},
 };
 
@@ -60,7 +59,7 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
         } else {
             let name = format!("{name}.mamba");
             let state_space = config.state_space.clone();
-            Box::new(StateSpace::open(weights, &name, state_space)?)
+            Box::new(StateSpaceEach::open(weights, &name, state_space)?)
         };
         let name = format!("{name}.mlp");
         let feed_forward = Gated::open(weights, &name, sizes.hidden, config.inner)?;

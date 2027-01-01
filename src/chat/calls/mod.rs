@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 use tokenizer::Tokenizer;
 
 use self::tags::Tags;
-pub(crate) use self::write::{Writing, marks};
+pub(crate) use self::write::{Writing, in_rules, marks};
 use super::{
     Answer, Arguments, Format, Message, Piece, Prompt, StopWords, Template, Tool, ToolCall,
     ToolStyle,
@@ -74,6 +74,19 @@ const PARAM_TAGS: Tags = Tags {
     end: "</param>",
 };
 
+const ATEM_TAGS: Tags = Tags {
+    key: ["<atem:parameter name=\"", "\">"],
+    end: "</atem:parameter>",
+};
+const GCML_TAGS: Tags = Tags {
+    key: ["<｜GCML｜parameter name=\"", "\">"],
+    end: "</｜GCML｜parameter>",
+};
+const PARAM_KEY_TAGS: Tags = Tags {
+    key: ["<param_key>", "</param_key><param_value>"],
+    end: "</param_value>",
+};
+
 /// `<function=get_weather>` with a tag for each argument
 fn function(text: &str, tools: &[Tool]) -> Option<Vec<Found>> {
     let text = text.trim();
@@ -89,8 +102,12 @@ fn keys_and_values(text: &str, tools: &[Tool]) -> Option<Vec<Found>> {
     if name.trim().contains(char::is_whitespace) || name.contains(['{', '<']) {
         return None;
     }
-    let rest = rest.replace("</arg_key>\n<arg_value>", KEY_TAGS.key[1]);
-    let rest = rest.replace("</arg_key><arg_value>", KEY_TAGS.key[1]);
+    // There can be a line break and spaces between a key and its value.
+    let parts = rest.split(KEY_TAGS.key[1]).map(|part| {
+        let value = part.trim_start().strip_prefix("<arg_value>");
+        value.unwrap_or(part)
+    });
+    let rest = parts.collect::<Vec<_>>().join(KEY_TAGS.key[1]);
     Some(vec![tags::read(name, &rest, &KEY_TAGS, tools)?])
 }
 
@@ -111,6 +128,34 @@ fn named_keys_and_values(text: &str, tools: &[Tool]) -> Option<Vec<Found>> {
         .into_iter()
         .flatten()
         .collect();
+    (!calls.is_empty()).then_some(calls)
+}
+
+/// `<invoke name="get_weather">` with a tag for each argument, as often as there are calls
+fn invokes(text: &str, [start, end]: [&str; 2], tags: &Tags, tools: &[Tool]) -> Option<Vec<Found>> {
+    let calls = text.split(start).skip(1).map(|call| {
+        let (name, rest) = call.split_once("\">")?;
+        let rest = rest.trim_end();
+        tags::read(name, rest.strip_suffix(end).unwrap_or(rest), tags, tools)
+    });
+    let calls: Vec<_> = calls.collect::<Option<_>>()?;
+    (!calls.is_empty()).then_some(calls)
+}
+
+/// The name and the arguments of each call in tags, and the arguments in JSON
+fn named_json(text: &str, _: &[Tool]) -> Option<Vec<Found>> {
+    let calls = text.split("<name>").skip(1).map(|call| {
+        let (name, rest) = call.split_once("</name>")?;
+        let (_, rest) = rest.split_once("<arguments>")?;
+        let arguments = rest
+            .rsplit_once("</arguments>")
+            .map_or(rest, |(json, _)| json);
+        Some(Found {
+            name: name.trim().to_owned(),
+            arguments: arguments.trim().to_owned(),
+        })
+    });
+    let calls: Vec<_> = calls.collect::<Option<_>>()?;
     (!calls.is_empty()).then_some(calls)
 }
 
@@ -151,6 +196,60 @@ static FORMS: &[Form] = &[
         end: "</tool_call>",
         kind: Kind::Tags(KEY_TAGS.key[0]),
         read: keys_and_values,
+    },
+    // Xing 4
+    Form {
+        start: "<tool_call>",
+        end: "</tool_call>",
+        kind: Kind::Tags(PARAM_KEY_TAGS.key[0]),
+        read: |text, tools| {
+            let end = text.find(PARAM_KEY_TAGS.key[0])?;
+            let (name, rest) = text.split_at(end);
+            Some(vec![tags::read(name, rest, &PARAM_KEY_TAGS, tools)?])
+        },
+    },
+    // Seed-OSS
+    Form {
+        start: "<seed:tool_call>",
+        end: "</seed:tool_call>",
+        kind: Kind::Tags(FUNCTION_TAGS.key[0]),
+        read: function,
+    },
+    // Muse Glimmer
+    Form {
+        start: "<atem:function_calls>",
+        end: "</atem:function_calls>",
+        kind: Kind::Tags(ATEM_TAGS.key[0]),
+        read: |text, tools| {
+            let marks = ["<atem:invoke name=\"", "</atem:invoke>"];
+            invokes(text, marks, &ATEM_TAGS, tools)
+        },
+    },
+    // GigaChat 4
+    Form {
+        start: "<｜GCML｜tool_calls>",
+        end: "</｜GCML｜tool_calls>",
+        kind: Kind::Tags(GCML_TAGS.key[0]),
+        read: |text, tools| {
+            let text = text.replace("\" string=\"true\">", "\">");
+            let text = text.replace("\" string=\"false\">", "\">");
+            let marks = ["<｜GCML｜invoke name=\"", "</｜GCML｜invoke>"];
+            invokes(&text, marks, &GCML_TAGS, tools)
+        },
+    },
+    // Olala
+    Form {
+        start: "<toolcalls>",
+        end: "</toolcalls>",
+        kind: Kind::Json,
+        read: named_json,
+    },
+    // North
+    Form {
+        start: "<|START_ACTION|>",
+        end: "<|END_ACTION|>",
+        kind: Kind::Json,
+        read: |text, _| json::read(text),
     },
     // K2 Horizon
     Form {
@@ -201,6 +300,25 @@ static FORMS: &[Form] = &[
         kind: Kind::Json,
         read: |text, _| json::after_name(text, "[ARGS]", ""),
     },
+    // Mistral Small 3.2
+    Form {
+        start: "[TOOL_CALLS]",
+        end: "",
+        kind: Kind::Json,
+        read: |text, _| {
+            // The model itself often leaves out the ID.
+            let (name, arguments) = text.split_once("[ARGS]")?;
+            let name = name.split("[CALL_ID]").next()?;
+            json::after_name(&format!("{name}[ARGS]{arguments}"), "[ARGS]", "")
+        },
+    },
+    // Mistral Small 3
+    Form {
+        start: "[TOOL_CALLS]",
+        end: "",
+        kind: Kind::Json,
+        read: |text, _| json::read(text),
+    },
     // Gemma 4
     Form {
         start: "<|tool_call>",
@@ -246,7 +364,7 @@ static FORMS: &[Form] = &[
         kind: Kind::Json,
         read: |text, _| json::read(text),
     },
-    // HyperCLOVA X Think. In gpt-oss, the header of the message has the name.
+    // HyperCLOVA X Think and Inkling. In gpt-oss, the header of the message has the name.
     Form {
         start: "",
         end: "",
@@ -278,6 +396,12 @@ pub(crate) enum Split {
     Call(ToolCall),
 }
 
+/// Whether this is a control token without a text. The first space of a text has none either.
+fn is_hidden(tokenizer: &Tokenizer, token: u32) -> bool {
+    let decoded = tokenizer.decode(&[token]);
+    tokenizer.is_control(token) && decoded.is_ok_and(|text| text.is_empty())
+}
+
 impl Calls {
     pub fn new(form: &'static Form, tools: Vec<Tool>, tokenizer: &Tokenizer) -> Self {
         let start = (!form.start.is_empty()).then(|| tokenizer.token_to_id(form.start));
@@ -305,9 +429,28 @@ impl Calls {
         if self.call.is_none() && !self.form.start.as_bytes().starts_with(bytes) {
             return None;
         }
-        let decoded = self.tokenizer.decode(&[token]);
-        let is_hidden = decoded.is_ok_and(|text| text.is_empty()) && !bytes.is_empty();
+        self.hidden(token)
+    }
+
+    /// What a control token says, if it usually has no text
+    pub fn hidden(&self, token: u32) -> Option<String> {
+        let bytes = self.tokenizer.token_bytes(token)?;
+        let is_hidden = is_hidden(&self.tokenizer, token) && !bytes.is_empty();
         is_hidden.then(|| String::from_utf8_lossy(bytes).into_owned())
+    }
+
+    /// Whether the text shows where a call ends.
+    pub fn has_end(&self) -> bool {
+        !self.form.end.is_empty()
+    }
+
+    /// What follows the calls at the start of a text. `None` while one of them is open.
+    pub fn after<'a>(&self, text: &'a str) -> Option<&'a str> {
+        let mut rest = text.trim_start();
+        while let Some(call) = rest.strip_prefix(self.form.start) {
+            rest = call.split_once(self.form.end)?.1.trim_start();
+        }
+        Some(rest)
     }
 
     /// Adds more text. It does not matter how it is split.
@@ -546,12 +689,16 @@ fn try_out(
         return Some((found(&ids[..at])?, Some(ids[at])));
     }
     // For some models, the end of a call is not one of the tokens that end an answer.
-    let control = |&at: &usize| {
-        tokenizer
-            .decode(&ids[at..=at])
-            .is_ok_and(|text| text.is_empty())
+    let control = |&at: &usize| is_hidden(tokenizer, ids[at]);
+    // Marks inside of a call can be control tokens, too. They come before its end.
+    let closed = found(&ids).filter(|form| !form.end.is_empty());
+    let closed =
+        closed.and_then(|form| Some(call + text[call..end].rfind(form.end)? + form.end.len()));
+    let first = match closed {
+        Some(closed) => tokenizer.encode_prompt(&text[start..closed]).ok()?.len(),
+        None => before,
     };
-    let mut marks = (before..ids.len()).filter(control);
+    let mut marks = (first..ids.len()).filter(control);
     let marked = marks.find_map(|at| Some((found(&ids[..at])?, Some(ids[at]))));
     marked.or_else(|| Some((found(&ids)?, None)))
 }
@@ -626,6 +773,13 @@ mod tests {
                 "Hm.",
                 vec![call("a"), call("b")],
             ),
+            // Magistral can call a tool before the end of its reasoning.
+            (
+                "[TOOL_CALLS]",
+                "[TOOL_CALLS]a[ARGS]{}[/THINK][TOOL_CALLS]b[ARGS]{}",
+                "",
+                vec![call("a"), call("b")],
+            ),
             (
                 "<function name=\"",
                 "<function name=\"a\"></function>",
@@ -669,6 +823,55 @@ mod tests {
         assert!(matches!(&pieces[..], [.., Piece::Call(call)] if call.arguments == r#"{"x":"1"}"#));
     }
 
+    #[test]
+    fn a_call_in_the_reasoning_counts_if_nothing_follows() {
+        let tokenizer = testing::tokenizer(&["<tool_call>", "</tool_call>", "<think>", "</think>"]);
+        let form = |form: &&Form| form.start == "<tool_call>" && matches!(form.kind, Kind::Json);
+        let form = FORMS.iter().find(form).unwrap();
+        let call = "<tool_call>{\"name\": \"a\"}</tool_call>";
+        for (answer, reasoning, text, count) in [
+            ("<think>So {}", "So", "", 1),
+            ("<think>So {}\n{}</think>", "So", "", 2),
+            ("<think>So {}</think>\n{}", "So", "", 2),
+            ("<think>Maybe {}. Yes.</think>{}", "Maybe {}. Yes.", "", 1),
+            (
+                "<think>Maybe {}{} or not.</think>No",
+                "Maybe {}{} or not.",
+                "No",
+                0,
+            ),
+            (
+                "<think>It begins with <tool_call></think>{}",
+                "It begins with <tool_call>",
+                "",
+                1,
+            ),
+        ] {
+            let calls = Calls::new(form, Vec::new(), &tokenizer);
+            let reader = think(&tokenizer).reader(&[]);
+            let stop = StopWords::default();
+            let mut read = Answer::new(&tokenizer, reader, stop).with_calls(calls);
+            let mut pieces = Vec::new();
+            for id in tokenizer
+                .encode_prompt(&answer.replace("{}", call))
+                .unwrap()
+            {
+                read.push(id, &mut pieces);
+            }
+            read.finish(&mut pieces);
+            let mut found = (String::new(), String::new(), 0);
+            for piece in pieces {
+                match piece {
+                    Piece::Reasoning(more) => found.0 += &more,
+                    Piece::Text(more) => found.1 += &more,
+                    Piece::Call(_) => found.2 += 1,
+                }
+            }
+            let expected = (reasoning.replace("{}", call), text.to_owned(), count);
+            assert_eq!(found, expected, "{answer}");
+        }
+    }
+
     /// Every model in the list, with the files of its original in `MODELS`. The list has to say
     /// `tools` and `reasoning` for the right ones.
     #[test]
@@ -706,7 +909,10 @@ mod tests {
             println!("{}: no template", model.name);
             return problems;
         };
-        let tokenizer = Tokenizer::open(&folder).unwrap();
+        let tokenizer = match Tokenizer::open(&folder) {
+            Ok(tokenizer) => tokenizer,
+            Err(error) => return vec![format!("{}: {error}", model.name)],
+        };
         let format = (crate::models::kind(&folder).unwrap().format)(&tokenizer);
         let found = ToolUse::find(&template, &tokenizer, &*format);
         let thinking = super::super::Thinking::find(&template, &tokenizer);
@@ -725,10 +931,7 @@ mod tests {
         if is_listed(crate::Capability::Tools) != found.is_some() {
             problems.push(format!("{}: tools {}", model.name, found.is_some()));
         }
-        // They write their reasoning in a way that `llm` cannot separate from the answer yet.
-        let is_mixed = ["apertus:8b", "granite3.2:", "granite3.3:"];
-        let is_mixed = is_mixed.iter().any(|name| model.name.starts_with(name));
-        if thinking.is_known() && is_listed(crate::Capability::Reasoning) == is_mixed {
+        if thinking.is_known() && !is_listed(crate::Capability::Reasoning) {
             problems.push(format!("{}: reasoning", model.name));
         }
         if let Some(found) = found {
@@ -756,10 +959,12 @@ mod tests {
             grammar::{Grammar, Nodes, Vocabulary},
         };
         let kinds = json!({
-            "text": {"type": "string"}, "count": {"type": "integer", "minimum": 3},
-            "share": {"type": "number"}, "is_new": {"type": "boolean"},
+            // By name, because some templates sort them
+            "count": {"type": "integer", "minimum": 3}, "inner": {"type": "object"},
+            "is_new": {"type": "boolean"},
             "list": {"type": "array", "items": {"type": "string", "maxLength": 5}},
-            "inner": {"type": "object"}, "number": {"enum": ["006", "007"]},
+            "number": {"enum": ["006", "007"]}, "share": {"type": "number"},
+            "text": {"type": "string"},
         });
         let text = match found.form.kind {
             // Templates do not escape these.
@@ -767,8 +972,8 @@ mod tests {
             _ => "It's \"new\",\nin <b>Zürich</b> & 北京: {x}, [y] \\ 100%",
         };
         let arguments = json!({
-            "text": text, "count": 12, "share": -0.5, "is_new": true, "list": ["a", "b c"],
-            "inner": {"k": [1, 2], "l": "m"}, "number": "007",
+            "count": 12, "inner": {"k": [1, 2], "l": "m"}, "is_new": true, "list": ["a", "b c"],
+            "number": "007", "share": -0.5, "text": text,
         });
         let schema = json!({"type": "object", "properties": kinds, "required": ["text"]});
         let tool = Tool::new("save_note").description("Saves it");
@@ -789,15 +994,13 @@ mod tests {
         let text = template.render(&prompt, tokenizer).unwrap();
         let start = text.rfind("Save this.").unwrap();
         // With a message for each call, the header is a part of it.
-        let mark = if found.form.start.is_empty() {
-            "assistant"
-        } else {
-            found.form.start
+        let start = match found.form.start {
+            "" => match text[start..].find("<|message_model|>") {
+                Some(at) => start + at,
+                None => start + text[start..].find("assistant")? + "assistant".len(),
+            },
+            mark => start + text[start..].find(mark)?,
         };
-        let mut start = start + text[start..].find(mark)?;
-        if found.form.start.is_empty() {
-            start += mark.len();
-        }
         let writing = match Writing::find(template, tokenizer, &found) {
             Ok(writing) => writing,
             Err(error) => return Some(error.to_string()),
@@ -809,6 +1012,7 @@ mod tests {
             text: None,
             calls: Some((writing.start.clone(), calls)),
             tools: vec![("save_note".into(), arguments)],
+            is_parallel: true,
         };
         let prompt = tokenizer.encode_prompt(&text[..start]).unwrap();
         let root = format.rules(&prompt, &mut nodes, &answers).unwrap();
@@ -823,7 +1027,11 @@ mod tests {
         let mut matcher = grammar.matcher();
         let mut slowest = std::time::Duration::ZERO;
         let mut read = Vec::new();
-        for id in tokenizer.encode_prompt(&text[start..]).unwrap() {
+        // Alone, the rest could begin with another space.
+        let all = tokenizer.encode_prompt(&text).unwrap();
+        let rest = all.strip_prefix(&prompt[..]).map(<[u32]>::to_vec);
+        let rest = rest.unwrap_or_else(|| tokenizer.encode_prompt(&text[start..]).unwrap());
+        for id in rest {
             if tokenizer.special_tokens().eos.contains(&id) || found.end == Some(id) {
                 break;
             }

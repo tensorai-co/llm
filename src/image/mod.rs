@@ -10,6 +10,7 @@ use std::{fmt, fs, io::Cursor, path::Path, sync::Arc};
 use image::{DynamicImage, ImageDecoder, ImageReader, Limits};
 
 pub(crate) use self::cut::{Cut, Fit, MarkNames, Marks, Patches, Placed, position};
+pub(crate) use self::resize::Filter;
 use crate::{Error, Result};
 
 /// The largest file, in bytes

@@ -2,11 +2,13 @@
 
 mod config;
 
+use tokenizer::Tokenizer;
+
 use self::config::{Config, Kind};
 use super::ModelKind;
 use crate::{
     Decoder, Result,
-    chat::think,
+    chat::{Format, some_tags, think},
     config::Settings,
     decoder::{FeedForward, Mixer},
     layers::{Attention, Experts, Gated, StateSpace},
@@ -34,8 +36,21 @@ pub(super) const MODEL: ModelKind = ModelKind {
         is_turned: true,
     }),
     pictures: None,
-    format: think,
+    format: reasoning,
 };
+
+/// How Granite 3.2 and 3.3 write their reasoning. Later ones have tokens for it.
+const THINK: &[[&str; 2]] = &[
+    ["<think>", "</think>"],
+    ["Here is my thought process:", "Here is my response:"],
+];
+
+fn reasoning(tokenizer: &Tokenizer) -> Box<dyn Format> {
+    match tokenizer.token_to_id("<think>") {
+        Some(_) => think(tokenizer),
+        None => some_tags(THINK, ["<response>", "</response>"]),
+    }
+}
 
 /// Builds any Granite model. With `sinks`, attention can also go nowhere.
 pub(super) fn build(settings: Settings, weights: &Weights, sinks: bool) -> Result<Decoder> {

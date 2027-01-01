@@ -11,7 +11,7 @@ models:
     experts: 256
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: untested
     versions:
       bf16: https://huggingface.co/poolside/Laguna-S-2.1/tree/0f573140834b11cfac0c2af97a101a7a69a13e22
       fp8: https://huggingface.co/poolside/Laguna-S-2.1-FP8/tree/06d71e91db70a11b08ee6a09c3c4818c85a61953
@@ -25,7 +25,7 @@ models:
     experts: 256
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/poolside/Laguna-XS-2.1/tree/c5f36269bbdbd3f27fddc9a9f9dbae0cf2cf57db
       fp8: https://huggingface.co/poolside/Laguna-XS-2.1-FP8/tree/3fd8184a5b76f8788b525c1ac6c820f7314c456e
@@ -38,7 +38,7 @@ models:
     context: 262144
     experts: 256
     capabilities: [tools, reasoning]
-    support: planned
+    support: untested
     versions:
       bf16: https://huggingface.co/poolside/Laguna-M.1/tree/2bf8a4ab6d2e8e1e0d92a41318532a0fee1640d6
       fp8: https://huggingface.co/poolside/Laguna-M.1-FP8/tree/3732a656e6f0bf09f90250518d8de9c8e5c54f12
@@ -51,7 +51,7 @@ models:
     experts: 256
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/poolside/Laguna-XS.2/tree/a397bde04501591d0ac3d74a5d9d0a4ec298ffb8
       fp8: https://huggingface.co/poolside/Laguna-XS.2-FP8/tree/4120e635b8268cef2ef5102b8929cbd0ee6d5ee1

@@ -14,6 +14,8 @@ pub(crate) struct Answers {
     /// The rules for the arguments of each tool, for formats that have its name in the header
     /// of a message
     pub tools: Vec<(String, Id)>,
+    /// Whether there can be more than one call
+    pub is_parallel: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -23,6 +25,16 @@ pub(crate) enum Text {
 }
 
 impl Answers {
+    /// The same with another text
+    pub fn with_text(&self, text: Option<Text>) -> Self {
+        Self {
+            text,
+            calls: self.calls.clone(),
+            tools: self.tools.clone(),
+            is_parallel: self.is_parallel,
+        }
+    }
+
     /// The rules for a text, or for calls that begin with a mark. A text without rules can
     /// also come before a call.
     pub fn whole(&self, nodes: &mut Nodes) -> Id {

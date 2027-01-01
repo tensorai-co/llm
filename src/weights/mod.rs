@@ -17,7 +17,7 @@ use safetensors::{Checkpoint, Dtype};
 use crate::{
     Error, Result,
     config::{Compact, Norm},
-    decoder::{AnyNorm, GroupNorm},
+    decoder::{AnyNorm, GatedNorm, GroupNorm},
 };
 
 pub(crate) use self::gguf::{Names, PictureNames};
@@ -217,6 +217,19 @@ impl<'a> Weights<'a> {
         self.values(&[(name.to_owned(), shape.to_vec())], shape, dtype)
     }
 
+    /// `size` values in `F32`. Some files have them as a matrix with one row.
+    pub fn row(&self, name: &str, size: usize) -> Result<Tensor> {
+        let is_matrix = match &self.files {
+            Files::Safetensors(files) => {
+                let info = files.get(&self.place(name));
+                info.is_some_and(|info| info.shape.len() == 2)
+            }
+            Files::Gguf(_) => false,
+        };
+        let stored = if is_matrix { vec![1, size] } else { vec![size] };
+        self.values(&[(name.to_owned(), stored)], &[size], DType::F32)
+    }
+
     /// A weight that is a single number.
     pub fn number(&self, name: &str) -> Result<f32> {
         if let Files::Gguf(file) = &self.files {
@@ -245,6 +258,19 @@ impl<'a> Weights<'a> {
     pub fn bytes(&self, name: &str, shape: &[usize]) -> Result<Vec<u8>> {
         match self.read(&[(name.to_owned(), shape.to_vec())])? {
             (bytes, Dtype::U8) => Ok(bytes),
+            (_, dtype) => Err(unsupported(name, dtype)),
+        }
+    }
+
+    /// A weight of 8-bit floats, as it is stored
+    pub fn codes(&self, name: &str, shape: &[usize]) -> Result<Tensor> {
+        match self.read(&[(name.to_owned(), shape.to_vec())])? {
+            (bytes, Dtype::F8_E4M3) => Ok(Tensor::from_bytes(
+                &bytes,
+                DType::F8E4M3,
+                shape,
+                self.device,
+            )?),
             (_, dtype) => Err(unsupported(name, dtype)),
         }
     }
@@ -506,8 +532,9 @@ impl<'a> Weights<'a> {
         });
         let shapes: Vec<_> = shapes.collect();
         let (mut bytes, mut dtype) = self.read(&shapes)?;
-        if dtype == Dtype::F8_E8M0 {
-            // Only an exponent: 127 stands for 1, and each step doubles it.
+        if matches!(dtype, Dtype::F8_E8M0 | Dtype::U8) {
+            // Only an exponent: 127 stands for 1, and each step doubles it. Some files call it a
+            // whole number.
             let scale = |&byte: &u8| (f32::from(byte) - 127.0).exp2().to_le_bytes();
             bytes = bytes.iter().flat_map(scale).collect();
             dtype = Dtype::F32;
@@ -561,8 +588,21 @@ impl<'a> Weights<'a> {
     /// positions of each channel next to each other. Each part has a number of channels.
     pub fn convolution(&self, parts: &[(String, usize)], window: usize) -> Result<Tensor> {
         let channels = parts.iter().map(|(_, channels)| channels).sum();
+        // Some files leave out the dimension in the middle.
+        let is_flat = |name: &str| match &self.files {
+            Files::Safetensors(files) => {
+                let info = files.get(&self.place(name));
+                info.is_some_and(|info| info.shape.len() == 2)
+            }
+            Files::Gguf(_) => false,
+        };
         let whole = |(name, channels): &(String, usize)| {
-            (format!("{name}.weight"), vec![*channels, 1, window])
+            let name = format!("{name}.weight");
+            let shape = match is_flat(&name) {
+                true => vec![*channels, window],
+                false => vec![*channels, 1, window],
+            };
+            (name, shape)
         };
         let shapes: Vec<_> = parts.iter().map(whole).collect();
         let weight = self.values(&shapes, &[channels, window], self.dtype)?;
@@ -579,6 +619,10 @@ impl<'a> Weights<'a> {
             let weight = vec![(size as f32).sqrt().recip(); size];
             let weight = Tensor::from_slice(&weight, [size], self.device)?;
             return Ok(RmsNorm::new(weight, norm.eps / size as f32));
+        }
+        if norm.is_plain {
+            let weight = Tensor::from_slice(&vec![1.0; size], [size], self.device)?;
+            return Ok(RmsNorm::new(weight.cast(self.dtype)?, norm.eps));
         }
         let name = format!("{name}.weight");
         // GGUF files have the sum.
@@ -603,6 +647,18 @@ impl<'a> Weights<'a> {
                 groups: norm.groups,
                 eps: norm.eps,
             }));
+        }
+        if let Some(factor) = norm.gate {
+            /// Values between the two small layers
+            const SMALL: usize = 16;
+            let gates = |part, out, r#in| {
+                self.linear(&format!("{name}.gate_{part}_projection"), out, r#in, false)
+            };
+            return Ok(AnyNorm::Gated(Box::new(GatedNorm {
+                norm: self.rms_norm(name, size, norm)?,
+                gates: [gates("up", SMALL, size)?, gates("down", size, SMALL)?],
+                factor,
+            })));
         }
         if !norm.centered {
             return Ok(AnyNorm::Rms(self.rms_norm(name, size, norm)?));

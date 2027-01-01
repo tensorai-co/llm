@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use crate::{
     Result,
-    config::{Settings, Sizes, unknown_layer},
+    config::{Norm, Settings, Sizes, unknown_layer},
     layers::{AttentionConfig, GatedDeltaConfig, Gates, Inputs},
 };
 
@@ -54,8 +54,12 @@ impl Config {
                 ..AttentionConfig::new(&sizes, None)
             },
             gated_delta: GatedDeltaConfig {
-                eps: 1e-5, // not the one from the settings
+                norm: Norm {
+                    eps: 1e-5, // not the one from the settings
+                    ..sizes.norm
+                },
                 fastest: if can_turn.unwrap_or(false) { 2.0 } else { 1.0 },
+                sigmoid: None,
                 ..GatedDeltaConfig::read(&mut settings, &sizes, Inputs::Single)?
             },
             has_attention: kinds.collect::<Result<_>>()?,
