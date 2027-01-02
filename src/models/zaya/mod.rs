@@ -19,6 +19,7 @@ use crate::{
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "zaya",
     compared: &[
+        "https://huggingface.co/Zyphra/ZAYA1-74B-preview/tree/bc8eb46689f826a195f25878093b6737568a6bc0",
         "https://huggingface.co/Zyphra/ZAYA1-8B/tree/67d34da515b30409ee8daa67c3605c4402d03f6f",
     ],
     build,
@@ -89,13 +90,14 @@ impl Zaya {
     fn open(weights: &Weights, layer: &str, index: usize, config: &Config) -> Result<Self> {
         let hidden = config.sizes.hidden;
         let name = |part: &str| format!("{layer}.{part}");
+        let attention = config.attention[index].clone();
         let start = || Scale::open(weights, "model.input_hidden_states", hidden);
         let norm = |part| weights.rms_norm(&name(part), hidden, config.sizes.norm);
         let join = |part| Join::open(weights, &name(part), hidden);
         Ok(Self {
             start: (index == 0).then(start).transpose()?,
             attention_norm: norm("input_layernorm")?,
-            attention: Attention::open(weights, &name("self_attn"), config.attention.clone())?,
+            attention: Attention::open(weights, &name("self_attn"), attention)?,
             after_attention: join("post_attention_residual_scale")?,
             experts_norm: norm("post_attention_layernorm")?,
             experts: Experts::open(weights, &name("mlp"), index > 0, config)?,

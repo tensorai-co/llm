@@ -53,6 +53,9 @@ pub(crate) struct ToolStyle {
     /// The template leaves out the name of the function, so the ID has to say it, such as
     /// `functions.get_weather:0`
     pub named_ids: bool,
+    /// The result of a tool as a list with one text. With a text, these templates would write
+    /// each letter on its own.
+    pub listed_results: bool,
 }
 
 impl Template {
@@ -273,7 +276,7 @@ fn fields(
     let safe = |text: &str| Value::from(&*tokenizer.escape(text));
     let mut fields = vec![
         ("role", Value::from(message.role.as_str())),
-        ("content", content(message, tokenizer)),
+        ("content", content(message, style, tokenizer)),
     ];
     if let (Role::Assistant, Some(reasoning)) = (message.role, &message.reasoning) {
         // Models have different names for it.
@@ -318,9 +321,11 @@ fn fields(
     Ok(Value::from_pairs(fields))
 }
 
-fn content(message: &Message, tokenizer: &Tokenizer) -> Value {
+fn content(message: &Message, style: ToolStyle, tokenizer: &Tokenizer) -> Value {
     if message.images().next().is_none() {
-        return Value::from(&*tokenizer.escape(&message.text()));
+        let text = Value::from(&*tokenizer.escape(&message.text()));
+        let is_listed = style.listed_results && message.role == Role::Tool;
+        return if is_listed { vec![text].into() } else { text };
     }
     let parts = message.content.iter().map(|part| match part {
         Content::Text(text) => json!({"type": "text", "text": tokenizer.escape(text)}),
@@ -712,6 +717,18 @@ mod tests {
         let text = with_calls(&template, style, &Arguments::new());
         let expected = "functions.look:0 functions.add:1 functions.add:1functions.look:0";
         assert_eq!(text, expected);
+    }
+
+    #[test]
+    fn results_can_be_a_list() {
+        let source = "{% for m in messages if m.role == 'tool' %}{% for part in m.content %}\
+                      [{{ part }}]{% endfor %}{% endfor %}";
+        let template = Template::new(source, Vec::new()).unwrap();
+        let style = ToolStyle {
+            listed_results: true,
+            ..ToolStyle::default()
+        };
+        assert_eq!(with_calls(&template, style, &Arguments::new()), "[B][A]");
     }
 
     #[test]

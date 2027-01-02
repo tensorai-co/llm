@@ -359,9 +359,12 @@ keep a state of fixed size for each sequence, which cannot be shared.
 |---|---|
 | AFM 4.5B from Arcee | `arcee` |
 | Aion 1.0 | `aion_instruct` |
+| AliceAI, with experts | `alice_ai` |
 | Apertus 1.5 | `apertus1p5` |
 | Apertus | `apertus` |
-| Bienenelfe, also in FP8 | `bienenelfe1` |
+| Bienenelfe Mini, also in FP8 | `bienenelfe1` |
+| Bienenelfe 1, in FP8 | `kolibri1` |
+| Bienenelfe 1.1, in FP8 | `kolibri1_1` |
 | BitNet, with weights of -1, 0 and 1 | `bitnet` |
 | EKA 1, with experts | `eka_v1` |
 | ERNIE 4.5, with experts | `ernie4_5_moe` |
@@ -402,6 +405,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | The same with experts | `granitemoe_swa` |
 | Gravity, with experts | `gravity_moe` |
 | Hunyuan, without experts, also in FP8 | `hunyuan_v1_dense` |
+| The same with experts | `hunyuan_v1_moe` |
 | HyperCLOVA X Think | `hyperclovax` |
 | InternLM3 | `internlm3` |
 | Jamba 2 and Jamba Reasoning, with and without experts, also in FP8 | `jamba` |
@@ -426,6 +430,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Motif 2.6B and Motif 2 | `Motif` |
 | Nanbeige 4.2 and 4.3, also in FP8 | `nanbeige` |
 | Nemotron 3 and Nemotron Nano 2, also in FP8 | `nemotron_h` |
+| Nemotron Puzzle, also in FP8 | `nemotron_h_puzzle` |
 | Nemotron Labs Dory | `dory` |
 | NemoChonk, with experts in MXFP4 | `mistral_large5` |
 | OLMicro | `olmicro` |
@@ -434,6 +439,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Olmo Hybrid | `olmo_hybrid` |
 | OLMoE | `olmoe` |
 | openPangu Embedded | `PanguEmbedded` |
+| openPangu R, with experts | `PanguProMoE` |
 | Param 1 | `parambharatgen` |
 | Param 2, with experts | `param2moe` |
 | Phi-4-mini and Phi-4-reasoning | `phi3` |
@@ -451,6 +457,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | SmolLM3 | `smollm3` |
 | Spark X2.5 and X2.6, also in FP8 | `spark2_5` |
 | Trinity Nano | `afmoe` |
+| Tri 70B | `trillion` |
 | Xing 4.0, with experts, also in FP8 | `xing4_0` |
 | Youtu-LLM | `youtu` |
 | ZAYA1 | `zaya` |

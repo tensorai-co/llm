@@ -149,7 +149,8 @@ impl Attention {
         let [keys, values] = &positions.parts;
         keys.index_copy(2, pages.slots(), &k)?;
         values.index_copy(2, pages.slots(), &v)?;
-        let options = AttentionOptions::new().causal(true).pages(pages.clone());
+        let mut options = AttentionOptions::new().causal(true).pages(pages.clone());
+        options.window = self.config.window;
         let y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
         self.output.forward(&y.reshape([length, heads * head_dim])?)
     }

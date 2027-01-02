@@ -24,7 +24,7 @@ models:
     experts: 384
     layers: [indexed_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1/tree/240734afff498ddbb37064bd4f37e98cde4dd2bf
       q4_k_m: https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1-GGUF/blob/6fbbeacdf30f6e7f85ba8c0d9e2bd64c97e5f297/Bienenelfe-1.1-Q4_K_M.gguf
@@ -37,7 +37,7 @@ models:
     experts: 384
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/Aleph-Alpha/Bienenelfe-1-BF16/tree/a8949c6fe0cbe3e9d97b33f525f95e0f2914eca2
       fp8: https://huggingface.co/Aleph-Alpha/Bienenelfe-1/tree/7576af3f70ffc13a1c2e75e7b370ac709c16eb6d

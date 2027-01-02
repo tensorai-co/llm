@@ -109,6 +109,10 @@ def adapt(name, messages, tools):
         for c in (c for message in messages for c in message.get("tool_calls", [])):
             arguments = c["function"]["arguments"]
             c["function"]["arguments"] = json.dumps(arguments, ensure_ascii=False, separators=(",", ":"))
+    if name.startswith("tri"):
+        for message in messages:
+            if message["role"] == "tool":
+                message["content"] = [message["content"]]
     if name.startswith("k2-horizon"):
         # It refuses answers without reasoning.
         for message in messages:

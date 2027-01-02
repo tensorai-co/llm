@@ -60,7 +60,7 @@ models:
     parameters: 70.6B
     context: 65536
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       bf16: https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509/tree/0f2767662a013c0fb631079cea883155252bc3b6
       q8_0: https://huggingface.co/unsloth/Apertus-70B-Instruct-2509-GGUF/blob/aff98136df0e7c01a23a2e706deb489895b86879/Q8_0/Apertus-70B-Instruct-2509-Q8_0-00001-of-00002.gguf

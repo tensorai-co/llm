@@ -295,6 +295,13 @@ static FORMS: &[Form] = &[
         kind: Kind::Json,
         read: |text, _| json::read(text),
     },
+    // openPangu R
+    Form {
+        start: "[unused11]",
+        end: "[unused12]",
+        kind: Kind::Json,
+        read: |text, _| json::read(text),
+    },
     // LFM2
     Form {
         start: "<|tool_call_start|>",
@@ -348,6 +355,13 @@ static FORMS: &[Form] = &[
         end: "</tool_calls>",
         kind: Kind::Json,
         read: code_blocks,
+    },
+    // Hunyuan A13B: a list
+    Form {
+        start: "<tool_calls>",
+        end: "</tool_calls>",
+        kind: Kind::Json,
+        read: |text, _| json::read(text),
     },
     // MiniCPM5
     Form {
@@ -621,7 +635,11 @@ impl ToolUse {
             named_ids: true,
             ..plain
         };
-        styles.into_iter().chain([named]).find_map(|style| {
+        let listed = ToolStyle {
+            listed_results: true,
+            ..plain
+        };
+        styles.into_iter().chain([named, listed]).find_map(|style| {
             let (form, end) = try_out(template, tokenizer, format, style, 1)?;
             // Some templates only write the first call of a message.
             let one_by_one = try_out(template, tokenizer, format, style, 2).is_none();

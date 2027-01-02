@@ -9,6 +9,7 @@ Needs torch, transformers and safetensors. Ling needs a newer version of transfo
 5.27.
 """
 
+import copy
 import importlib
 import json
 import re
@@ -56,6 +57,7 @@ from transformers import (
     GraniteSWAConfig,
     HrmTextConfig,
     HunYuanDenseV1Config,
+    HunYuanMoEV1Config,
     HyperCLOVAXConfig,
     Inkling2LoopTextConfig,
     InternLM3Config,
@@ -99,6 +101,7 @@ from transformers.models.auto.configuration_auto import CONFIG_MAPPING_NAMES
 from transformers.models.inkling2_loop import modeling_inkling2_loop as inkling_model
 from transformers.models.falcon_h1.modeling_falcon_h1 import compute_mup_vector
 from transformers.models.muse_glimmer import modeling_muse_glimmer as muse
+from transformers.models.nemotron_h import modeling_nemotron_h as nemotron
 
 try:
     from transformers import BailingMoeConfig
@@ -113,7 +116,7 @@ try:
 except ImportError:
     ZayaConfig = None
 try:
-    from transformers import Bienenelfe1Config
+    from transformers import Bienenelfe1Config, Kolibri1_1Config, Kolibri1Config
 except ImportError:
     Bienenelfe1Config = None
 
@@ -157,6 +160,33 @@ class MuseText(muse.MuseGlimmerPreTrainedModel):
 
 
 AutoModelForCausalLM.register(MuseGlimmerTextConfig, MuseText, exist_ok=True)
+
+
+class PuzzleConfig(NemotronHConfig):
+    model_type = "nemotron_h_puzzle"
+    block_configs: list | None = None
+
+
+class PuzzleBlock(nemotron.NemotronHBlock):
+    """A layer with settings of its own, as in the files of NVIDIA"""
+
+    def __init__(self, config, layer_idx):
+        blocks = getattr(config, "block_configs", None)
+        if blocks:
+            config = copy.copy(config)
+            for name, value in blocks[layer_idx].items():
+                if name != "block_type":
+                    setattr(config, name, value)
+        super().__init__(config, layer_idx)
+
+
+class Puzzle(nemotron.NemotronHForCausalLM):
+    config: PuzzleConfig
+
+
+nemotron.NemotronHBlock = PuzzleBlock
+AutoConfig.register("nemotron_h_puzzle", PuzzleConfig, exist_ok=True)
+AutoModelForCausalLM.register(PuzzleConfig, Puzzle, exist_ok=True)
 
 
 SIZES = dict(
@@ -643,6 +673,13 @@ def tencent_names(weights):
     return weights, new, settings
 
 
+def tencent_scales(weights):
+    """The same as `tencent_names`, for the files of the model with experts."""
+    weights, new, _ = tencent_names(weights)
+    kind = {"quant_method": "fp8", "activation_scheme": "static"}
+    return weights, new, kind | {"ignored_layers": ["lm_head"]}
+
+
 # The settings, and how the files differ from what Transformers would write
 LING_3 = BailingHybridConfig(
     **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
@@ -985,6 +1022,21 @@ TINY = {
         ),
         tencent_names,
     ),
+    "hunyuan_v1_moe": (
+        HunYuanMoEV1Config(
+            **SIZES | dict(num_hidden_layers=3),
+            num_experts=6,
+            moe_topk=3,
+            tie_word_embeddings=True,
+            rope_parameters={
+                "rope_type": "dynamic",
+                "rope_theta": 10000.0,
+                "alpha": 1000.0,
+                "factor": 1.0,
+            },
+        ),
+        tencent_scales,
+    ),
     "hyperclovax": (
         HyperCLOVAXConfig(
             **SIZES | GRANITE | dict(logits_scaling=0.2, tie_word_embeddings=False)
@@ -1260,6 +1312,34 @@ TINY = {
         ),
         nvidia_names,
     ),
+    "nemotron_h_puzzle": (
+        PuzzleConfig(
+            **without(SIZES | EXPERTS, "num_hidden_layers"),
+            layers_block_type=[
+                "linear_attention",
+                "moe",
+                "full_attention",
+                "moe",
+                "linear_attention",
+            ],
+            mamba_num_heads=4,
+            mamba_head_dim=16,
+            ssm_state_size=32,
+            n_groups=2,
+            n_routed_experts=6,
+            block_configs=[
+                {"block_type": "mamba"},
+                {"block_type": "moe", "moe_intermediate_size": 32, "num_experts_per_tok": 2},
+                {"block_type": "attention"},
+                {"block_type": "moe", "moe_intermediate_size": 48, "num_experts_per_tok": 4},
+                {"block_type": "mamba"},
+            ],
+            moe_shared_expert_intermediate_size=40,
+            moe_latent_size=24,
+            routed_scaling_factor=2.5,
+        ),
+        nvidia_names,
+    ),
     "olmo2": (Olmo2Config(**AI2), None),
     "olmo3": (
         Olmo3Config(
@@ -1404,6 +1484,38 @@ if Bienenelfe1Config:
         ),
         lambda weights: fp8(weights, "_proj"),
     )
+    old = TINY["bienenelfe1"][0].to_dict()
+    old = {name: value for name, value in old.items() if name not in ("model_type", "architectures")}
+    TINY["kolibri1"] = Kolibri1Config(**old), TINY["bienenelfe1"][1]
+    # Layers that choose groups, with own keys and with those of an earlier layer, and others that
+    # only look in the groups of the layer before. Everything is small enough to leave tokens out.
+    TINY["kolibri1_1"] = (
+        Kolibri1_1Config(
+            **without(SIZES, "intermediate_size")
+            | EXPERTS
+            | dict(num_experts=12, num_hidden_layers=6),
+            moe_intermediate_size=32,
+            shared_expert_intermediate_size=48,
+            mlp_only_layers=[0],
+            mlp_only_intermediate_size=48,
+            sliding_window=9,
+            layer_types=["sliding_attention"]
+            + ["indexed_attention"] * 2
+            + ["sliding_attention"]
+            + ["indexed_attention"] * 2,
+            index_layers=[1, 4],
+            kv_source_layers=[0, 1, 1, 3, 1, 5],
+            index_topk=6,
+            index_pool_size=16,
+            index_compression=4,
+            index_num_heads=2,
+            index_num_local_tokens=4,
+            index_num_sink_tokens=2,
+            rope_parameters={"rope_type": "default", "rope_theta": 2000.0},
+            pad_token_id=None,
+        ),
+        lambda weights: fp8(weights, "mlp.*_proj"),
+    )
 # This one runs its second block of layers three times.
 TINY["inkling2_loop"] = (
     Inkling2LoopTextConfig(
@@ -1457,6 +1569,8 @@ if ZayaConfig:
             num_experts=6,
             moe_intermediate_size=32,
             router_hidden_size=16,
+            layer_types=["hybrid_sliding", "hybrid", "hybrid_sliding"],
+            sliding_window=9,
             pad_token_id=None,
             bos_token_id=1,
             eos_token_id=2,
@@ -1505,6 +1619,36 @@ def ling_settings(config):
         config["partial_rotary_factor"] = rope["partial_rotary_factor"]
         return config
     return {name: value for name, value in config.items() if name not in [*LING_1, "head_dim"]}
+
+
+def hunyuan_settings(config):
+    """The settings as Tencent has them, where many are there once for each layer."""
+    rope = dict(config.pop("rope_parameters"))
+    each = lambda size: [size] * config["num_hidden_layers"]
+    return config | dict(
+        model_type="hunyuan",
+        moe_topk=each(config["moe_topk"]),
+        moe_intermediate_size=each(config["intermediate_size"]),
+        num_shared_expert=each(1),
+        rope_theta=rope.pop("rope_theta"),
+        rope_scaling={"type": rope.pop("rope_type"), **rope},
+        attention_head_dim=config["head_dim"],
+        norm_topk_prob=True,
+        norm_type="rms",
+        use_mixed_mlp_moe=True,
+        use_mla=False,
+        use_qk_norm=True,
+        v_head_dim=None,
+        vit_path=None,
+    )
+
+
+def puzzle_settings(config):
+    """As NVIDIA writes them: what each layer has for itself is only there."""
+    own = {name for block in config["block_configs"] for name in block}
+    config = {name: value for name, value in config.items() if name not in own}
+    kinds = [block["block_type"] for block in config["block_configs"]]
+    return config | {"blockwise_members": sorted(own), "layers_block_type": kinds}
 
 
 def kimi_settings(config):
@@ -1671,6 +1815,10 @@ def tiny(*names):
             file = folder / "config.json"
             config = inkling_settings(json.loads(file.read_text()))
             file.write_text(json.dumps(config, indent=2) + "\n")
+        if model.config.model_type == "nemotron_h_puzzle":
+            file = folder / "config.json"
+            config = puzzle_settings(json.loads(file.read_text()))
+            file.write_text(json.dumps(config, indent=2) + "\n")
         if model.config.model_type == "bailing_hybrid":
             file = folder / "config.json"
             config = ling_3_settings(json.loads(file.read_text()))
@@ -1678,6 +1826,10 @@ def tiny(*names):
         if model.config.model_type == "kimi_linear":
             file = folder / "config.json"
             config = kimi_settings(json.loads(file.read_text()))
+            file.write_text(json.dumps(config, indent=2) + "\n")
+        if model.config.model_type == "hunyuan_v1_moe":
+            file = folder / "config.json"
+            config = hunyuan_settings(json.loads(file.read_text()))
             file.write_text(json.dumps(config, indent=2) + "\n")
         if (kind := SAME.get(name)) and kind == model.config.model_type:
             file = folder / "config.json"
@@ -1714,6 +1866,12 @@ KIMI = (
     r"|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+"
 )
 
+# One number at a time
+HUNYUAN = (
+    r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}"
+    r"| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+"
+)
+
 
 def read_tokens(folder, text):
     text = Path(text).read_text()
@@ -1724,6 +1882,14 @@ def read_tokens(folder, text):
 
         ranks = load_tiktoken_bpe(str(file))
         encoding = tiktoken.Encoding("kimi", pat_str=KIMI, mergeable_ranks=ranks, special_tokens={})
+        return encoding.encode(text)
+    file = Path(folder, "hy.tiktoken")
+    if file.exists():
+        import tiktoken
+        from tiktoken.load import load_tiktoken_bpe
+
+        ranks = load_tiktoken_bpe(str(file))
+        encoding = tiktoken.Encoding("hunyuan", pat_str=HUNYUAN, mergeable_ranks=ranks, special_tokens={})
         return encoding.encode(text)
     file = Path(folder, "tokenizer.model")
     if file.exists() and not Path(folder, "tokenizer.json").exists():
@@ -1866,6 +2032,7 @@ def real(folder, text, out, kinds=USUAL):
 SAME = {
     "exaone4_5": "exaone4",
     "gravity_moe": "deepseek_v3",
+    "hunyuan": "hunyuan_v1_moe",
     "joyai_llm_flash": "deepseek_v3",
     "parambharatgen": "llama",
 }
@@ -1874,6 +2041,8 @@ DECIMAL = "routed_scaling_factor", "kda_lower_bound"
 
 def open_config(folder):
     settings = json.loads(Path(folder, "config.json").read_text())
+    if settings["model_type"] == "hunyuan":
+        settings["head_dim"] = settings["attention_head_dim"]
     if settings["model_type"] in SAME and "text_config" not in settings:
         config = AutoConfig.for_model(**settings | {"model_type": SAME[settings["model_type"]]})
     elif settings["model_type"] == "bailing_moe" and "score_function" not in settings:
@@ -1999,7 +2168,8 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
     def read(name):
         file, stored = where[name]
         weight = file.get_tensor(stored).to(device)
-        scales = [name + end for end in ("_scale", "_scale_inv") if name + end in where]
+        ends = "_scale", "_scale_inv", ".weight_scale"
+        scales = [name + end for end in ends if name + end in where]
         if not scales:
             return weight
         scales = read(scales[0]).float()
@@ -2092,6 +2262,10 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
         for name, part in model.model.named_children():
             if name != "layers" and not name.startswith("rotary_emb"):
                 fill(part, f"model.{name}.", dtype)
+        for name, part in [*model.model.named_parameters(recurse=False)]:  # ZAYA1
+            weight = read(f"model.{name}").to(dtype)
+            assert weight.shape == part.shape, name
+            setattr(model.model, name, torch.nn.Parameter(weight))
         head = "lm_head." if "lm_head.weight" in where else "model.embed_tokens."
         fill(model.lm_head, head, dtype)
         long_head(model)  # again, because the weights are only there now

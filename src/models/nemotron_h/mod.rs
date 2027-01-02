@@ -88,7 +88,7 @@ impl Layer for Single {
     }
 }
 
-fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(super) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings)?;
     let sizes = &config.sizes;
     weights.rename(&[

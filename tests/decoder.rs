@@ -197,8 +197,9 @@ fn gives_the_same_scores_as_transformers() {
                 }
                 let difference = expected.difference(&scores);
                 println!("{model} in {dtype}: {difference}");
-                // States carry each rounding on, and experts change with it.
-                let limit = if cache.sequences().is_some() {
+                // States carry each rounding on, and experts change with it. So do the tokens
+                // that the index of Bienenelfe 1.1 finds: Transformers is off by 0.58 in BF16.
+                let limit = if cache.sequences().is_some() || model == "kolibri1_1" {
                     1.0
                 } else {
                     0.2

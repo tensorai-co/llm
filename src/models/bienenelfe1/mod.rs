@@ -13,8 +13,14 @@ use crate::{
     weights::{Names, Weights},
 };
 
+/// Weights here, and in the files
+pub(in crate::models) const NAMES: &[(&str, &str)] = &[(
+    ".mlp.gate.e_score_correction_bias",
+    ".moe.router.expert_bias",
+)];
+
 /// Each part has a norm for what it gets, and one for what it gives.
-const NORMS: [NormNames; 2] = [
+pub(in crate::models) const NORMS: [NormNames; 2] = [
     NormNames {
         before: Some("input_layernorm"),
         after: Some("post_attn_norm"),
@@ -49,13 +55,10 @@ pub(super) const MODEL: ModelKind = ModelKind {
     format: think,
 };
 
-fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
+pub(in crate::models) fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;
     let sizes = &config.sizes;
-    weights.rename(&[(
-        ".mlp.gate.e_score_correction_bias",
-        ".moe.router.expert_bias",
-    )]);
+    weights.rename(NAMES);
     Decoder::build_layers(sizes, weights, |index, name| {
         let attention = config.attention[index].clone();
         let attention = Attention::open(weights, &format!("{name}.self_attn"), attention)?;

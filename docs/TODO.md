@@ -1,14 +1,21 @@
 # TODO
 
 What is left to do. [Publishers](publishers/README.md) says for each model whether `llm` can run
-it: on 2027-01-02, 223 were compared with the original code, 25 have code but were not compared, and
-110 have no code yet or are refused.
+it: on 2027-01-02, 234 were compared with the original code, 22 have code but were not compared, and
+102 have no code yet or are refused.
 
 ## Start here
 
-**Everything that fits on an A40** (48 GB) is done, and most of what fits on an A100 with 80 GB: on
-2027-01-02, Jamba 2 Mini, Flint 1 and 1.1, JoyAI Flash, Kimi Linear, Qwen4 35B, NemoChonk Nano and
-gpt-oss 120B gave the right scores. What they left open:
+**Nearly everything that fits on one GPU with up to 96 GB** is done. On 2027-01-02, these gave the
+right scores:
+
+- **A100 with 80 GB:** Jamba 2 Mini, Flint 1 and 1.1, JoyAI Flash, Kimi Linear, Qwen4 35B,
+  NemoChonk Nano and gpt-oss 120B
+- **RTX PRO 6000 with 96 GB:** Qwen3-Next 80B, Qwen3-Coder-Next, Apertus 70B, Hunyuan A13B,
+  Bienenelfe 1 and 1.1, Nemotron Labs 3 Puzzle, ZAYA1 74B, openPangu R 72B, AliceAI 80B and
+  Tri 70B
+
+What they left open:
 
 - [ ] Qwen4 describes our test pictures well, but its scores with pictures were not compared.
       NemoChonk, Gemma 3n, Apertus 1.5, Inkling 2 Mini and Muse Glimmer also read pictures, and have
@@ -34,8 +41,8 @@ Choosing keys is fast enough: with 30,000 tokens in the chat, Qwen4 still wrote 
 1. **13 large originals** in `BF16` on a GPU with 80 GB: LFM2.5 24B, Qwen3.5 27B and 35B, Qwen3.6 27B
    and 35B, Qwen3.8 27B, Qwen3 30B and 32B, Qwen3-Coder 30B, Granite 4.1 and 4.2 30B, Granite 4.0 H
    Small and Nemotron 3 Nano 30B. Their smaller versions work. They are about 790 GB to download.
-2. **Models with code that need more than 48 GB,** on a GPU with about 140 GB: Qwen3-Next-80B,
-   Qwen3-Coder-Next, Qwen3.5-122B, and the larger ones of types that work.
+2. **Models with code that need more than 48 GB,** on a GPU with about 140 GB: Qwen3.5-122B,
+   and the larger ones of types that work.
 3. **`qwen4_exp`,** which is close to `qwen4_moe`. Of that, the table for groups of tokens stays in
    the files, so Qwen4-35B-A3B in FP8 might even fit into 48 GB.
 4. **`deepseek_v32` and `deepseek_v4`.** Too large for one GPU, so only the first layers can be

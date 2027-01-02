@@ -110,6 +110,7 @@ impl DeltaAttention {
         let bias = exact("dt_bias", all)?.reshape([1, heads, head_dim])?;
         // Kimi Linear has more dimensions here, which are all 1.
         let scale = match config.fading {
+            _ if weights.has(&name("a_log_bias")) => exact("a_log_bias", heads)?, // AliceAI
             Fading::Limited(_) => exact("A_log", heads)?,
             Fading::Open => {
                 let shape = [1, 1, heads, 1];

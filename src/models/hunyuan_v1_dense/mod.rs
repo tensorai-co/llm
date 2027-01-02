@@ -2,18 +2,20 @@
 
 mod config;
 
-use self::config::Config;
+pub(in crate::models) use self::config::Config;
+use tokenizer::Tokenizer;
+
 use super::ModelKind;
 use crate::{
     Decoder, Result,
-    chat::tags,
+    chat::{Format, tags},
     config::Settings,
     layers::{Attention, Gated},
     weights::{Names, Weights},
 };
 
 /// Weights here, and in the files
-const NAMES: &[(&str, &str)] = &[
+pub(in crate::models) const NAMES: &[(&str, &str)] = &[
     (".q_norm.", ".query_layernorm."),
     (".k_norm.", ".key_layernorm."),
 ];
@@ -32,16 +34,18 @@ pub(super) const MODEL: ModelKind = ModelKind {
         parts: &[],
         is_turned: false,
     }),
-    // Only the smaller ones have tokens for these.
     pictures: None,
-    format: |tokenizer| {
-        tags(
-            tokenizer,
-            ["<think>", "</think>"],
-            ["<answer>", "</answer>"],
-        )
-    },
+    format,
 };
+
+/// The smaller models have tokens for some of these, but write them as text.
+pub(in crate::models) fn format(tokenizer: &Tokenizer) -> Box<dyn Format> {
+    tags(
+        tokenizer,
+        ["<think>", "</think>"],
+        ["<answer>", "</answer>"],
+    )
+}
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let config = Config::read(settings, weights.device())?;

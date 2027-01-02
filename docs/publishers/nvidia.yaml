@@ -46,7 +46,7 @@ models:
     experts: 512
     layers: [attention, mamba, moe]
     capabilities: [tools, reasoning]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-BF16/tree/8fe5546888e9bd03fdbf52d808adebdfca901b52
       fp8: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-FP8/tree/e437e1e77cfe2bcc4d1a9675de27816c1fa5c9d2

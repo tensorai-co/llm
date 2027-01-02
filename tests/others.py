@@ -45,6 +45,7 @@ class Weights:
         # FP8: one number for each block
         scale = f"{name}_scale"
         scale = f"{scale}_inv" if f"{scale}_inv" in self.where else scale
+        scale = f"{name}.weight_scale" if f"{name}.weight_scale" in self.where else scale
         if scale in self.where:
             self.left.discard(scale)
             scale = self.where[scale].get_tensor(scale).to(self.device)
@@ -63,6 +64,7 @@ class Weights:
 # goes through every layer. With the last one, a tiny model with many layers makes small
 # differences large.
 SMALL = ("lambda_", "_output_norm.", "router_norm", "source_norm", ".input_norm.", "attention.in_proj.")
+SMALL += ("_res_proj.", "mlp.experts.down_proj")  # AliceAI
 
 
 class Random:
@@ -221,6 +223,113 @@ def pangu(s, w, tokens):
 
 def with_norms(s, w, tokens):
     return like_llama(s, w, tokens, norms=True)
+
+
+def alice_ai(s, w, tokens):
+    """Each part of a layer reads a mix of the embedding and of what each block of layers found."""
+    hidden, eps, size = s["hidden_size"], s["rms_norm_eps"], s["head_dim"]
+    heads, few = s["num_attention_heads"], s["num_key_value_heads"]
+    rope = {"partial_rotary_factor": s["partial_rotary_factor"]}
+    rope = angles(s, len(tokens), rope, tokens.device)
+
+    def shifted(name, x):
+        return (rms_norm(x, eps).float() * (1 + w(f"{name}.weight", x.shape[-1]).float())).to(x.dtype)
+
+    def mix(name, blocks):
+        blocks = torch.stack(blocks)
+        keys = rms_norm(blocks.float(), eps) * w(f"{name}_norm_weight", hidden).float()
+        scores = keys.to(blocks.dtype).float() @ w(f"{name}_proj.weight", 1, hidden).float().T
+        return (blocks * scores.softmax(0).to(blocks.dtype)).sum(0)
+
+    def full(name, x):
+        q, gate = linear(w, f"{name}.q_proj", x, 2 * heads * size).unflatten(-1, (heads, -1)).chunk(2, -1)
+        k, v = (split(linear(w, f"{name}.{part}_proj", x, few * size), few) for part in "kv")
+        q = turn(shifted(f"{name}.q_norm", q.transpose(0, 1)), rope)
+        k = turn(shifted(f"{name}.k_norm", k), rope)
+        y = join(attention(q, k, v)) * gate.flatten(-2).sigmoid()
+        return linear(w, f"{name}.o_proj", y, hidden)
+
+    def delta(name, x):
+        heads, size = s["linear_num_key_heads"], s["linear_key_head_dim"]
+        q, k, v = (
+            split(convolve(w, f"{name}.{part}_conv1d", linear(w, f"{name}.{part}_proj", x, heads * size)), heads)
+            for part in "qkv"
+        )
+        fade, gate = (
+            split(linear(w, f"{name}.{part}_b_proj", linear(w, f"{name}.{part}_a_proj", x, size), heads * size), heads)
+            for part in "fg"
+        )
+        speed = w(f"{name}.a_log_bias", heads).float().exp()[:, None, None]
+        bias = w(f"{name}.dt_bias", heads * size).float().reshape(heads, 1, size)
+        keep = (-speed * F.softplus(fade.float() + bias)).exp()
+        rates = linear(w, f"{name}.b_proj", x, heads).float().sigmoid().T
+        # With the same small number as in the kernel that the model's own code uses on a GPU
+        q, k = (x.float() / (x.float().square().sum(-1, keepdim=True) + 1e-6).sqrt() for x in (q, k))
+        q, v = q * size**-0.5, v.float()
+        table, out = torch.zeros(heads, size, size, device=x.device), []
+        for i in range(len(x)):
+            table = table * keep[:, i, :, None]
+            key = k[:, i, :, None]
+            wrong = v[:, i, None] - key.mT @ table
+            table = table + rates[:, i, None, None] * key @ wrong
+            out.append((q[:, i, None] @ table)[:, 0])
+        y = norm(w, f"{name}.o_norm", torch.stack(out, 1).to(x.dtype), eps) * gate.sigmoid()
+        return linear(w, f"{name}.o_proj", join(y), hidden)
+
+    def experts(name, x):
+        count, inner = s["num_experts"], s["moe_intermediate_size"]
+        scores = (x.float() @ w(f"{name}.gate.weight", count, hidden).float().T).sigmoid()
+        bias = w(f"{name}.gate.e_score_correction_bias", count).float()
+        chosen = (scores + bias).topk(s["num_experts_per_tok"], -1).indices
+        shares = scores.gather(-1, chosen)
+        shares = (shares / shares.sum(-1, keepdim=True)).to(x.dtype)
+        wide = w(f"{name}.experts.gate_up_proj", count, 2 * inner, hidden)
+        down = w(f"{name}.experts.down_proj", count, hidden, inner)
+        y = torch.zeros_like(x)
+        for expert in range(count):
+            rows, places = torch.where(chosen == expert)
+            gate, up = (x[rows] @ wide[expert].T).chunk(2, -1)
+            y.index_add_(0, rows, (F.silu(gate) * up) @ down[expert].T * shares[rows, places, None])
+        shared = gated(w, f"{name}.shared_expert", x, s["shared_expert_intermediate_size"])
+        return y + shared * linear(w, f"{name}.shared_expert_gate", x, 1).sigmoid()
+
+    blocks = [w("model.embed_tokens.weight", s["vocab_size"], hidden)[tokens]]
+    for index in range(s["num_hidden_layers"]):
+        name = f"model.layers.{index}"
+        x = mix(f"{name}.attn_res", blocks) if index else blocks[0]
+        x = shifted(f"{name}.input_layernorm", x)
+        is_linear = s["layer_types"][index] == "linear_attention"
+        y = delta(f"{name}.linear_attn", x) if is_linear else full(f"{name}.self_attn", x)
+        if index % s["block_attn_res_block_size"]:
+            blocks[-1] = blocks[-1] + y
+        else:
+            blocks.append(y)
+        x = shifted(f"{name}.post_attention_layernorm", mix(f"{name}.mlp_res", blocks))
+        blocks[-1] = blocks[-1] + experts(f"{name}.mlp", x)
+    x = shifted("model.norm", mix("model.attnres_final.res", blocks))
+    return x @ w("lm_head.weight", s["vocab_size"], hidden).T
+
+
+def trillion(s, w, tokens):
+    """Every few layers, positions do not turn, but make queries longer."""
+    heads, few, size = s["num_attention_heads"], s["num_key_value_heads"], s["head_dim"]
+    rope = angles(s, len(tokens), device=tokens.device)
+    places = torch.arange(len(tokens), device=tokens.device).float()
+    sharper = ((places + 1) / s["floor_scale"]).floor().add(1).log() * s["attn_scale"] + 1
+
+    def mixer(index, name, x):
+        q, k, v = (
+            split(linear(w, f"{name}.self_attn.{part}_proj", x, count * size), count)
+            for part, count in (("q", heads), ("k", few), ("v", few))
+        )
+        if (index + 1) % s["global_attention_freq"]:
+            q, k = turn(q, rope), turn(k, rope)
+        elif s["attn_temperature_tuning"]:
+            q = (q * sharper[:, None]).to(q.dtype)
+        return linear(w, f"{name}.self_attn.o_proj", join(attention(q, k, v)), x.shape[-1])
+
+    mlp = lambda _, name, x: gated(w, f"{name}.mlp", x, s["intermediate_size"])
+    return decoder(s, w, tokens, before(s, w, mixer, mlp))
 
 
 def k2_horizon(s, w, tokens):
@@ -626,11 +735,68 @@ MINICPM = {name: value for name, value in SIZES.items() if name != "head_dim"} |
 def start_tokens(s):
     """Tokens that come before each text, for models with learned vectors there"""
     first = s["vocab_size"]
-    return torch.arange(first, first + s.get("num_memory_tokens", 0))
+    return torch.arange(first, first + s.get("num_memory_tokens", s.get("param_sink_number", 0)))
 
 
 def unit(x):
     return x / x.norm(dim=-1, keepdim=True)
+
+
+def pangu_pro(s, w, tokens):
+    """Each layer has learned keys and values before every text. `tokens` has those of
+    `start_tokens`, which only hold their places: the text begins at position 0 after them."""
+    heads, few, eps = s["num_attention_heads"], s["num_key_value_heads"], s["rms_norm_eps"]
+    still, turning, value = s["qk_nope_dim"], s["qk_rope_dim"], s["v_channels"]
+    start, size, hidden = s["param_sink_number"], still + turning, s["hidden_size"]
+    device = tokens.device
+    speeds = 1.0 / s["rope_theta"] ** (torch.arange(0, turning, 2, device=device).float() / turning)
+    turns = torch.outer(torch.arange(len(tokens), device=device).float() - start, speeds)
+
+    def turn_pairs(x):
+        kind, x = x.dtype, x.float()
+        a, b = x[..., 0:turning:2], x[..., 1:turning:2]
+        pairs = a * turns.cos() - b * turns.sin(), b * turns.cos() + a * turns.sin()
+        return torch.cat((torch.stack(pairs, -1).flatten(-2), x[..., turning:]), -1).to(kind)
+
+    def mixer(name, x):
+        sizes = heads * size, few * size, few * value
+        q, k, v = linear(w, f"{name}.qkv_proj", x, sum(sizes)).split(sizes, -1)
+        q, v = turn_pairs(split(q, heads)), split(v, few)
+        k = turn_pairs(norm(w, f"{name}.k_layernorm", split(k, few), eps))
+        keys = norm(w, f"{name}.k_layernorm", w(f"{name}.param_sink_key", start, few, size), eps)
+        values = w(f"{name}.param_sink_value", start, few, value)
+        k = torch.cat((keys.transpose(0, 1), k[:, start:]), 1)
+        v = torch.cat((values.transpose(0, 1), v[:, start:]), 1)
+        return linear(w, f"{name}.o_proj", join(attention(q, k, v)), hidden)
+
+    def experts(name, x):
+        count, inner = s["num_experts"], s["moe_intermediate_size"]
+        scores = (x.float() @ w(f"{name}.gate.weight", count, hidden).float().T).sigmoid()
+        bias = w(f"{name}.e_score_correction_bias", count).float()
+        chosen = (scores + bias).topk(s["num_experts_per_tok"], -1).indices
+        shares = scores.gather(-1, chosen)
+        shares = shares / shares.sum(-1, keepdim=True) * s["routed_scaling_factor"]
+        y = torch.zeros_like(x, dtype=torch.float32)
+        for expert in range(count):
+            part = gated(w, f"{name}.experts.{expert}", x, inner)
+            y += part.float() * (shares * (chosen == expert)).sum(-1, keepdim=True)
+        return y.to(x.dtype) + gated(w, f"{name}.shared_experts", x, s["shared_expert_intermediate_size"])
+
+    def layer(index, name, x):
+        y = mixer(f"{name}.self_attn", norm(w, f"{name}.input_layernorm", x, eps))
+        x = x + norm(w, f"{name}.post_attention_layernorm", y, eps)
+        y = norm(w, f"{name}.pre_mlp_layernorm", x, eps)
+        if index in s["mlp_only_layers"]:
+            y = gated(w, f"{name}.mlp", y, s["intermediate_size"])
+        else:
+            y = experts(f"{name}.mlp", y)
+        return x + norm(w, f"{name}.post_mlp_layernorm", y, eps)
+
+    rows = w("model.embed_tokens.weight", s["vocab_size"], hidden)
+    x = F.pad(rows, (0, 0, 0, start))[tokens]
+    for index in range(s["num_hidden_layers"]):
+        x = layer(index, f"model.layers.{index}", x)
+    return norm(w, "model.norm", x, eps) @ w("lm_head.weight", s["vocab_size"], hidden).T
 
 
 def nemotron_flash(s, w, tokens):
@@ -1630,6 +1796,31 @@ MODELS = {
             tie_word_embeddings=False,
         ),
     ),
+    "PanguProMoE": (
+        pangu_pro,
+        {key: value for key, value in SIZES.items() if key != "head_dim"}
+        | dict(
+            hidden_act="silu",
+            mlp_only_layers=[0],
+            moe_intermediate_size=32,
+            norm_topk_prob=True,
+            num_experts=6,
+            num_experts_per_tok=3,
+            num_hidden_layers=3,
+            num_mtp_layers=1,
+            param_sink_number=6,
+            param_sink_with_value=True,
+            qk_nope_dim=16,
+            qk_rope_dim=8,
+            rope_theta=10000,
+            routed_scaling_factor=2.5,
+            router_enable_expert_bias=True,
+            sandwich_norm=True,
+            shared_expert_intermediate_size=48,
+            tie_word_embeddings=False,
+            v_channels=12,
+        ),
+    ),
     "PanguEmbedded": (pangu, SIZES | dict(bias=True, rope_theta=10000.0, tie_word_embeddings=True)),
     "Motif": (
         motif,
@@ -1929,6 +2120,52 @@ MODELS = {
             use_rmsnorm=True,
         ),
     ),
+    "alice_ai": (
+        alice_ai,
+        {name: size for name, size in SIZES.items() if name != "intermediate_size"}
+        | dict(
+            block_attn_res_block_size=2,
+            hidden_act="silu",
+            kda_allow_negative_eigenvalues=False,
+            layer_types=["linear_attention"] * 2 + ["full_attention", "linear_attention"],
+            linear_conv_kernel_dim=4,
+            linear_key_head_dim=8,
+            linear_num_key_heads=4,
+            linear_num_value_heads=4,
+            linear_value_head_dim=8,
+            moe_intermediate_size=32,
+            mtp_num_hidden_layers=1,
+            num_experts=6,
+            num_experts_per_tok=3,
+            num_hidden_layers=4,
+            number_of_conv_states=3,
+            output_router_logits=False,
+            partial_rotary_factor=0.25,
+            rope_theta=10000.0,
+            router_bias_correction=True,
+            router_score_function="sigmoid",
+            shared_expert_intermediate_size=48,
+            tie_word_embeddings=False,
+        ),
+    ),
+    "trillion": (
+        trillion,
+        SIZES
+        | dict(
+            num_hidden_layers=3,
+            attention_bias=False,
+            attn_scale=1.0,
+            attn_temperature_tuning=True,
+            floor_scale=3.0,
+            global_attention_freq=2,
+            hidden_act="silu",
+            mlp_bias=False,
+            pretraining_tp=1,
+            rope_scaling=None,
+            rope_theta=10000.0,
+            tie_word_embeddings=False,
+        ),
+    ),
     "xing4_0": (
         xing4_0,
         DEEPSEEK
@@ -1992,7 +2229,7 @@ def real(folder, text, out, device="cuda"):
             scores = MODELS[settings["model_type"]][0](settings, weights, tokens)
         # openPangu: its file has one, but its settings say that it uses the embedding.
         unused = UNUSED + (("lm_head.",) if settings.get("tie_word_embeddings") else ())
-        if settings.get("num_nextn_predict_layers"):
+        if settings.get("num_nextn_predict_layers") or settings.get("num_mtp_layers"):
             unused += (f"model.layers.{settings['num_hidden_layers']}.",)
         left = [name for name in weights.left if not name.startswith(unused) and not name.endswith(UNUSED_ENDS)]
         left = [name for name in left if not any(part in name for part in UNUSED_PARTS)]

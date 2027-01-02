@@ -10,7 +10,7 @@ models:
     context: 262144
     experts: 512
     layers: [full_attention, linear_attention]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base/tree/6feae06f7971c4e3c739c9630f3d22a058030643
 

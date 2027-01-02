@@ -6,7 +6,7 @@ use crate::{
     layers::{AttentionConfig, Rope},
 };
 
-pub(super) struct Config {
+pub(in crate::models) struct Config {
     pub sizes: Sizes,
     pub attention: AttentionConfig,
     /// Values between the two layers of the feed-forward part

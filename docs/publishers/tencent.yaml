@@ -115,7 +115,8 @@ models:
     parameters: 80.4B
     context: 32768
     experts: 64
-    support: planned
+    capabilities: [tools, reasoning]
+    support: compared
     versions:
       bf16: https://huggingface.co/tencent/Hunyuan-A13B-Instruct/tree/290ddb9a56ed23c2c83a1c8081533e58925df952
       fp8: https://huggingface.co/tencent/Hunyuan-A13B-Instruct-FP8/tree/b56026567708b2b41e62c5d595c6f10a51640820

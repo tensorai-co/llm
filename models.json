@@ -44,6 +44,9 @@
     {"version": "bf16", "address": "https://huggingface.co/ai-sage/GigaChat4-37B-A4B-bf16/tree/1d0e8225215d3f23b889c3140a1cd0b1ddb52003", "download": 76518148072, "memory": 76518148072},
     {"version": "fp8", "address": "https://huggingface.co/ai-sage/GigaChat4-37B-A4B/tree/1b4ca599016ae8171b67e288811146219c93eea7", "download": 40037404232, "memory": 40037404232}
   ]},
+  {"name": "bienenelfe1.1:75b", "publisher": "Aleph Alpha", "added": "2026-11-20", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
+    {"version": "fp8", "address": "https://huggingface.co/Aleph-Alpha/Bienenelfe-1.1/tree/240734afff498ddbb37064bd4f37e98cde4dd2bf", "download": 77535570176, "memory": 77535570176}
+  ]},
   {"name": "minicpm5:15b", "publisher": "OpenBMB", "added": "2026-11-18", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B/tree/060a32668a2363f99451509bac436c103e7c5268", "download": 30006764160, "memory": 30006755520},
     {"version": "q8_0", "address": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/blob/b88a7997e986940c7c55bb6f584ff73d2322ae66/MiniCPM5-15B-A2.5B-Q8_0.gguf", "download": 15971711008, "memory": 16770296558},
@@ -114,6 +117,10 @@
     {"version": "fp8", "address": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-FP8/tree/f54bf39547fd5b7955abb9fe8d1b151e31fbbddb", "download": 24747107856, "memory": 24747102992},
     {"version": "q4_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/blob/d790f111166905bfb36a81e12a403701ac23a1ca/LFM2.5-24B-A2B-QAD-Q4_0.gguf", "download": 13578190880, "memory": 19009467232}
   ]},
+  {"name": "bienenelfe1:78b", "publisher": "Aleph Alpha", "added": "2026-10-02", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/Aleph-Alpha/Bienenelfe-1-BF16/tree/a8949c6fe0cbe3e9d97b33f525f95e0f2914eca2", "download": 156213402552, "memory": 156213402552},
+    {"version": "fp8", "address": "https://huggingface.co/Aleph-Alpha/Bienenelfe-1/tree/7576af3f70ffc13a1c2e75e7b370ac709c16eb6d", "download": 78841467208, "memory": 78841467208}
+  ]},
   {"name": "mellum2.1-thinking:12b", "publisher": "JetBrains", "added": "2026-09-20", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking/tree/92ddae9fc7665e9f801d141d2e5a6b2caf2460c4", "download": 24300538808, "memory": 24300538808},
     {"version": "q8_0", "address": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF/blob/42f68c5f53975b7b88bd6dca61161ae88dc3c149/Mellum2.1-12B-A2.5B-Thinking-Q8_0.gguf", "download": 12925417760, "memory": 13571688648},
@@ -122,6 +129,9 @@
   {"name": "xing4.0:29b", "publisher": "China Telecom", "added": "2026-09-16", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B/tree/5da69480f442c90d452124f821a36c5ffe5f7fc8", "download": 62431093616, "memory": 62431088624},
     {"version": "fp8", "address": "https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B-FP8/tree/163fe4905b568af69fc88c2537157e5072f64116", "download": 33165748056, "memory": 33165743064}
+  ]},
+  {"name": "aliceai-foundation-base:80b", "publisher": "Yandex", "added": "2026-09-12", "base": true, "capabilities": ["structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base/tree/6feae06f7971c4e3c739c9630f3d22a058030643", "download": 162573021056, "memory": 162573021056}
   ]},
   {"name": "gravity-preview:30b", "publisher": "Trillion Labs", "added": "2026-09-09", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/trillionlabs/Gravity-30B-A5B-Preview/tree/4aec2238fef2c7e8adb8bed5f2b7a4198a265163", "download": 59118903488, "memory": 59118903488}
@@ -225,6 +235,10 @@
   {"name": "granite-swash:2b", "publisher": "IBM", "added": "2026-07-01", "base": true, "capabilities": ["structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/ibm-granite/granite-swash-2b/tree/af1e3227100b61088eead48389ab5409b5d0e39c", "download": 4288955320, "memory": 4288955320}
   ]},
+  {"name": "nemotron-labs3-puzzle:75b", "publisher": "NVIDIA", "added": "2026-06-24", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-BF16/tree/8fe5546888e9bd03fdbf52d808adebdfca901b52", "download": 156596801168, "memory": 156596759184},
+    {"version": "fp8", "address": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-3-Puzzle-75B-A9B-FP8/tree/e437e1e77cfe2bcc4d1a9675de27816c1fa5c9d2", "download": 83034621632, "memory": 83034579648}
+  ]},
   {"name": "lfm2.5:230m", "publisher": "Liquid AI", "added": "2026-06-24", "capabilities": ["tools", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/LiquidAI/LFM2.5-230M/tree/40cb2ad3b3044d5a41eee083a6103c8b523afa45", "download": 459401112, "memory": 459401112},
     {"version": "q8_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-230M-GGUF/blob/03502067c64ce32ac4fe87b0cec0310a1a13d3e9/LFM2.5-230M-Q8_0.gguf", "download": 246598496, "memory": 258928421},
@@ -256,6 +270,9 @@
   ]},
   {"name": "hrm-text:1b", "publisher": "Sapient Intelligence", "added": "2026-05-17", "base": true, "capabilities": ["structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/sapientinc/HRM-Text-1B/tree/22097cbcecdd1301afe30a19a3ee61b96a9863e5", "download": 2365606568, "memory": 2365606568}
+  ]},
+  {"name": "zaya1-preview:74b", "publisher": "Zyphra", "added": "2026-05-05", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/Zyphra/ZAYA1-74B-preview/tree/bc8eb46689f826a195f25878093b6737568a6bc0", "download": 149588149000, "memory": 149588146000}
   ]},
   {"name": "zaya1:8b", "publisher": "Zyphra", "added": "2026-05-04", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/Zyphra/ZAYA1-8B/tree/67d34da515b30409ee8daa67c3605c4402d03f6f", "download": 17681138744, "memory": 17681138744}
@@ -309,6 +326,9 @@
     {"version": "bf16", "address": "https://huggingface.co/LiquidAI/LFM2.5-350M/tree/9921cd4d82c0e3986887aa4b376f9446729ef8a3", "download": 708984464, "memory": 708984464},
     {"version": "q8_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q8_0.gguf", "download": 379217632, "memory": 398178514},
     {"version": "q4_0", "address": "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-QAD-Q4_0.gguf", "download": 219312832, "memory": 307037965}
+  ]},
+  {"name": "openpangu-r:72b", "publisher": "Huawei", "added": "2026-03-28", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/openpangu/openPangu-R-72B-2512/tree/852816e897213c9f55c5715cd9bf75d0d0791560", "download": 153552952928, "memory": 153552952928}
   ]},
   {"name": "openpangu-embedded-v1.1:1b", "publisher": "Huawei", "added": "2026-03-28", "capabilities": ["structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/openpangu/openPangu-Embedded-1B-V1.1/tree/15303183d77bc735f5f5cceb317d4d904d716cad", "download": 2783034328, "memory": 2783034328}
@@ -404,6 +424,10 @@
   ]},
   {"name": "nanbeige4.1:3b", "publisher": "Nanbeige", "added": "2026-02-10", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/Nanbeige/Nanbeige4.1-3B/tree/9c4555c37921c0982af8fffeee1e0a6e6b953c4f", "download": 7867308056, "memory": 7867308056}
+  ]},
+  {"name": "qwen3-coder-next:80b", "publisher": "Alibaba", "added": "2026-01-30", "capabilities": ["tools", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/Qwen/Qwen3-Coder-Next/tree/a7fbcb5c0e12d62a448eaa0e260346bf5dcc0feb", "download": 159358031480, "memory": 159358031480},
+    {"version": "fp8", "address": "https://huggingface.co/Qwen/Qwen3-Coder-Next-FP8/tree/da6e2ed27304dd39abadd9c82ef50e8de67bdd4c", "download": 80381394600, "memory": 80381394600}
   ]},
   {"name": "glm4.7-flash:31b", "publisher": "Z.ai", "added": "2026-01-19", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/zai-org/GLM-4.7-Flash/tree/7dd20894a642a0aa287e9827cb1a1f7f91386b67", "download": 62444175504, "memory": 62444169488},
@@ -555,6 +579,10 @@
     {"version": "q8_0", "address": "https://huggingface.co/unsloth/Magistral-Small-2509-GGUF/blob/77fe877ee8e44eadf97235a1ad77471678eed310/Magistral-Small-2509-Q8_0.gguf", "pictures": "mmproj-BF16.gguf", "download": 25934042112, "memory": 27186781296},
     {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/Magistral-Small-2509-GGUF/blob/77fe877ee8e44eadf97235a1ad77471678eed310/Magistral-Small-2509-Q4_K_M.gguf", "pictures": "mmproj-BF16.gguf", "download": 15213171712, "memory": 20946737024}
   ]},
+  {"name": "qwen3-next:80b", "publisher": "Alibaba", "added": "2025-09-09", "capabilities": ["tools", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/tree/9c7f2fbe84465e40164a94cc16cd30b6999b0cc7", "download": 162659161528, "memory": 162659161528},
+    {"version": "fp8", "address": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct-FP8/tree/c5f5f263bdd5cc134092897864e8905d8fe7b928", "download": 82051854384, "memory": 82051854384}
+  ]},
   {"name": "ling-mini2.0:16b", "publisher": "Ant Group", "added": "2025-09-08", "capabilities": ["tools", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/inclusionAI/Ling-mini-2.0/tree/a810f6416bc4e1e29c9d7f271dd2fa7e56e71eab", "download": 32513136008, "memory": 32513126280},
     {"version": "q8_0", "address": "https://huggingface.co/inclusionAI/Ling-mini-2.0-GGUF/blob/eaf4868610e601298e6f00381b2f7e6946a0e432/Ling-mini-2.0-Q8_0.gguf", "download": 17307656736, "memory": 18173039573},
@@ -563,6 +591,11 @@
   {"name": "minicpm4.1:8b", "publisher": "OpenBMB", "added": "2025-09-02", "capabilities": ["reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/openbmb/MiniCPM4.1-8B/tree/3a8dfed9c79a45e07dbff95bcd49d792343fa1a3", "download": 16370541568, "memory": 16370541568},
     {"version": "q4_k_m", "address": "https://huggingface.co/openbmb/MiniCPM4.1-8B-GGUF/blob/ebb834d0ad9acfa98bd16bc963ec51be5f7e08c1/MiniCPM4.1-8B-Q4_K_M.gguf", "download": 4965526048, "memory": 6951736467}
+  ]},
+  {"name": "apertus:70b", "publisher": "Swiss AI", "added": "2025-09-01", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/swiss-ai/Apertus-70B-Instruct-2509/tree/0f2767662a013c0fb631079cea883155252bc3b6", "download": 141199854344, "memory": 141199854344},
+    {"version": "q8_0", "address": "https://huggingface.co/unsloth/Apertus-70B-Instruct-2509-GGUF/blob/aff98136df0e7c01a23a2e706deb489895b86879/Q8_0/Apertus-70B-Instruct-2509-Q8_0-00001-of-00002.gguf", "download": 75024213856, "memory": 78775424549},
+    {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/Apertus-70B-Instruct-2509-GGUF/blob/aff98136df0e7c01a23a2e706deb489895b86879/Apertus-70B-Instruct-2509-Q4_K_M.gguf", "download": 43721598624, "memory": 61210238074}
   ]},
   {"name": "seed-oss:36b", "publisher": "ByteDance", "added": "2025-08-20", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct/tree/811c816cef800da6502fd2d8c6e2f133a62d8e91", "download": 72302298216, "memory": 72302298216},
@@ -583,6 +616,9 @@
   ]},
   {"name": "gpt-oss:120b", "publisher": "OpenAI", "added": "2025-08-04", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
     {"version": "mxfp4", "address": "https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a", "download": 65248893184, "memory": 65248893184}
+  ]},
+  {"name": "tri-preview:70b", "publisher": "Trillion Labs", "added": "2025-08-01", "capabilities": ["tools", "structured_outputs"], "versions": [
+    {"version": "f32", "address": "https://huggingface.co/trillionlabs/Tri-70B-preview-SFT/tree/c5f36c948d5b4029f98964c424deb4f86136c32c", "download": 281963252512, "memory": 140981668640}
   ]},
   {"name": "qwen3-coder:30b", "publisher": "Alibaba", "added": "2025-07-31", "capabilities": ["tools", "structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/tree/b2cff646eb4bb1d68355c01b18ae02e7cf42d120", "download": 61066575656, "memory": 61066575656},
@@ -672,6 +708,11 @@
     {"version": "bf16", "address": "https://huggingface.co/baidu/ERNIE-4.5-0.3B-PT/tree/b565cf6caebdb7a1eadf00100857b1ed5e044f12", "download": 721514672, "memory": 721514672},
     {"version": "q8_0", "address": "https://huggingface.co/unsloth/ERNIE-4.5-0.3B-PT-GGUF/blob/32b9743ef4cb56af53d71a6ab4b822d191ccb4fc/ERNIE-4.5-0.3B-PT-Q8_0.gguf", "download": 385789408, "memory": 405078878},
     {"version": "q4_k_m", "address": "https://huggingface.co/unsloth/ERNIE-4.5-0.3B-PT-GGUF/blob/32b9743ef4cb56af53d71a6ab4b822d191ccb4fc/ERNIE-4.5-0.3B-PT-Q4_K_M.gguf", "download": 240645600, "memory": 336903840}
+  ]},
+  {"name": "hunyuan:80b", "publisher": "Tencent", "added": "2025-06-25", "capabilities": ["tools", "reasoning", "structured_outputs"], "versions": [
+    {"version": "bf16", "address": "https://huggingface.co/tencent/Hunyuan-A13B-Instruct/tree/290ddb9a56ed23c2c83a1c8081533e58925df952", "download": 160803954720, "memory": 160787177504},
+    {"version": "fp8", "address": "https://huggingface.co/tencent/Hunyuan-A13B-Instruct-FP8/tree/b56026567708b2b41e62c5d595c6f10a51640820", "download": 80929078360, "memory": 80929078360},
+    {"version": "q4_k_m", "address": "https://huggingface.co/tencent/Hunyuan-A13B-Instruct-GGUF/blob/fab91edee31364882a57e601f4b16f12956a2418/Hunyuan-A13B-Instruct-Q4_K_M.gguf", "download": 48782257888, "memory": 68295161043}
   ]},
   {"name": "phi-tiny-moe:3.8b", "publisher": "Microsoft", "added": "2025-06-23", "capabilities": ["structured_outputs"], "versions": [
     {"version": "bf16", "address": "https://huggingface.co/microsoft/Phi-tiny-MoE-instruct/tree/2fe50e88d0e2a5a132563815686ea0dcc8e252b5", "download": 7510687752, "memory": 7510687752}

@@ -1,0 +1,9 @@
+{
+  "producer": {
+    "name": "modelopt"
+  },
+  "quantization": {
+    "quant_algo": "FP8",
+    "group_size": 16
+  }
+}

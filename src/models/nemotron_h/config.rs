@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::{
     Error, Result,
@@ -43,7 +43,11 @@ impl Config {
         let eps: Value = settings.required("layer_norm_epsilon")?;
         settings.ignore(&["norm_eps", "rms_norm_eps"]);
         settings.default("rms_norm_eps", eps);
-        let names = names(&mut settings)?;
+        // Nemotron Puzzle has settings for each layer.
+        let blocks: Option<Vec<Map<String, Value>>> = settings.optional("block_configs")?;
+        let blocks = blocks.map(|blocks| blocks.into_iter().map(Settings::from_map).collect());
+        let mut blocks: Vec<Settings> = blocks.unwrap_or_default();
+        let names = names(&mut settings, &mut blocks)?;
         settings.default("num_hidden_layers", names.len());
         let sizes = Sizes::read(&mut settings)?;
         for (name, supported) in [
@@ -82,10 +86,13 @@ impl Config {
             "mamba_num_groups",
             "mamba_state_dim",
             "num_query_groups",
+            // Which settings each layer has for itself
+            "blockwise_members",
             // Attention does not turn with the positions.
             "partial_rotary_factor",
             "rope_theta",
             // For layers that guess several tokens at once
+            "mtp_block_configs",
             "mtp_hybrid_override_pattern",
             "mtp_layers_block_type",
             "num_nextn_predict_layers",
@@ -108,7 +115,7 @@ impl Config {
             let message = "`n_groups` does not divide `mamba_num_heads`";
             return Err(Error::Config(message.into()));
         }
-        let kinds = kinds(&mut settings, &names, sizes.layers)?;
+        let kinds = kinds(&mut settings, &names, blocks, sizes.layers)?;
         let bias = settings.optional("attention_bias")?.unwrap_or(false);
         settings.finish()?;
         Ok(Self {
@@ -125,7 +132,12 @@ impl Config {
 }
 
 /// What the files call each layer
-fn names(settings: &mut Settings) -> Result<Vec<String>> {
+fn names(settings: &mut Settings, blocks: &mut [Settings]) -> Result<Vec<String>> {
+    if !blocks.is_empty() {
+        settings.ignore(&["layers_block_type"]); // It says the same.
+        let names = blocks.iter_mut().map(|block| block.required("block_type"));
+        return names.collect();
+    }
     let pattern: Option<String> = settings.optional("hybrid_override_pattern")?;
     let types: Option<Vec<String>> = settings.optional("layers_block_type")?;
     let letters = |pattern: String| pattern.chars().map(String::from).collect();
@@ -133,7 +145,12 @@ fn names(settings: &mut Settings) -> Result<Vec<String>> {
     names.ok_or_else(|| Error::Config("`layers_block_type` is missing".into()))
 }
 
-fn kinds(settings: &mut Settings, names: &[String], layers: usize) -> Result<Vec<Kind>> {
+fn kinds(
+    settings: &mut Settings,
+    names: &[String],
+    mut blocks: Vec<Settings>,
+    layers: usize,
+) -> Result<Vec<Kind>> {
     let plain = settings.size("intermediate_size").map(Kind::Plain)?;
     let experts = if settings.has("n_routed_experts") {
         settings.only("n_group", 1)?;
@@ -141,10 +158,15 @@ fn kinds(settings: &mut Settings, names: &[String], layers: usize) -> Result<Vec
         settings.only("n_shared_experts", 1)?;
         settings.only("norm_topk_prob", true)?;
         settings.ignore(&["moe_shared_expert_overlap"]);
-        Some(Kind::Experts(ExpertsConfig {
+        // Without experts of the same size in all layers, each of them has these two.
+        let size = |settings: &mut Settings, name| match blocks.is_empty() {
+            true => settings.size(name),
+            false => Ok(0),
+        };
+        Some(ExpertsConfig {
             count: settings.size("n_routed_experts")?,
-            per_token: settings.size("num_experts_per_tok")?,
-            inner: settings.size("moe_intermediate_size")?,
+            per_token: size(settings, "num_experts_per_tok")?,
+            inner: size(settings, "moe_intermediate_size")?,
             shared: settings.size("moe_shared_expert_intermediate_size")?,
             narrow: settings.optional("moe_latent_size")?,
             router: RouterConfig {
@@ -156,7 +178,7 @@ fn kinds(settings: &mut Settings, names: &[String], layers: usize) -> Result<Vec
                 prefers_early: false,
                 groups: None,
             },
-        }))
+        })
     } else {
         None
     };
@@ -164,12 +186,26 @@ fn kinds(settings: &mut Settings, names: &[String], layers: usize) -> Result<Vec
         let message = format!("there are {} kinds of layers for {layers}", names.len());
         return Err(Error::Config(message));
     }
-    let kinds = names.iter().map(|name| match (name.as_str(), &experts) {
-        ("M" | "mamba" | "linear_attention", _) => Ok(Kind::StateSpace),
-        ("*" | "attention" | "full_attention", _) => Ok(Kind::Attention),
-        ("-" | "mlp", _) => Ok(plain.clone()),
-        ("E" | "moe", Some(experts)) => Ok(experts.clone()),
-        (other, _) => Err(unknown_layer(other)),
-    });
-    kinds.collect()
+    let mut kinds = Vec::with_capacity(layers);
+    for (index, name) in names.iter().enumerate() {
+        let mut block = blocks.get_mut(index);
+        kinds.push(match (name.as_str(), &experts) {
+            ("M" | "mamba" | "linear_attention", _) => Kind::StateSpace,
+            ("*" | "attention" | "full_attention", _) => Kind::Attention,
+            ("-" | "mlp", _) => plain.clone(),
+            ("E" | "moe", Some(experts)) => {
+                let mut experts = experts.clone();
+                if let Some(block) = &mut block {
+                    experts.per_token = block.size("num_experts_per_tok")?;
+                    experts.inner = block.size("moe_intermediate_size")?;
+                }
+                Kind::Experts(experts)
+            }
+            (other, _) => return Err(unknown_layer(other)),
+        });
+    }
+    for block in blocks {
+        block.finish()?;
+    }
+    Ok(kinds)
 }

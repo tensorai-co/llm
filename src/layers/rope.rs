@@ -151,7 +151,34 @@ impl Rope {
                 return Err(Error::Config(message));
             }
         }
-        let frequencies: Vec<_> = frequencies.into_iter().map(|value| value as f32).collect();
+        Ok(Self::simple(&frequencies, base, device)?)
+    }
+
+    /// For models where the first `dim` values of each query and key turn, each one together
+    /// with the one next to it.
+    pub fn of_neighbors(dim: usize, base: f64, device: &Device) -> Result<Self> {
+        Ok(Self {
+            neighbors: true,
+            ..Self::simple(&plain(dim, base), base, device)?
+        })
+    }
+
+    /// For layers that do not know where each position is, but look at the others more sharply
+    /// from there: queries are multiplied with `factor`, and nothing turns.
+    pub fn only_sharper(
+        positions: usize,
+        factor: impl Fn(usize) -> f32,
+        device: &Device,
+    ) -> Result<Self> {
+        let factors: Vec<_> = (0..positions).map(factor).collect();
+        Ok(Self {
+            sharpness: Some(Tensor::from_slice(&factors, [positions, 1], device)?),
+            ..Self::simple(&[0.0], 1.0, device)?
+        })
+    }
+
+    fn simple(frequencies: &[f64], base: f64, device: &Device) -> nn::Result<Self> {
+        let frequencies: Vec<_> = frequencies.iter().map(|&value| value as f32).collect();
         Ok(Self {
             base,
             frequencies: Tensor::from_slice(&frequencies, [frequencies.len()], device)?,

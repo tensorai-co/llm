@@ -18,6 +18,7 @@ use crate::{
 
 mod afmoe;
 mod aion_instruct;
+mod alice_ai;
 mod apertus;
 mod apertus1p5;
 mod arcee;
@@ -55,6 +56,7 @@ mod granitemoehybrid;
 mod gravity_moe;
 mod hrm_text;
 mod hunyuan_v1_dense;
+mod hunyuan_v1_moe;
 mod hyperclovax;
 mod inkling2_loop;
 mod internlm3;
@@ -63,6 +65,8 @@ mod joyai_llm_flash;
 mod k2_horizon;
 mod kanana2_tiny;
 mod kimi_linear;
+mod kolibri1;
+mod kolibri1_1;
 mod laguna;
 mod lfm2;
 mod lfm2_moe;
@@ -82,6 +86,7 @@ mod muse_glimmer;
 mod nanbeige;
 mod nemotron_flash;
 mod nemotron_h;
+mod nemotron_h_puzzle;
 mod olala;
 mod olmicro;
 mod olmo2;
@@ -89,6 +94,7 @@ mod olmo3;
 mod olmo_hybrid;
 mod olmoe;
 mod pangu_embedded;
+mod pangu_pro_moe;
 mod param2moe;
 mod parambharatgen;
 mod phi3;
@@ -110,6 +116,7 @@ mod sarvam_moe;
 mod seed_oss;
 mod smollm3;
 mod spark2_5;
+mod trillion;
 mod xing4_0;
 mod youtu;
 mod zaya;
@@ -235,6 +242,7 @@ pub struct ModelKind {
 pub const MODELS: &[ModelKind] = &[
     afmoe::MODEL,
     aion_instruct::MODEL,
+    alice_ai::MODEL,
     apertus::MODEL,
     apertus1p5::MODEL,
     arcee::MODEL,
@@ -272,6 +280,7 @@ pub const MODELS: &[ModelKind] = &[
     gravity_moe::MODEL,
     hrm_text::MODEL,
     hunyuan_v1_dense::MODEL,
+    hunyuan_v1_moe::MODEL,
     hyperclovax::MODEL,
     inkling2_loop::MODEL,
     internlm3::MODEL,
@@ -280,6 +289,8 @@ pub const MODELS: &[ModelKind] = &[
     k2_horizon::MODEL,
     kanana2_tiny::MODEL,
     kimi_linear::MODEL,
+    kolibri1::MODEL,
+    kolibri1_1::MODEL,
     laguna::MODEL,
     lfm2::MODEL,
     lfm2_moe::MODEL,
@@ -299,6 +310,7 @@ pub const MODELS: &[ModelKind] = &[
     nanbeige::MODEL,
     nemotron_flash::MODEL,
     nemotron_h::MODEL,
+    nemotron_h_puzzle::MODEL,
     olala::MODEL,
     olmicro::MODEL,
     olmo2::MODEL,
@@ -306,6 +318,7 @@ pub const MODELS: &[ModelKind] = &[
     olmo_hybrid::MODEL,
     olmoe::MODEL,
     pangu_embedded::MODEL,
+    pangu_pro_moe::MODEL,
     param2moe::MODEL,
     parambharatgen::MODEL,
     phi3::MODEL,
@@ -327,6 +340,7 @@ pub const MODELS: &[ModelKind] = &[
     seed_oss::MODEL,
     smollm3::MODEL,
     spark2_5::MODEL,
+    trillion::MODEL,
     xing4_0::MODEL,
     youtu::MODEL,
     zaya::MODEL,
@@ -340,7 +354,11 @@ fn find(settings: &mut Settings) -> Result<&'static ModelKind> {
     if let Some(name) = class.as_ref().and_then(|c| c.strip_suffix("ForCausalLM")) {
         settings.default("model_type", name.to_lowercase());
     }
-    let name: String = settings.required("model_type")?;
+    let mut name: String = settings.required("model_type")?;
+    // Only one of Tencent's two files for this model has the name from Transformers.
+    if name == "hunyuan" && class.as_deref() == Some("HunYuanMoEV1ForCausalLM") {
+        name = "hunyuan_v1_moe".into();
+    }
     let find = |name: &str| MODELS.iter().find(|model| model.model_type == name);
     // Most with this end are a part of a larger model.
     let short = name.strip_suffix("_text").unwrap_or(&name);
