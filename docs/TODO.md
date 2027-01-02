@@ -1,19 +1,27 @@
 # TODO
 
 What is left to do. [Publishers](publishers/README.md) says for each model whether `llm` can run
-it: on 2027-01-01, 215 were compared with the original code, 26 have code but were not tried, because
-they have 70 billion parameters or more, and 117 have no code yet or are refused.
+it: on 2027-01-02, 223 were compared with the original code, 25 have code but were not compared, and
+110 have no code yet or are refused.
 
 ## Start here
 
-**Everything that fits on an A40** (48 GB) is done. Next are the larger models below, on two cards
-with 48 GB each: `Options::devices` spreads the layers over them.
+**Everything that fits on an A40** (48 GB) is done, and most of what fits on an A100 with 80 GB: on
+2027-01-02, Jamba 2 Mini, Flint 1 and 1.1, JoyAI Flash, Kimi Linear, Qwen4 35B, NemoChonk Nano and
+gpt-oss 120B gave the right scores. What they left open:
 
-Gemma 3n, Apertus 1.5, Inkling 2 Mini and Muse Glimmer also read pictures. They have no code for it.
+- [ ] Qwen4 describes our test pictures well, but its scores with pictures were not compared.
+      NemoChonk, Gemma 3n, Apertus 1.5, Inkling 2 Mini and Muse Glimmer also read pictures, and have
+      no code for it.
+- [ ] Jamba Mini 1.7 should work like Jamba 2 Mini, but needs a login.
+- [ ] Several answers at once with experts: on that A100, Qwen4 wrote 59 tokens/s for one chat, and
+      about 110 for 8 together. With gpt-oss 120B, it was 114 and about 210.
+
+Choosing keys is fast enough: with 30,000 tokens in the chat, Qwen4 still wrote 51 tokens/s.
 
 ### Not possible on an A40
 
-- **Too large:** TeleChat 2.5 35B, TeleChat 3 36B and Flint 40B only come in `BF16` and have no code.
+- **Too large:** TeleChat 2.5 35B and TeleChat 3 36B only come in `BF16` and have no code.
   HyperCLOVA X Think 32B is refused because of its settings for pictures. K2 MoVA 36B was compared
   with 22 layers, because all of them need more than 46 GB.
 - **Need a login:** Gemma 3 27B, VaultGemma 1B, Tri 21B, PLaMo 3 31B, PLaMo 2.1 8B and Param 1 7B.
@@ -27,13 +35,12 @@ Gemma 3n, Apertus 1.5, Inkling 2 Mini and Muse Glimmer also read pictures. They 
    and 35B, Qwen3.8 27B, Qwen3 30B and 32B, Qwen3-Coder 30B, Granite 4.1 and 4.2 30B, Granite 4.0 H
    Small and Nemotron 3 Nano 30B. Their smaller versions work. They are about 790 GB to download.
 2. **Models with code that need more than 48 GB,** on a GPU with about 140 GB: Qwen3-Next-80B,
-   Qwen3-Coder-Next, Qwen3.5-122B, gpt-oss-120b, and the larger ones of types that work.
-3. **Qwen4** (`qwen4_moe` and `qwen4_exp`), best before that session. New are sparse attention, where
-   a small index picks the keys (`indexer_*`), hyper-connections (`hc_*`), a table for short groups of
-   tokens (`ngram_*`, `ple_*`) and `sigmoid` gates (`output_gate_type`). The table has about 20 of the
-   57 billion values, and could stay in main memory. Then Qwen4-35B-A3B in FP8 might fit into 48 GB.
+   Qwen3-Coder-Next, Qwen3.5-122B, and the larger ones of types that work.
+3. **`qwen4_exp`,** which is close to `qwen4_moe`. Of that, the table for groups of tokens stays in
+   the files, so Qwen4-35B-A3B in FP8 might even fit into 48 GB.
 4. **`deepseek_v32` and `deepseek_v4`.** Too large for one GPU, so only the first layers can be
-   compared. New is an index that picks the keys, as in Qwen4.
+   compared. Their index picks the keys as in Qwen4 (`src/layers/chosen.rs`). GigaChat 4 could use the
+   same to read more than 2,048 tokens.
 5. **Mistral Small 4** (`mistral4`), and NVIDIA's NVFP4 weights with 4 bits.
 6. **Models that are only refused** [because of a setting](publishers/README.md#refused-because-of-a-setting),
    such as the larger Ling models.

@@ -39,6 +39,7 @@ mod exaone4;
 mod exaone4_5;
 mod falcon_h1;
 mod flex_olmo;
+mod flint;
 mod gemma3;
 mod gemma3n;
 mod gemma4;
@@ -58,8 +59,10 @@ mod hyperclovax;
 mod inkling2_loop;
 mod internlm3;
 mod jamba;
+mod joyai_llm_flash;
 mod k2_horizon;
 mod kanana2_tiny;
+mod kimi_linear;
 mod laguna;
 mod lfm2;
 mod lfm2_moe;
@@ -72,6 +75,7 @@ mod minicpm5_moe;
 mod minicpm_sala;
 mod ministral3;
 mod mistral;
+mod mistral_large5;
 mod mixtral;
 mod motif;
 mod muse_glimmer;
@@ -98,6 +102,7 @@ mod qwen3_5;
 mod qwen3_5_moe;
 mod qwen3_moe;
 mod qwen3_next;
+mod qwen4_moe;
 mod raon1_mini;
 mod raon1_nano;
 mod sage_ncp;
@@ -251,6 +256,7 @@ pub const MODELS: &[ModelKind] = &[
     exaone4_5::MODEL,
     falcon_h1::MODEL,
     flex_olmo::MODEL,
+    flint::MODEL,
     gemma3::MODEL,
     gemma3n::MODEL,
     gemma4::MODEL,
@@ -270,8 +276,10 @@ pub const MODELS: &[ModelKind] = &[
     inkling2_loop::MODEL,
     internlm3::MODEL,
     jamba::MODEL,
+    joyai_llm_flash::MODEL,
     k2_horizon::MODEL,
     kanana2_tiny::MODEL,
+    kimi_linear::MODEL,
     laguna::MODEL,
     lfm2::MODEL,
     lfm2_moe::MODEL,
@@ -284,6 +292,7 @@ pub const MODELS: &[ModelKind] = &[
     minicpm_sala::MODEL,
     ministral3::MODEL,
     mistral::MODEL,
+    mistral_large5::MODEL,
     mixtral::MODEL,
     motif::MODEL,
     muse_glimmer::MODEL,
@@ -310,6 +319,7 @@ pub const MODELS: &[ModelKind] = &[
     qwen3_5_moe::MODEL,
     qwen3_moe::MODEL,
     qwen3_next::MODEL,
+    qwen4_moe::MODEL,
     raon1_mini::MODEL,
     raon1_nano::MODEL,
     sage_ncp::MODEL,

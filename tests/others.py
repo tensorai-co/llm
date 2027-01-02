@@ -5,6 +5,7 @@
 
 The publishers of these models have their own code. Each function here does the same as that
 code, but only for whole texts, and one layer at a time. Needs the same as `reference.py`.
+`mistral_large5.py` is for one more model, whose files have other names.
 """
 
 import json

@@ -4,8 +4,8 @@ use crate::{
     Error, Result,
     config::{Settings, Sizes},
     layers::{
-        Activation, DeltaConfig, ExpertsConfig, Gates, LatentAttentionConfig, RouterConfig, Shares,
-        Total,
+        Activation, DeltaConfig, ExpertsConfig, Fading, Gates, LatentAttentionConfig, RouterConfig,
+        Shares, Total,
     },
 };
 
@@ -94,8 +94,9 @@ impl Config {
                 heads: linear.size("num_heads")?,
                 head_dim: linear.size("head_dim")?,
                 window: linear.size("conv_kernel_size")?,
-                fastest: fastest.unwrap_or(-5.0),
+                fading: Fading::Limited(fastest.unwrap_or(-5.0)),
                 between: Some(settings.optional("rda_decay_rank")?.unwrap_or(128)),
+                gates_between: None,
                 writes: true,
                 eps: sizes.norm.eps,
             },

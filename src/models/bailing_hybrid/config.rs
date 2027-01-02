@@ -4,7 +4,8 @@ use crate::{
     Result,
     config::{Settings, Sizes},
     layers::{
-        DeltaConfig, ExpertsConfig, Gates, LatentAttentionConfig, Rope, RouterConfig, Shares, Total,
+        DeltaConfig, ExpertsConfig, Fading, Gates, LatentAttentionConfig, Rope, RouterConfig,
+        Shares, Total,
     },
 };
 
@@ -31,8 +32,9 @@ impl Config {
             heads: sizes.heads,
             head_dim: sizes.head_dim,
             window: settings.size("short_conv_kernel_size")?,
-            fastest: settings.required("kda_lower_bound")?,
+            fading: Fading::Limited(settings.required("kda_lower_bound")?),
             between: None,
+            gates_between: None,
             writes: false,
             eps: sizes.norm.eps,
         };

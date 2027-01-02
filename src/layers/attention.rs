@@ -284,6 +284,29 @@ impl Attention {
         cache: &LayerCache,
         ahead: bool,
     ) -> nn::Result<Tensor> {
+        self.run(x, pages, cache, ahead, None)
+    }
+
+    /// The same as [`Mixer::forward`], where each position sees only some blocks of earlier ones.
+    /// See [`AttentionOptions::chosen`].
+    pub fn forward_chosen(
+        &self,
+        x: &Tensor,
+        pages: &Pages,
+        cache: &LayerCache,
+        chosen: Option<(Tensor, usize)>,
+    ) -> nn::Result<Tensor> {
+        self.run(x, pages, cache, false, chosen)
+    }
+
+    fn run(
+        &self,
+        x: &Tensor,
+        pages: &Pages,
+        cache: &LayerCache,
+        ahead: bool,
+        chosen: Option<(Tensor, usize)>,
+    ) -> nn::Result<Tensor> {
         let AttentionConfig {
             heads,
             key_heads,
@@ -394,6 +417,7 @@ impl Attention {
         options.window = self.config.window;
         options.scale = scale;
         options.sink = self.sinks.clone();
+        options.chosen = chosen;
         let mut y = attention(&q, keys, values, &options)?.transpose(1, 2)?;
         if let Some(gate) = gate {
             y = if let Some(bend) = self.config.open_gates {

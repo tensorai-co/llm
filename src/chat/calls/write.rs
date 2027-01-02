@@ -29,6 +29,8 @@ pub(crate) struct Writing {
     style: Style,
     /// `None` if the arguments are a JSON object
     values: Option<Values>,
+    /// `open` begins with the number of the call, such as `:0`.
+    has_number: bool,
 }
 
 /// Control tokens in a text are only one of them in the rules, and not their letters.
@@ -152,7 +154,22 @@ impl Writing {
                 Kind::Marks(mark) => Style::Marks(marks(mark)?),
             },
             values: values.transpose()?,
+            has_number: tools.style.named_ids,
         })
+    }
+
+    /// What is between the name and the arguments
+    fn open(&self, nodes: &mut Nodes) -> Id {
+        let Some(rest) = self.open.strip_prefix(b":0").filter(|_| self.has_number) else {
+            return with_ids(nodes, &self.open);
+        };
+        let digit = nodes.byte(&[(b'0', b'9')]);
+        let parts = [
+            nodes.text(b":"),
+            nodes.repeat(digit, 1, Some(4)),
+            nodes.text(rest),
+        ];
+        nodes.sequence(parts)
     }
 
     /// The rules for the arguments of a tool. If the schema cannot be checked, they are any
@@ -177,7 +194,7 @@ impl Writing {
         let mut choices = Vec::new();
         for tool in tools {
             let name = nodes.text(&tool.name);
-            let open = with_ids(nodes, &self.open);
+            let open = self.open(nodes);
             let arguments = self.arguments(nodes, tool)?;
             choices.push(nodes.sequence([name, open, arguments]));
         }

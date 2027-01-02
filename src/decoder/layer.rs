@@ -1,6 +1,6 @@
 //! What the layers of a model consist of.
 
-use nn::{LayerNorm, Linear, Pages, RmsNorm, Tensor, affine, glu, mul, rms_norm, silu};
+use nn::{DType, LayerNorm, Linear, Pages, RmsNorm, Tensor, affine, glu, mul, rms_norm, silu};
 
 use super::{LayerCache, Room, Step, Sum};
 use crate::{
@@ -33,6 +33,8 @@ pub(crate) enum AnyNorm {
     Layer(LayerNorm),
     Groups(GroupNorm),
     Gated(Box<GatedNorm>),
+    /// None at all
+    Nothing,
 }
 
 /// Its own result decides how much of each value to keep.
@@ -65,10 +67,8 @@ impl GroupNorm {
         let shape = x.shape().to_vec();
         let size = self.weight.len() / self.groups;
         let parts = x.reshape([x.len() / size, size])?;
-        mul(
-            &rms_norm(&parts, None, self.eps)?.reshape(shape)?,
-            &self.weight,
-        )
+        let y = rms_norm(&parts, None, self.eps)?.reshape(shape)?;
+        mul(&y.cast(DType::F32)?, &self.weight)?.cast(x.dtype())
     }
 }
 
@@ -79,6 +79,7 @@ impl AnyNorm {
             Self::Layer(norm) => norm.forward(x),
             Self::Groups(norm) => norm.forward(x),
             Self::Gated(norm) => norm.forward(x),
+            Self::Nothing => Ok(x.clone()),
         }
     }
 
@@ -86,7 +87,7 @@ impl AnyNorm {
     pub fn sum(&self, x: Sum) -> nn::Result<(Tensor, Tensor)> {
         match self {
             Self::Rms(norm) => x.normalized(norm),
-            Self::Layer(_) | Self::Groups(_) | Self::Gated(_) => {
+            Self::Layer(_) | Self::Groups(_) | Self::Gated(_) | Self::Nothing => {
                 let x = x.tensor()?;
                 let y = self.forward(&x)?;
                 Ok((x, y))
@@ -106,8 +107,14 @@ pub(crate) trait Layer: Send + Sync {
 
 /// Something that is made from the tokens once, for all layers.
 pub(crate) trait Extra: Send + Sync {
-    /// `x` is what the first layer gets. For parts of pictures, the token is 0.
+    /// `x` is what the first layer gets. For parts of pictures, the token is 0, unless it
+    /// [`sees_pictures`](Self::sees_pictures).
     fn forward(&self, tokens: &Tensor, x: &Tensor) -> nn::Result<Tensor>;
+
+    /// Whether it gets the tokens that stand for pictures, too
+    fn sees_pictures(&self) -> bool {
+        false
+    }
 }
 
 /// The part of a model that looks at pictures.

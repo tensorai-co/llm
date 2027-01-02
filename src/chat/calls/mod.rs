@@ -174,6 +174,22 @@ fn code_blocks(text: &str, _: &[Tool]) -> Option<Vec<Found>> {
     (!calls.is_empty()).then_some(calls)
 }
 
+/// The ID of each call has the name of the function, as in `functions.get_weather:0`.
+fn by_id(text: &str, _: &[Tool]) -> Option<Vec<Found>> {
+    let calls = text.split("<|tool_call_begin|>").skip(1).map(|call| {
+        let (id, rest) = call.split_once("<|tool_call_argument_begin|>")?;
+        let id = id.trim();
+        let id = id.strip_prefix("functions.").unwrap_or(id);
+        let arguments = rest.split("<|tool_call_end|>").next().unwrap_or(rest);
+        Some(Found {
+            name: id.rsplit_once(':').map_or(id, |(name, _)| name).to_owned(),
+            arguments: arguments.trim().to_owned(),
+        })
+    });
+    let calls: Vec<_> = calls.collect::<Option<_>>()?;
+    (!calls.is_empty()).then_some(calls)
+}
+
 /// All forms. What fits is found by trying, so the order does not matter for most of them.
 static FORMS: &[Form] = &[
     // Qwen3, Granite 4, Jamba and most others
@@ -342,6 +358,13 @@ static FORMS: &[Form] = &[
             let (name, rest) = text.split_once("\">")?;
             Some(vec![tags::read(name, rest, &PARAM_TAGS, tools)?])
         },
+    },
+    // Kimi
+    Form {
+        start: "<|tool_calls_section_begin|>",
+        end: "<|tool_calls_section_end|>",
+        kind: Kind::Json,
+        read: by_id,
     },
     // Kanana 1.5
     Form {
@@ -587,13 +610,18 @@ impl ToolUse {
     /// Lets the template write a chat with a call, and reads it back. `None` if the template
     /// leaves out the tools, the call or its result.
     pub fn find(template: &Template, tokenizer: &Tokenizer, format: &dyn Format) -> Option<Self> {
+        let plain = ToolStyle::default();
         let styles = [(false, false), (true, false), (true, true), (false, true)];
-        styles.into_iter().find_map(|(text_arguments, flat_tools)| {
-            let style = ToolStyle {
-                text_arguments,
-                flat_tools,
-                one_by_one: false,
-            };
+        let styles = styles.map(|(text_arguments, flat_tools)| ToolStyle {
+            text_arguments,
+            flat_tools,
+            ..plain
+        });
+        let named = ToolStyle {
+            named_ids: true,
+            ..plain
+        };
+        styles.into_iter().chain([named]).find_map(|style| {
             let (form, end) = try_out(template, tokenizer, format, style, 1)?;
             // Some templates only write the first call of a message.
             let one_by_one = try_out(template, tokenizer, format, style, 2).is_none();
@@ -778,6 +806,15 @@ mod tests {
                 "[TOOL_CALLS]",
                 "[TOOL_CALLS]a[ARGS]{}[/THINK][TOOL_CALLS]b[ARGS]{}",
                 "",
+                vec![call("a"), call("b")],
+            ),
+            // Kimi
+            (
+                "<|tool_calls_section_begin|>",
+                "Hm.<|tool_calls_section_begin|><|tool_call_begin|>functions.a:0\
+                 <|tool_call_argument_begin|>{}<|tool_call_end|><|tool_call_begin|>functions.b:12\
+                 <|tool_call_argument_begin|> {} <|tool_call_end|><|tool_calls_section_end|>",
+                "Hm.",
                 vec![call("a"), call("b")],
             ),
             (

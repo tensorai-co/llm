@@ -389,6 +389,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | EXAONE Deep | `exaone` |
 | Falcon H1 | `falcon_h1` |
 | FlexOlmo | `flex_olmo` |
+| Flint, with experts | `flint` |
 | Gemma 3 | `gemma3` |
 | Gemma 3n | `gemma3n` |
 | Gemma 4 12B | `gemma4_unified` |
@@ -403,10 +404,12 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Hunyuan, without experts, also in FP8 | `hunyuan_v1_dense` |
 | HyperCLOVA X Think | `hyperclovax` |
 | InternLM3 | `internlm3` |
-| Jamba 2 and Jamba Reasoning, without experts | `jamba` |
+| Jamba 2 and Jamba Reasoning, with and without experts, also in FP8 | `jamba` |
+| JoyAI Flash, with experts, also in FP8 | `joyai_llm_flash` |
 | K2 Horizon, also in FP8 | `k2_horizon` |
 | Kanana 1.5 with experts | `mixtral` |
 | Kanana 2 1.3B | `kanana2_tiny` |
+| Kimi Linear, with experts | `kimi_linear` |
 | LFM2 and LFM2.5 | `lfm2` |
 | The same with experts, also in FP8 | `lfm2_moe` |
 | LFM3 | `lfm3` |
@@ -424,6 +427,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | Nanbeige 4.2 and 4.3, also in FP8 | `nanbeige` |
 | Nemotron 3 and Nemotron Nano 2, also in FP8 | `nemotron_h` |
 | Nemotron Labs Dory | `dory` |
+| NemoChonk, with experts in MXFP4 | `mistral_large5` |
 | OLMicro | `olmicro` |
 | OLMo 2 | `olmo2` |
 | Olmo 3 | `olmo3` |
@@ -438,6 +442,7 @@ keep a state of fixed size for each sequence, which cannot be shared.
 | PLaMo 3 | `plamo3` |
 | Qwen3 with experts, also in FP8 | `qwen3_moe` |
 | Qwen3, also in FP8 | `qwen3` |
+| Qwen4, with experts, also in FP8 | `qwen4_moe` |
 | Qwen3-Next and Qwen3-Coder-Next, also in FP8 | `qwen3_next` |
 | Qwen3.5, Qwen3.6 and Qwen3.8, also in FP8 | `qwen3_5` |
 | The same with experts | `qwen3_5_moe` |

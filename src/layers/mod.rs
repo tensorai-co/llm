@@ -2,6 +2,7 @@
 //! that model's folder.
 
 mod attention;
+mod chosen;
 mod delta_attention;
 mod encoder;
 mod experts;
@@ -20,7 +21,8 @@ mod state_space_each;
 mod turn;
 
 pub(crate) use attention::{Attention, AttentionConfig, Gates, ValueExpertsConfig};
-pub(crate) use delta_attention::{DeltaAttention, DeltaConfig};
+pub(crate) use chosen::{Chooser, list};
+pub(crate) use delta_attention::{DeltaAttention, DeltaConfig, Fading};
 pub(crate) use encoder::{EncoderLayer, PatchInput, PatchPositions, Windows};
 pub(crate) use experts::{Experts, ExpertsConfig, Shares, separate};
 pub(crate) use gated::{Activation, Gated};
@@ -29,7 +31,7 @@ pub(crate) use latent_attention::{LatentAttention, LatentAttentionConfig};
 pub(crate) use lightning::{Lightning, LightningConfig};
 pub(crate) use mixture::{TwoLayers, mixture, share_out};
 pub(crate) use pair::Pair;
-pub(crate) use plain::{Between, Plain, squares};
+pub(crate) use plain::{Between, Plain, limited_squares, squares};
 pub(crate) use rope::Rope;
 pub(crate) use router::{Router, RouterConfig, Total};
 pub(crate) use side_by_side::SideBySide;

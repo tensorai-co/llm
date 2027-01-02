@@ -194,6 +194,11 @@ impl Rope {
         is_plain.then_some(self.frequencies(positions))
     }
 
+    /// Whether it can turn by positions in three directions.
+    pub fn is_spatial(&self) -> bool {
+        self.spatial.is_some()
+    }
+
     /// Those for positions in one direction, or in three.
     fn frequencies(&self, positions: &Tensor) -> &Tensor {
         let spatial = self.spatial.as_ref();

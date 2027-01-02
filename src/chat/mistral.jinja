@@ -1,0 +1,46 @@
+{#- NemoChonk has its chat format only in Mistral's Python library. This writes the same texts. -#}
+{%- macro text(content) -%}
+    {%- if content is string -%}
+        {{- content -}}
+    {%- else -%}
+        {%- for part in content or [] -%}
+            {{- '[IMG]' if part.type == 'image' else part.text -}}
+        {%- endfor -%}
+    {%- endif -%}
+{%- endmacro -%}
+{%- set effort = reasoning_effort | default('high', true) -%}
+{%- if effort not in ['low', 'high', 'max'] -%}
+    {{- raise_exception('the reasoning effort ' ~ effort ~ ' is not low, high or max') -}}
+{%- endif -%}
+{%- set state = namespace(role='', has_user=false) -%}
+{{- '<s>' -}}
+{%- for message in messages -%}
+    {%- set next = messages[loop.index0 + 1].role if not loop.last else '' -%}
+    {%- if message.role == 'system' -%}
+        {{- '[SYSTEM_PROMPT]' ~ text(message.content) ~ '[/SYSTEM_PROMPT]' -}}
+    {%- elif message.role == 'user' -%}
+        {%- if not state.has_user -%}
+            {%- if tools -%}
+                {{- '[AVAILABLE_TOOLS]' ~ tools | tojson ~ '[/AVAILABLE_TOOLS]' -}}
+            {%- endif -%}
+            {{- '[MODEL_SETTINGS]{"reasoning_effort": "' ~ effort ~ '"}[/MODEL_SETTINGS]' -}}
+            {%- set state.has_user = true -%}
+        {%- endif -%}
+        {{- '\n\n' if state.role == 'user' else '[INST]' -}}
+        {{- text(message.content) -}}
+        {{- '[/INST]' if next != 'user' -}}
+    {%- elif message.role == 'assistant' -%}
+        {%- if message.reasoning_content -%}
+            {{- '[THINK]' ~ message.reasoning_content ~ '[/THINK]' -}}
+        {%- endif -%}
+        {{- text(message.content) -}}
+        {%- for call in message.tool_calls or [] -%}
+            {{- '[TOOL_CALLS]' ~ call.function.name ~ '[ARGS]' -}}
+            {{- call.function.arguments | tojson -}}
+        {%- endfor -%}
+        {{- '</s>' -}}
+    {%- elif message.role == 'tool' -%}
+        {{- '[TOOL_RESULTS]' ~ text(message.content) ~ '[/TOOL_RESULTS]' -}}
+    {%- endif -%}
+    {%- set state.role = message.role -%}
+{%- endfor -%}

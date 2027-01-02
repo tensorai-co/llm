@@ -23,6 +23,6 @@ models:
     experts: 128
     layers: [full_attention, sliding_attention]
     capabilities: [tools, reasoning]
-    support: untested
+    support: compared
     versions:
       mxfp4: https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a

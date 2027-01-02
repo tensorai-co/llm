@@ -10,6 +10,16 @@ use crate::{
     weights::Weights,
 };
 
+/// How much is left of a value after one position.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Fading {
+    /// At least a part of it. This is the logarithm of what is left if it fades as fast as
+    /// possible.
+    Limited(f32),
+    /// Any part of it. How fast each head fades can only make that faster or slower.
+    Open,
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct DeltaConfig {
     pub hidden: usize,
@@ -17,10 +27,11 @@ pub(crate) struct DeltaConfig {
     pub head_dim: usize,
     /// How many positions the convolution sees
     pub window: usize,
-    /// The logarithm of what is left of a value that fades as fast as possible
-    pub fastest: f32,
+    pub fading: Fading,
     /// If how fast each value fades comes from two layers: how many values are between them
     pub between: Option<usize>,
+    /// The same for how much each value of the result counts
+    pub gates_between: Option<usize>,
     /// Whether each head has a second number, for how much of a new value it writes. Without
     /// it, that is as much as it forgets of the old one.
     pub writes: bool,
@@ -39,6 +50,8 @@ pub(crate) struct DeltaAttention {
     learning: Option<Linear>,
     /// The second layer for how fast each value fades
     fading: Option<Linear>,
+    /// The second layer for the gates
+    gates: Option<Linear>,
     /// `[window, channels]`, for queries, keys and values
     mixing: Tensor,
     /// Added to how fast each value fades
@@ -66,16 +79,24 @@ impl DeltaAttention {
             Some(between) => layer("f_a", between),
             None => layer("f", all),
         };
+        let gate = match config.gates_between {
+            Some(between) => layer("g_a", between),
+            None => layer("g", all),
+        };
         let mut input = vec![
             layer("q", all),
             layer("k", all),
             layer("v", all),
-            layer("g", all),
+            gate,
             fade,
             layer("b", heads),
         ];
         input.extend(config.writes.then(|| layer("w", heads)));
-        let fading = |between| weights.linear(&name("f_b_proj"), all, between, false);
+        let second = |part, between| weights.linear(&name(part), all, between, false);
+        let fading = config.between.map(|between| second("f_b_proj", between));
+        let gates = config
+            .gates_between
+            .map(|between| second("g_b_proj", between));
         // FP8 files have plain values only for the last one.
         let (input, learning) = if weights.can_join(&input) {
             (weights.joined(&input, hidden, false)?, None)
@@ -87,7 +108,14 @@ impl DeltaAttention {
         // Small changes add up from step to step, so these are exact.
         let exact = |part, count| weights.tensor_as(&name(part), &[count], DType::F32);
         let bias = exact("dt_bias", all)?.reshape([1, heads, head_dim])?;
-        let scale = exact("A_log", heads)?;
+        // Kimi Linear has more dimensions here, which are all 1.
+        let scale = match config.fading {
+            Fading::Limited(_) => exact("A_log", heads)?,
+            Fading::Open => {
+                let shape = [1, 1, heads, 1];
+                weights.tensor_as(&name("A_log"), &shape, DType::F32)?
+            }
+        };
         // GGUF files have the scale itself.
         let scale = if weights.is_gguf() {
             scale
@@ -99,7 +127,8 @@ impl DeltaAttention {
         Ok(Self {
             input,
             learning,
-            fading: config.between.map(fading).transpose()?,
+            fading: fading.transpose()?,
+            gates: gates.transpose()?,
             mixing: weights.convolution(&mixing, config.window)?,
             bias,
             scale,
@@ -129,17 +158,29 @@ impl Mixer for DeltaAttention {
         let qkv = causal_conv1d_silu(&qkv, &self.mixing, recent, pages)?;
         let (q, k, v) = (by_head(&qkv, 0)?, by_head(&qkv, 1)?, by_head(&qkv, 2)?);
 
-        let (fade, rest) = match &self.fading {
-            Some(layer) => {
-                let end = 4 * all + self.config.between.unwrap_or_default();
-                (layer.forward(&parts.slice(1, 4 * all..end)?)?, end)
-            }
-            None => (parts.slice(1, 4 * all..5 * all)?, 5 * all),
+        // What starts here, and a second layer for it, if there is one
+        let from = |start: usize, between: Option<usize>, second: &Option<Linear>| {
+            let end = start + between.unwrap_or(all);
+            let part = parts.slice(1, start..end)?;
+            let part = match second {
+                Some(layer) => layer.forward(&part)?,
+                None => part,
+            };
+            Ok::<_, nn::Error>((part.reshape([length, heads, head_dim])?, end))
         };
-        let fade = fade.reshape([length, heads, head_dim])?.cast(DType::F32)?;
-        let fade = add(&fade, &self.bias)?;
-        let fade = sigmoid(&mul(&fade, &self.scale)?)?;
-        let keep = exp(&affine(&fade, self.config.fastest, 0.0)?)?;
+        let (gates, rest) = from(3 * all, self.config.gates_between, &self.gates)?;
+        let (fade, rest) = from(rest, self.config.between, &self.fading)?;
+        let fade = add(&fade.cast(DType::F32)?, &self.bias)?;
+        let keep = match self.config.fading {
+            Fading::Limited(fastest) => {
+                let fade = sigmoid(&mul(&fade, &self.scale)?)?;
+                exp(&affine(&fade, fastest, 0.0)?)?
+            }
+            Fading::Open => {
+                let fade = mul(&softplus(&fade)?, &self.scale)?;
+                exp(&affine(&fade, -1.0, 0.0)?)?
+            }
+        };
         let learn = match &self.learning {
             Some(learning) => learning.forward(x)?,
             None => parts.slice(1, rest..rest + heads)?,
@@ -159,7 +200,7 @@ impl Mixer for DeltaAttention {
         let learn = sigmoid(&learn)?;
 
         let y = gated_delta(&q, &k, &v, &keep, &learn, tables, pages)?;
-        let y = glu(&self.norm.forward(&y)?, &by_head(&parts, 3)?)?;
+        let y = glu(&self.norm.forward(&y)?, &gates)?;
         self.output.forward(&y.reshape([length, all])?)
     }
 

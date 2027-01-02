@@ -5,19 +5,24 @@ checked: 2026-12-30
 models:
   - name: nemochonk-nano-preview:95b
     added: 2026-12-16
+    type: mistral_large5
     context: 1048576
     experts: 512
     input_modalities: [text, image]
-    support: planned
+    capabilities: [tools, reasoning]
+    support: compared
     versions:
       mxfp4: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0559a4da5683056bcc5547f0a2a18
 
   - name: nemochonk-flash-preview:422b
     added: 2026-12-16
+    type: mistral_large5
     context: 1048576
     experts: 512
     input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     support: planned
+    unknown_settings: [lower_bound]
     versions:
       mxfp4: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/tree/5941d164b2d55751022d52304750b9878eafac29
 

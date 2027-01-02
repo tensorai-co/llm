@@ -11,6 +11,7 @@ models:
     experts: 896
     input_modalities: [text, image]
     support: planned
+    unknown_settings: [activation_situ_beta, attn_res_block_size, dsa_config, gate_lower_bound, hidden_act, latent_moe_use_norm, mla_use_output_gate, routed_expert_hidden_size]
     versions:
       mxfp4: https://huggingface.co/moonshotai/Kimi-K3.1-Pro/tree/c51ef0766d2cef8b78c972f97710245f9866c939
 
@@ -22,6 +23,7 @@ models:
     experts: 896
     input_modalities: [text, image]
     support: planned
+    unknown_settings: [activation_situ_beta, attn_res_block_size, gate_lower_bound, hidden_act, latent_moe_use_norm, mla_use_output_gate, routed_expert_hidden_size]
     versions:
       mxfp4: https://huggingface.co/moonshotai/Kimi-K3/tree/0352df43ab9ad7b90c37b473adbcdda2d4a7a66b
 
@@ -68,7 +70,7 @@ models:
     context: 1048576
     experts: 256
     capabilities: [tools]
-    support: planned
+    support: compared
     versions:
       bf16: https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/tree/e1df551a447157d4658b573f9a695d57658590e9
 

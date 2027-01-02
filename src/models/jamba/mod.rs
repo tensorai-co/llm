@@ -1,4 +1,5 @@
-//! Jamba from AI21, where most layers are state space models as in the first Mamba.
+//! Jamba from AI21, where most layers are state space models as in the first Mamba. The larger
+//! models also have experts in some layers.
 
 mod config;
 
@@ -8,8 +9,8 @@ use crate::{
     Decoder, Result,
     chat::think,
     config::Settings,
-    decoder::Mixer,
-    layers::{Attention, AttentionConfig, Gated, StateSpaceEach},
+    decoder::{FeedForward, Mixer},
+    layers::{Attention, AttentionConfig, Experts, Gated, StateSpaceEach},
     weights::{Names, Weights},
 };
 
@@ -30,6 +31,7 @@ const PARTS: &[(&str, &str)] = &[
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "jamba",
     compared: &[
+        "https://huggingface.co/ai21labs/AI21-Jamba2-Mini-FP8/tree/df29783883ef31ab1b23aa541919e643834b7a4a",
         "https://huggingface.co/ai21labs/AI21-Jamba2-3B/tree/525c6c8e1d9f5bddedfbdc1dbb0ade2df84230c9",
         "https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B/tree/7524370414253301341370beba35e3d549cbf5f3",
     ],
@@ -49,6 +51,7 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     weights.rename(&[
         ("model.norm.", "model.final_layernorm."),
         (".post_attention_layernorm.", ".pre_ff_layernorm."),
+        (".mlp.gate.", ".feed_forward.router."),
         (".mlp.", ".feed_forward."),
     ]);
     Decoder::build(sizes, weights, |index, name| {
@@ -62,7 +65,10 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
             Box::new(StateSpaceEach::open(weights, &name, state_space)?)
         };
         let name = format!("{name}.mlp");
-        let feed_forward = Gated::open(weights, &name, sizes.hidden, config.inner)?;
-        Ok((mixer, Box::new(feed_forward)))
+        let feed_forward: Box<dyn FeedForward> = match config.experts(index) {
+            Some(experts) => Box::new(Experts::open(weights, &name, experts)?),
+            None => Box::new(Gated::open(weights, &name, sizes.hidden, config.inner)?),
+        };
+        Ok((mixer, feed_forward))
     })
 }

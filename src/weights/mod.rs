@@ -1,11 +1,14 @@
 mod blocks;
+mod four_bits;
 mod gguf;
+mod table;
 
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
     ops::Range,
     path::Path,
+    sync::Arc,
 };
 
 use nn::{
@@ -20,11 +23,15 @@ use crate::{
     decoder::{AnyNorm, GatedNorm, GroupNorm, PLENTY, place},
 };
 
-pub(crate) use self::gguf::{Names, PictureNames};
+pub(crate) use self::{
+    four_bits::{BLOCK, four_bits},
+    gguf::{Names, PictureNames},
+    table::Table,
+};
 
 enum Files {
-    Safetensors(Checkpoint),
-    Gguf(gguf::File),
+    Safetensors(Arc<Checkpoint>),
+    Gguf(Box<gguf::File>),
 }
 
 /// The weights of a model, copied to the device one by one.
@@ -42,6 +49,10 @@ pub(crate) struct Weights<'a> {
     renamed: RefCell<Vec<(&'static str, &'static str)>>,
     /// See [`multiply_rows`](Self::multiply_rows)
     factors: RefCell<BTreeMap<String, Vec<f32>>>,
+    /// See [`leave_in_files`](Self::leave_in_files)
+    left: Cell<Option<&'static str>>,
+    /// See [`number_layers`](Self::number_layers)
+    numbers: RefCell<Vec<usize>>,
 }
 
 impl<'a> Weights<'a> {
@@ -58,7 +69,7 @@ impl<'a> Weights<'a> {
         let unused = names.filter(|name| !is_for_cache(name)).map(str::to_owned);
         let unused = unused.collect();
         Ok(Self {
-            files: Files::Safetensors(files),
+            files: Files::Safetensors(files.into()),
             devices,
             current: Cell::new(0),
             dtype,
@@ -66,6 +77,8 @@ impl<'a> Weights<'a> {
             unused: RefCell::new(unused),
             renamed: RefCell::default(),
             factors: RefCell::default(),
+            left: Cell::default(),
+            numbers: RefCell::default(),
         })
     }
 
@@ -97,13 +110,15 @@ impl<'a> Weights<'a> {
     fn from_gguf(file: gguf::File, dtype: DType, devices: &'a [Device]) -> Self {
         Self {
             unused: RefCell::new(file.names()),
-            files: Files::Gguf(file),
+            files: Files::Gguf(file.into()),
             devices,
             current: Cell::new(0),
             dtype,
             compact: None,
             renamed: RefCell::default(),
             factors: RefCell::default(),
+            left: Cell::default(),
+            numbers: RefCell::default(),
         }
     }
 
@@ -130,6 +145,17 @@ impl<'a> Weights<'a> {
     /// Everything after this goes to the device with this number.
     pub fn go_to(&self, device: usize) {
         self.current.set(device);
+    }
+
+    /// Weights with this in their name never go to a device. See [`table`](Self::table).
+    pub fn leave_in_files(&self, part: &'static str) {
+        self.left.set(Some(part));
+    }
+
+    /// For files that count the layers in another way: which layer has the weights of each number
+    /// there.
+    pub fn number_layers(&self, numbers: Vec<usize>) {
+        *self.numbers.borrow_mut() = numbers;
     }
 
     /// Chooses a device for each of `count` layers, by the sizes of their weights. Those in
@@ -172,6 +198,9 @@ impl<'a> Weights<'a> {
         let start = renamed.iter().fold("model.layers.0.".to_owned(), rename);
         let start = start.strip_suffix("0.").unwrap_or("model.layers.");
         for name in self.unused.borrow().iter() {
+            if self.left.get().is_some_and(|part| name.contains(part)) {
+                continue;
+            }
             let bytes = self.bytes_of(name);
             // Larger models have the part for text inside of something else.
             let mut number = None;
@@ -181,6 +210,8 @@ impl<'a> Weights<'a> {
                     rest.split('.').next()?.parse::<usize>().ok()
                 });
             }
+            let numbers = self.numbers.borrow();
+            let number = number.map(|number| numbers.get(number).copied().unwrap_or(number));
             match number.map(|number| sizes.get_mut(number)) {
                 Some(Some(size)) => *size += bytes,
                 // Later ones only guess several tokens at once, and nothing reads them.
@@ -357,9 +388,18 @@ impl<'a> Weights<'a> {
 
     /// A weight of one-byte integers.
     pub fn bytes(&self, name: &str, shape: &[usize]) -> Result<Vec<u8>> {
-        match self.read(&[(name.to_owned(), shape.to_vec())])? {
+        self.all_bytes(&[name.to_owned()], shape)
+    }
+
+    /// The same for several weights of the same shape, one after the other.
+    pub fn all_bytes(&self, names: &[String], shape: &[usize]) -> Result<Vec<u8>> {
+        let weights: Vec<_> = names
+            .iter()
+            .map(|name| (name.clone(), shape.to_vec()))
+            .collect();
+        match self.read(&weights)? {
             (bytes, Dtype::U8) => Ok(bytes),
-            (_, dtype) => Err(unsupported(name, dtype)),
+            (_, dtype) => Err(unsupported(&names[0], dtype)),
         }
     }
 
@@ -744,7 +784,11 @@ impl<'a> Weights<'a> {
     pub fn norm(&self, name: &str, size: usize, norm: Norm) -> Result<AnyNorm> {
         if norm.groups > 1 {
             return Ok(AnyNorm::Groups(GroupNorm {
-                weight: self.tensor(&format!("{name}.weight"), &[size])?,
+                weight: affine(
+                    &self.tensor_as(&format!("{name}.weight"), &[size], DType::F32)?,
+                    1.0,
+                    norm.offset,
+                )?,
                 groups: norm.groups,
                 eps: norm.eps,
             }));
@@ -831,6 +875,11 @@ impl<'a> Weights<'a> {
     pub fn ignore_parts(&self, starts: &[&str]) {
         let is_ignored = |name: &String| starts.iter().any(|start| name.starts_with(start));
         self.unused.borrow_mut().retain(|name| !is_ignored(name));
+    }
+
+    /// The same for weights of every layer, by the last part of their names.
+    pub fn ignore_ends(&self, end: &str) {
+        self.unused.borrow_mut().retain(|name| !name.ends_with(end));
     }
 
     /// Fails if there is a weight that nothing has asked for.

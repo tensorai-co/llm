@@ -10,8 +10,7 @@ models:
     context: 262144
     experts: 16
     capabilities: [tools]
-    support: planned
-    unknown_settings: [num_experts]
+    support: compared
     versions:
       bf16: https://huggingface.co/ai21labs/AI21-Jamba2-Mini/tree/24cbbd23e3df170f254aa601d907cdf416ffd344
       fp8: https://huggingface.co/ai21labs/AI21-Jamba2-Mini-FP8/tree/df29783883ef31ab1b23aa541919e643834b7a4a

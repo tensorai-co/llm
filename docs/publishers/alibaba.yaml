@@ -11,7 +11,8 @@ models:
     experts: 256
     layers: [full_attention, linear_attention]
     input_modalities: [text, image, video]
-    support: planned
+    capabilities: [tools, reasoning]
+    support: compared
     versions:
       bf16: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
       fp8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/96ea0a8503cae69ab63ba4710bce595e50d2998e

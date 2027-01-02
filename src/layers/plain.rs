@@ -1,4 +1,4 @@
-use nn::{Linear, Tensor, gelu_tanh, mul, relu, xielu};
+use nn::{DType, Linear, Tensor, affine, gelu_tanh, mul, relu, tanh, xielu};
 
 use crate::{Result, decoder::FeedForward, weights::Weights};
 
@@ -7,6 +7,8 @@ use crate::{Result, decoder::FeedForward, weights::Weights};
 pub(crate) enum Between {
     /// See [`squares`]
     Squares,
+    /// See [`limited_squares`], with the limit before they are squared
+    LimitedSquares(f32),
     /// [`nn::gelu_tanh`]
     GeluTanh,
     /// [`nn::xielu`] with its two numbers
@@ -42,6 +44,7 @@ impl FeedForward for Plain {
         let x = self.up.forward(x)?;
         self.down.forward(&match self.between {
             Between::Squares => squares(&x)?,
+            Between::LimitedSquares(limit) => limited_squares(&x, limit)?,
             Between::GeluTanh => gelu_tanh(&x)?,
             Between::Xielu(positive, negative) => xielu(&x, positive, negative)?,
         })
@@ -52,4 +55,11 @@ impl FeedForward for Plain {
 pub(crate) fn squares(x: &Tensor) -> nn::Result<Tensor> {
     let x = relu(x)?;
     mul(&x, &x)
+}
+
+/// The same as [`squares`], for values that come close to a limit, but do not go beyond.
+pub(crate) fn limited_squares(x: &Tensor, limit: f32) -> nn::Result<Tensor> {
+    // `BF16` has too few digits for the steps between.
+    let y = affine(&x.cast(DType::F32)?, 1.0 / limit, 0.0)?;
+    squares(&affine(&tanh(&y)?, limit, 0.0)?)?.cast(x.dtype())
 }

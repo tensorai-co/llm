@@ -46,7 +46,7 @@ NOT_YET = {
               "smollm3:*", "yandexgpt5-lite:*"],
     # They work with text so far.
     "image": ["gemma3n:*", "apertus-v1.5:*", "inkling2-mini:*", "muse-glimmer:*",
-              "muse-glimmer1.5:*"],
+              "muse-glimmer1.5:*", "nemochonk*:*"],
 }
 READS = ["text", "image"]
 # These work with every model, because the engine does them.
@@ -87,14 +87,16 @@ def describe(version, address, sees):
         return facts
     name, commit = re.fullmatch(ORIGINAL, address).groups()
     files = sizes(name, commit)
-    weights = {"model.safetensors"}
+    # Mistral's own format has other names.
+    start = "consolidated" if "params.json" in files and "config.json" not in files else "model"
+    weights = {f"{start}.safetensors"}
     if not weights <= files.keys():
-        index = get(f"/{name}/resolve/{commit}/model.safetensors.index.json")
+        index = get(f"/{name}/resolve/{commit}/{start}.safetensors.index.json")
         weights = set(index["weight_map"].values())
     download = sum(files[file] for file in weights)
     # `llm` calculates in BF16, so weights in F32 need half of their size.
     page = get(f"/api/models/{name}/revision/{commit}")
-    halved = 2 * page["safetensors"]["parameters"].get("F32", 0)
+    halved = 2 * page.get("safetensors", {"parameters": {}})["parameters"].get("F32", 0)
     return {"download": download, "memory": download - halved}
 
 
@@ -152,7 +154,9 @@ def is_instruct(model):
     original, commit = re.fullmatch(ORIGINAL, page).groups()
     if "base" in re.split("[-:]", name):
         return False
-    if any(Path(file).name.startswith("chat_template") for file in sizes(original, commit)):
+    files = sizes(original, commit)
+    # Mistral's own format has no template.
+    if any(Path(file).name.startswith("chat_template") or file == "tekken.json" for file in files):
         return True
     return "chat_template" in get(f"/{original}/resolve/{commit}/tokenizer_config.json")
 

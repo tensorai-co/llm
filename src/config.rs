@@ -118,10 +118,19 @@ pub(crate) struct Settings(Map<String, Value>);
 
 impl Settings {
     pub fn open(folder: &Path) -> Result<Self> {
-        let path = folder.join("config.json");
+        let (mut path, mistral) = (folder.join("config.json"), folder.join("params.json"));
+        // Most models from Mistral have both. Some have only the second one, which does not say
+        // what kind of model it is.
+        let is_usual = path.exists() || !mistral.exists();
+        if !is_usual {
+            path = mistral;
+        }
         let text = std::fs::read(&path).map_err(|source| Error::Io { path, source })?;
         let mut values: Map<String, Value> =
             serde_json::from_slice(&text).map_err(|error| Error::Config(error.to_string()))?;
+        if !is_usual {
+            values.insert("model_type".into(), "mistral_large5".into());
+        }
         if !values.contains_key(QUANTIZATION)
             && let Some(group) = quantization(folder)?
         {
@@ -355,7 +364,8 @@ impl Settings {
             group.only("weight_per_tensor", false)?;
             group.only("act_per_tensor", false)?;
             group.only("dequantize", false)?;
-            group.ignore(&["activation_scheme"]);
+            // Tables that are in FP8 as well
+            group.ignore(&["activation_scheme", "modules_to_convert"]);
             match group.optional("weight_block_size")? {
                 Some(block) => Compact::Block(block),
                 None => Compact::Matrix,
@@ -554,6 +564,8 @@ pub(crate) struct Sizes {
     pub key_heads: usize,
     pub head_dim: usize,
     pub norm: Norm,
+    /// Whether there is one after the last layer
+    pub has_last_norm: bool,
     /// Whether the embedding is also the head
     pub tied: bool,
     /// Whether each column of the head is made one long
@@ -597,6 +609,7 @@ impl Sizes {
             key_heads,
             head_dim,
             norm: Norm::rms(settings.required("rms_norm_eps")?),
+            has_last_norm: true,
             tied: settings.optional("tie_word_embeddings")?.unwrap_or(false),
             even_head: false,
             even_rows: false,

@@ -185,7 +185,10 @@ impl Decoder {
             let has_bias = weights.has("lm_head.bias");
             weights.linear("lm_head", vocabulary, hidden, has_bias)?
         };
-        let norm = weights.norm("model.norm", sizes.hidden, sizes.norm)?;
+        let norm = match sizes.has_last_norm {
+            true => weights.norm("model.norm", sizes.hidden, sizes.norm)?,
+            false => AnyNorm::Nothing,
+        };
         // All that comes before is there already, so its memory is not free anymore.
         let mut places = weights.spread(sizes.layers, sizes.together.as_ref())?;
         let mut layers = Vec::with_capacity(sizes.layers);
@@ -382,7 +385,8 @@ impl Decoder {
         let mut tokens = tokens.clone();
         if let Some(Seen { rows, vectors }) = seen {
             x.index_copy(0, rows, &vectors.cast(x.dtype())?)?;
-            if self.extra.is_some() {
+            let extra = self.extra.as_ref();
+            if extra.is_some_and(|extra| !extra.sees_pictures()) {
                 let empty = Tensor::zeros(tokens.shape(), tokens.dtype(), self.device())?;
                 empty.copy_from(&tokens)?;
                 let zeros = Tensor::zeros(rows.shape(), tokens.dtype(), self.device())?;

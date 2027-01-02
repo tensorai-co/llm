@@ -29,6 +29,10 @@ pub(crate) struct Template {
 
 const NAME: &str = "chat";
 
+/// For models that have none
+const QWEN4: &str = include_str!("qwen4.jinja");
+const MISTRAL: &str = include_str!("mistral.jinja");
+
 /// What a template turns into text
 pub(crate) struct Prompt<'a> {
     pub messages: &'a [Message],
@@ -46,6 +50,9 @@ pub(crate) struct ToolStyle {
     pub flat_tools: bool,
     /// Only one call in each message
     pub one_by_one: bool,
+    /// The template leaves out the name of the function, so the ID has to say it, such as
+    /// `functions.get_weather:0`
+    pub named_ids: bool,
 }
 
 impl Template {
@@ -61,8 +68,13 @@ impl Template {
                 None => source(&read_json(folder, "chat_template.json")?["chat_template"]),
             },
         };
-        let Some(source) = source else {
-            return Ok(None);
+        let has = |name: &str| folder.join(name).exists();
+        let source = match source {
+            Some(source) => source,
+            None if config["tokenizer_class"] == "Qwen4Tokenizer" => QWEN4.into(),
+            // Older models from Mistral with other formats also have a `config.json`.
+            None if has("params.json") && !has("config.json") => MISTRAL.into(),
+            None => return Ok(None),
         };
         let mut tokens = named(&config);
         if tokens.is_empty() {
@@ -108,7 +120,10 @@ impl Template {
     /// The prompt for the next answer. Nothing in the messages can become a control
     /// token.
     pub fn render(&self, prompt: &Prompt, tokenizer: &Tokenizer) -> Result<String> {
-        let messages = one_by_one(prompt.messages, prompt.style.one_by_one);
+        let mut messages = one_by_one(prompt.messages, prompt.style.one_by_one);
+        if prompt.style.named_ids {
+            messages = with_named_ids(&messages).into();
+        }
         self.fill(prompt, &messages, tokenizer).or_else(|error| {
             // Some templates refuse earlier answers without their reasoning. Many programs
             // do not send it, so it is empty then.
@@ -190,6 +205,28 @@ fn with_short_ids(messages: &[Message]) -> Option<Vec<Message>> {
         message.tool_call_id.as_mut().map(short);
     }
     Some(messages)
+}
+
+/// IDs as Kimi writes them, with the number of the call in the whole chat. Its answers have no
+/// other place for the name of the function.
+fn with_named_ids(messages: &[Message]) -> Vec<Message> {
+    let mut messages = messages.to_vec();
+    let mut count = 0;
+    let mut names: Vec<(String, String)> = Vec::new();
+    for message in &mut messages {
+        for call in &mut message.tool_calls {
+            let name = format!("functions.{}:{count}", call.name);
+            names.push((std::mem::replace(&mut call.id, name.clone()), name));
+            count += 1;
+        }
+        if let Some(id) = &mut message.tool_call_id
+            // Some apps use the same ID again, so the last one counts.
+            && let Some((_, name)) = names.iter().rev().find(|(old, _)| old == id)
+        {
+            id.clone_from(name);
+        }
+    }
+    messages
 }
 
 /// Some templates write only one call of each message. Then every call gets a message of its
@@ -638,6 +675,78 @@ mod tests {
             let text = template.render(&prompt, &testing::tokenizer(&[])).unwrap();
             assert_eq!(text.trim(), format!("{expected}  {expected} look"));
         }
+    }
+
+    /// Writes a chat with two calls and their results.
+    fn with_calls(template: &Template, style: ToolStyle, arguments: &Arguments) -> String {
+        let mut calls = Message::assistant("I look.");
+        calls.reasoning = Some("Hm".into());
+        calls.tool_calls = vec![
+            ToolCall::new("call_1", "look", r#"{"x": 1}"#),
+            ToolCall::new("call_2", "add", "{}"),
+        ];
+        let messages = [
+            Message::user("Hi"),
+            calls,
+            Message::tool("call_2", "B"),
+            Message::tool("call_1", "A"),
+        ];
+        let prompt = Prompt {
+            messages: &messages,
+            tools: &[Tool::new("look")],
+            arguments,
+            style,
+        };
+        template.render(&prompt, &testing::tokenizer(&[])).unwrap()
+    }
+
+    #[test]
+    fn ids_of_calls_can_have_the_name() {
+        let source = "{% for m in messages %}{% for c in m.tool_calls or [] %}{{ c.id }} \
+                      {% endfor %}{{ m.tool_call_id }}{% endfor %}";
+        let template = Template::new(source, Vec::new()).unwrap();
+        let style = ToolStyle {
+            named_ids: true,
+            ..ToolStyle::default()
+        };
+        let text = with_calls(&template, style, &Arguments::new());
+        let expected = "functions.look:0 functions.add:1 functions.add:1functions.look:0";
+        assert_eq!(text, expected);
+    }
+
+    #[test]
+    fn some_models_have_their_template_here() {
+        let open = |files: &[(&str, &str)]| {
+            let folder = tempfile::tempdir().unwrap();
+            for (name, text) in files {
+                fs::write(folder.path().join(name), text).unwrap();
+            }
+            Template::open(folder.path()).unwrap()
+        };
+        let low = Arguments::from([("reasoning_effort".to_owned(), json!("low"))]);
+
+        let mistral = open(&[("params.json", "{}")]).unwrap();
+        let text = with_calls(&mistral, ToolStyle::default(), &low);
+        let (start, end) = text.split_once("[/AVAILABLE_TOOLS]").unwrap();
+        assert!(start.starts_with("<s>[AVAILABLE_TOOLS][{"), "{start}");
+        let expected = "[MODEL_SETTINGS]{\"reasoning_effort\": \"low\"}[/MODEL_SETTINGS][INST]Hi\
+                        [/INST][THINK]Hm[/THINK]I look.[TOOL_CALLS]look[ARGS]{\"x\": 1}[TOOL_CALLS]\
+                        add[ARGS]{}</s>[TOOL_RESULTS]B[/TOOL_RESULTS][TOOL_RESULTS]A[/TOOL_RESULTS]";
+        assert_eq!(end, expected);
+
+        let qwen = open(&[(
+            "tokenizer_config.json",
+            r#"{"tokenizer_class": "Qwen4Tokenizer"}"#,
+        )]);
+        let text = with_calls(&qwen.unwrap(), ToolStyle::default(), &low);
+        let start = "<|im_start|>system\nReasoning effort is set to low.\n\n# Tools";
+        assert!(text.starts_with(start), "{text}");
+        let call = "<tool_call>\n<function=look>\n<parameter=x>\n1\n</parameter>\n</function>";
+        assert!(text.contains(call), "{text}");
+        assert!(text.ends_with("<|im_start|>assistant\n<think>"), "{text}");
+
+        let both = [("params.json", "{}"), ("config.json", "{}")];
+        assert!(open(&both).is_none());
     }
 
     #[test]

@@ -474,6 +474,11 @@ fn values_of_attention_can_come_from_experts() {
 }
 
 #[test]
+fn only_larger_jamba_models_have_experts() {
+    Copy::new("jamba_experts").check("jamba_experts");
+}
+
+#[test]
 fn reads_weights_of_only_three_values_in_other_models() {
     Copy::new("llama-signs").check("llama-signs");
 }

@@ -1,0 +1,58 @@
+{#- Qwen4 has its chat format only as Python code, which this library does not run. This writes
+    the same texts. -#}
+{%- macro text(content) -%}
+    {%- if content is string -%}
+        {{- content -}}
+    {%- else -%}
+        {%- for part in content or [] -%}
+            {%- if part.type == 'image' -%}
+                {{- '<|vision_start|><|image_pad|><|vision_end|>' -}}
+            {%- else -%}
+                {{- part.text -}}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endif -%}
+{%- endmacro -%}
+{%- if enable_thinking is defined and not enable_thinking -%}
+    {%- set effort = 'off' -%}
+{%- else -%}
+    {%- set effort = reasoning_effort | default('high', true) -%}
+{%- endif -%}
+{%- if effort not in ['xhigh', 'high', 'low', 'off'] -%}
+    {{- raise_exception('the reasoning effort ' ~ effort ~ ' is not xhigh, high, low or off') -}}
+{%- endif -%}
+{{- '<|im_start|>system\nReasoning effort is set to ' ~ effort ~ '.' -}}
+{%- if tools -%}
+    {{- '\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n' -}}
+    {{- 'You are provided with function signatures within <tools></tools> XML tags:\n<tools>\n' -}}
+    {%- for tool in tools -%}
+        {{- tool | tojson ~ '\n' -}}
+    {%- endfor -%}
+    {{- '</tools>\n\nIf you choose to call a function, use exactly this format:\n<tool_call>\n' -}}
+    {{- '<function={function-name}>\n<parameter={parameter-name}>\n{parameter-value}\n' -}}
+    {{- '</parameter>\n</function>\n</tool_call>' -}}
+{%- endif -%}
+{{- '<|im_end|>\n' -}}
+{%- for message in messages -%}
+    {{- '<|im_start|>' ~ message.role ~ '\n' -}}
+    {%- if message.role == 'assistant' -%}
+        {{- '<think>' ~ message.reasoning_content | default('', true) | trim ~ '</think>' -}}
+        {{- text(message.content) | trim -}}
+        {%- for call in message.tool_calls or [] -%}
+            {{- '<tool_call>\n<function=' ~ call.function.name ~ '>\n' -}}
+            {%- for name, value in call.function.arguments | items -%}
+                {{- '<parameter=' ~ name ~ '>\n' -}}
+                {{- value if value is string else value | tojson -}}
+                {{- '\n</parameter>\n' -}}
+            {%- endfor -%}
+            {{- '</function>\n</tool_call>' -}}
+        {%- endfor -%}
+    {%- else -%}
+        {{- text(message.content) -}}
+        {{- '\n' if message.role == 'tool' -}}
+    {%- endif -%}
+    {{- '<|im_end|>\n' -}}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+    {{- '<|im_start|>assistant\n<think>' ~ ('</think>' if effort == 'off' else '') -}}
+{%- endif -%}

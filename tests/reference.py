@@ -42,6 +42,7 @@ from transformers import (
     FalconH1Config,
     FineGrainedFP8Config,
     FlexOlmoConfig,
+    FlintConfig,
     Gemma3TextConfig,
     Gemma3nTextConfig,
     Gemma4TextConfig,
@@ -59,6 +60,7 @@ from transformers import (
     Inkling2LoopTextConfig,
     InternLM3Config,
     JambaConfig,
+    KimiLinearConfig,
     LagunaConfig,
     Lfm2Config,
     Lfm2MoeConfig,
@@ -83,6 +85,7 @@ from transformers import (
     Qwen3Config,
     Qwen3MoeConfig,
     Qwen3NextConfig,
+    Qwen4MoeTextConfig,
     Qwen3_5MoeTextConfig,
     Qwen3_5TextConfig,
     SeedOssConfig,
@@ -291,6 +294,36 @@ def fp8_liquid(weights):
     weights, plain, _ = fp8(weights, r"self_attn\.\w+_proj|\.w\d\.")
     new = {name.replace("_scale_inv", "_scale"): weight for name, weight in plain.items()}
     settings = compressed({"strategy": "block", "block_structure": [16, 16]})
+    return weights, new, settings
+
+
+def flint(weights):
+    """The name that Recursive uses."""
+    new = {name.replace(".sinks", ".softmax_offset"): part for name, part in weights.items()}
+    return weights, new, None
+
+
+def kimi(weights):
+    """Transformers writes another name than Moonshot AI for layers without experts."""
+    plain = re.compile(r"block_sparse_moe\.(\w+_proj)")
+    return weights, {plain.sub(r"mlp.\1", name): part for name, part in weights.items()}, None
+
+
+def qwen4(weights):
+    """Experts in FP8, and the table for groups of tokens too, with one scale."""
+    weights, new, settings = fp8(weights, r"experts\.\d")
+    table = ".ngram_embedding."
+    scales = {}
+    for name in [name for name in new if table in name]:
+        start = name.split(table)[0] + table
+        scale = scales.setdefault(start, torch.tensor([0.004 + 0.001 * len(scales)]))
+        new[name], weights[name] = fp8_codes(new[name], scale)
+    new |= {start + "weight_scale": scale for start, scale in scales.items()}
+    new = {re.sub(r"^model\.", "model.language_model.", n): w for n, w in new.items()}
+    new["model.visual.patch_embed.proj.bias"] = torch.ones(3)
+    new["mtp.norm.weight"] = torch.ones(3)
+    settings["modules_to_not_convert"] = str(settings["modules_to_not_convert"])
+    settings["modules_to_convert"] = ["ple.ple_embedding.ngram_embedding"]
     return weights, new, settings
 
 
@@ -979,6 +1012,70 @@ TINY = {
         ),
         None,
     ),
+    "jamba_experts": (
+        JambaConfig(
+            **SIZES | EXPERTS | dict(num_hidden_layers=4, num_experts=6),
+            attn_layer_period=3,
+            attn_layer_offset=1,
+            expert_layer_period=2,
+            expert_layer_offset=1,
+            mamba_d_state=8,
+            mamba_dt_rank=12,
+        ),
+        None,
+    ),
+    "joyai_llm_flash": (
+        DeepseekV3Config(
+            **without(SIZES, "head_dim") | EXPERTS | dict(num_key_value_heads=4),
+            kv_lora_rank=24,
+            q_lora_rank=16,
+            qk_nope_head_dim=16,
+            qk_rope_head_dim=8,
+            v_head_dim=12,
+            n_routed_experts=6,
+            n_group=1,
+            topk_group=1,
+            n_shared_experts=1,
+            moe_intermediate_size=32,
+            first_k_dense_replace=1,
+            routed_scaling_factor=2.5,
+        ),
+        lambda weights: fp8(weights, "_proj"),
+    ),
+    "flint": (
+        FlintConfig(
+            **SIZES | EXPERTS | SHARED,
+            layer_types=["full_attention", "sliding_attention", "full_attention"],
+            sliding_window=8,
+            mlp_only_layers=[0],
+            pad_token_id=None,
+            bos_token_id=None,
+            eos_token_id=None,
+        ),
+        flint,
+    ),
+    "kimi_linear": (
+        KimiLinearConfig(
+            **without(SIZES, "head_dim") | dict(num_key_value_heads=4, num_hidden_layers=3),
+            layer_types=["linear_attention", "linear_attention", "full_attention"],
+            mlp_layer_types=["dense", "sparse", "sparse"],
+            linear_head_dim=12,
+            linear_num_heads=3,
+            kv_lora_rank=24,
+            qk_nope_head_dim=16,
+            qk_rope_head_dim=8,
+            v_head_dim=12,
+            num_local_experts=12,
+            num_experts_per_tok=3,
+            n_shared_experts=2,
+            moe_intermediate_size=32,
+            routed_scaling_factor=1.5,
+            pad_token_id=None,
+            bos_token_id=None,
+            eos_token_id=None,
+        ),
+        kimi,
+    ),
     "laguna": (
         LagunaConfig(
             **SIZES | EXPERTS | WINDOW | SHARED,
@@ -1239,6 +1336,24 @@ TINY = {
     "qwen3_5": (Qwen3_5TextConfig(**SIZES | LINEAR), nested),
     "qwen3_5_moe": (Qwen3_5MoeTextConfig(**SIZES | EXPERTS | SHARED | LINEAR), nested),
     "qwen3_next": (Qwen3NextConfig(**SIZES | EXPERTS | SHARED | LINEAR), fp8),
+    "qwen4_moe": (
+        Qwen4MoeTextConfig(
+            **without(SIZES, "intermediate_size") | EXPERTS | SHARED | LINEAR,
+            output_gate_type="sigmoid",
+            hc_count=3,
+            hc_lowrank=8,
+            ple_layer_ids=[1, 3],  # the first layer is number 1
+            heads_per_ngram=2,
+            ngram_vocab_size_base=50,
+            make_ngram_vocab_size_divisible_by=16,
+            split_ngram_parts=4,
+            indexer_n_heads=2,
+            indexer_head_dim=16,
+            indexer_budget=8,
+            eos_token_id=7,
+        ),
+        qwen4,
+    ),
     "qwen3_moe": (
         Qwen3MoeConfig(
             **SIZES | EXPERTS | dict(num_hidden_layers=4),
@@ -1392,6 +1507,32 @@ def ling_settings(config):
     return {name: value for name, value in config.items() if name not in [*LING_1, "head_dim"]}
 
 
+def kimi_settings(config):
+    """The settings as Moonshot AI has them. Its first layer has the number 1."""
+    layers, experts = config["layer_types"], config["mlp_layer_types"]
+    numbers = lambda kind: [n for n, other in enumerate(layers, 1) if other == kind]
+    linear = dict(
+        full_attn_layers=numbers("full_attention"),
+        kda_layers=numbers("linear_attention"),
+        head_dim=config["linear_head_dim"],
+        num_heads=config["linear_num_heads"],
+        short_conv_kernel_size=config["linear_conv_kernel_dim"],
+    )
+    extra = "layer_types", "mlp_layer_types", "pretraining_tp", "qk_head_dim"
+    config = {n: v for n, v in config.items() if n not in extra and "linear_" not in n}
+    return config | dict(
+        linear_attn_config=linear,
+        first_k_dense_replace=experts.count("dense"),
+        mla_use_nope=True,
+        moe_layer_freq=1,
+        moe_router_activation_func="sigmoid",
+        num_nextn_predict_layers=0,
+        rope_scaling=None,
+        rope_theta=10000.0,
+        use_grouped_topk=True,
+    )
+
+
 def ling_3_settings(config):
     """The settings that only Ant Group's file has, and those with other names there."""
     names = {
@@ -1534,6 +1675,10 @@ def tiny(*names):
             file = folder / "config.json"
             config = ling_3_settings(json.loads(file.read_text()))
             file.write_text(json.dumps(config, indent=2) + "\n")
+        if model.config.model_type == "kimi_linear":
+            file = folder / "config.json"
+            config = kimi_settings(json.loads(file.read_text()))
+            file.write_text(json.dumps(config, indent=2) + "\n")
         if (kind := SAME.get(name)) and kind == model.config.model_type:
             file = folder / "config.json"
             config = json.loads(file.read_text()) | {"model_type": name}
@@ -1549,6 +1694,9 @@ def tiny(*names):
                 weights = {key: weights[key] for key in weights if "expert_bias" not in key}
                 save_file(weights, file, {"format": "pt"})
         tokens = torch.randint(0, SIZES["vocab_size"], (40,))
+        if model.config.model_type == "qwen4_moe_text":
+            # It looks at groups of tokens, but not across the end of a text.
+            tokens[[11, 20, 21]] = model.config.eos_token_id
         found = {"tokens": tokens.int(), "scores": scores(model, tokens)}
         if model.config.model_type == "hrm_text":
             # The prompt has the first 24 tokens, and each of them sees all others.
@@ -1715,7 +1863,12 @@ def real(folder, text, out, kinds=USUAL):
 
 
 # Types with the same layers as another one
-SAME = {"exaone4_5": "exaone4", "gravity_moe": "deepseek_v3", "parambharatgen": "llama"}
+SAME = {
+    "exaone4_5": "exaone4",
+    "gravity_moe": "deepseek_v3",
+    "joyai_llm_flash": "deepseek_v3",
+    "parambharatgen": "llama",
+}
 DECIMAL = "routed_scaling_factor", "kda_lower_bound"
 
 
@@ -1788,7 +1941,10 @@ def common(name):
     name = name.replace(old, ".mlp.gate.e_score_correction_bias")
     name = name.replace(".mlp.moe_statics.", ".mlp.gate.moe_statics.")  # ERNIE
     # Mixtral
-    name = re.sub(r"\.block_sparse_moe\.(gate\.|experts\.\d)", r".mlp.\1", name)
+    name = re.sub(r"\.block_sparse_moe\.(gate\.|experts\.\d|shared_experts)", r".mlp.\1", name)
+    # Kimi Linear
+    name = re.sub(r"\.self_attn\.(A_log|dt_bias|f_[ab]_proj)", r".self_attn.forget_gate.\1", name)
+    name = name.replace(".softmax_offset", ".sinks")  # Flint
     return name.replace(".router.layer.", ".router.")
 
 
@@ -1803,6 +1959,27 @@ class Stack:
         return self.read(int(expert)).float()
 
 
+class Table(torch.nn.Module):
+    """An embedding that stays in its files. Only the rows that a text needs are read."""
+
+    def __init__(self, parts, scale, dtype, device):
+        super().__init__()
+        self.parts, self.scale, self.dtype, self.device = parts, scale, dtype, device
+        self.rows = parts[0].get_shape()[0]
+        assert all(part.get_shape()[0] == self.rows for part in parts[:-1])
+
+    @property
+    def weight(self):
+        """Transformers only asks on which device it is."""
+        return torch.empty(0, device=self.device)
+
+    def forward(self, ids):
+        wanted, places = ids.cpu().unique(return_inverse=True)
+        wanted = [divmod(row, self.rows) for row in wanted.tolist()]
+        rows = torch.cat([self.parts[part][row : row + 1] for part, row in wanted])
+        return (rows.to(self.device).float() * self.scale).to(self.dtype)[places.to(self.device)]
+
+
 def layers(folder, text, out, device="cuda", kinds=USUAL):
     """The same as `real` for models that are too large for the memory. Each layer is
     only there while it runs. For plain weights and FP8."""
@@ -1810,6 +1987,7 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
     tokens = torch.tensor(tokens)
     found = {"tokens": tokens.int()}
     config = open_config(folder)
+    settings = getattr(config, "quantization_config", None) or {}
     config = getattr(config, "text_config", None) or config
     files = [safe_open(file, "pt") for file in sorted(Path(folder).glob("*.safetensors"))]
     where = {
@@ -1825,9 +2003,8 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
         if not scales:
             return weight
         scales = read(scales[0]).float()
-        if scales.dim() == 0 or scales.shape[-1] == 1:
+        if scales.numel() == 1 or (scales.shape[-1] == 1 and len(scales) == len(weight)):
             return weight.float() * scales  # one for each row or each matrix
-        settings = getattr(config, "quantization_config", None) or {}
         rows, columns = settings.get("weight_block_size") or (128, 128)
         sizes = -(-weight.shape[0] // rows), -(-weight.shape[1] // columns)
         assert sizes == tuple(scales.shape), name
@@ -1851,6 +2028,14 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
                     del part._parameters[weight]
                     stack = Stack(partial(expert, f"{prefix}{name}.{weight}"))
                     setattr(part, weight, stack)
+        for name, part in [*module.named_modules()]:
+            if f"{prefix}{name}.shard_0.weight" in where:  # Qwen4
+                count = sum(key.startswith(f"{prefix}{name}.shard_") for key in where)
+                parts = [where[f"{prefix}{name}.shard_{i}.weight"] for i in range(count)]
+                parts = [file.get_slice(stored) for file, stored in parts]
+                scale = f"{prefix}{name}.weight_scale"
+                scale = read(scale).float() if scale in where else 1.0
+                module.set_submodule(name, Table(parts, scale, dtype, device))
         module.to_empty(device=device)
         # Fixed numbers that are not in the files
         for part in module.modules():
@@ -1867,6 +2052,7 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
             if name not in where:  # Laguna
                 name = name.replace(".shared_experts.", ".shared_expert.")
             joined = re.sub(r"\.[qkv]_proj\.", ".query_key_value.", name)
+            apart = [name.replace(".conv1d.", f".{part}_conv1d.") for part in "qkv"]
             if name in where:
                 pairs = [(target.data, read(name))]
             elif joined in where:  # Ling has the three in one weight, one below the other
@@ -1875,6 +2061,8 @@ def layers(folder, text, out, device="cuda", kinds=USUAL):
                 first = {"q": 0, "k": len(weight) - 2 * rows, "v": len(weight) - rows}
                 first = first[name.split("_proj")[0][-1]]
                 pairs = [(target.data, weight[first : first + rows])]
+            elif apart[0] in where:  # Kimi Linear
+                pairs = [(target.data, torch.cat([read(part) for part in apart]))]
             else:
                 pairs = ((to, expert(name, i)) for i, to in enumerate(target.data))
             for to, weight in pairs:

@@ -17,6 +17,7 @@ use crate::{
 pub(super) const MODEL: ModelKind = ModelKind {
     model_type: "gpt_oss",
     compared: &[
+        "https://huggingface.co/openai/gpt-oss-120b/tree/b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
         "https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee",
     ],
     build,
