@@ -137,6 +137,8 @@ versions come from an open copy: from unsloth, or else from the account that mos
 
 - A copy of the original has **exactly the same weights**. Hugging Face shows the checksum of each
   file, also for gated pages, so anybody can compare them.
+- Tri 21B is an exception: somebody rounded it from `F32` to `F16`, which nobody can check without a
+  login.
 - If nobody has such a copy, the GGUF files are enough. `settings` is then a page with the
   settings and with the same tokenizer as the original.
 - Without either, the model stays `planned`.
@@ -150,7 +152,7 @@ UPDATE_DOCS=1 cargo test --test publishers        # checks the files, writes the
 
 <!-- written by tests/publishers.rs -->
 
-**358 models from 63 publishers, in 740 versions:** 234 models compared, 22 untested, 102 planned.
+**358 models from 63 publishers, in 741 versions:** 234 models compared, 25 untested, 99 planned.
 
 ## With code
 
@@ -405,6 +407,7 @@ The versions in bold were compared. The others were only checked with a short qu
 | `deepseek-v3.1:684b` | [`fp8`](https://huggingface.co/deepseek-ai/DeepSeek-V3.1/tree/c0781d039fb7a1ba2abc4add0bdc293e92d2b8db), [`q4_k_m`](https://huggingface.co/unsloth/DeepSeek-V3.1-GGUF/blob/feb73effeee56ec0e5733a38c825d8fec1d76314/Q4_K_M/DeepSeek-V3.1-Q4_K_M-00001-of-00009.gguf) (unsloth) | `deepseek_v3` | untested |
 | `deepseek-v3:684b` | [`fp8`](https://huggingface.co/deepseek-ai/DeepSeek-V3-0324/tree/e9b33add76883f293d6bf61f6bd89b497e80e335), [`q4_k_m`](https://huggingface.co/unsloth/DeepSeek-V3-0324-GGUF/blob/522a005de381512eeb3e22aff4232335431f7303/Q4_K_M/DeepSeek-V3-0324-Q4_K_M-00001-of-00009.gguf) (unsloth) | `deepseek_v3` | untested |
 | `deepseek-r1:684b` | [`fp8`](https://huggingface.co/deepseek-ai/DeepSeek-R1/tree/56d4cbbb4d29f4355bab4b9a39ccb717a14ad5ad), [`q4_k_m`](https://huggingface.co/unsloth/DeepSeek-R1-GGUF/blob/4dab99fdb3fea560e5a402b49c6ef11e025321a8/DeepSeek-R1-Q4_K_M/DeepSeek-R1-Q4_K_M-00001-of-00009.gguf) (unsloth) | `deepseek_v3` | untested |
+| `gemma3:27b` | [`bf16`](https://huggingface.co/unsloth/gemma-3-27b-it/tree/7a5a3053dbd5d1d58e48159e87b9df2fc545a49a) (unsloth), [`q8_0`](https://huggingface.co/unsloth/gemma-3-27b-it-GGUF/blob/7cd0121f2530b00e42c4df952d4cad4418c0b3c1/gemma-3-27b-it-Q8_0.gguf) (unsloth), [`q4_0`](https://huggingface.co/unsloth/gemma-3-27b-it-qat-GGUF/blob/4b6575bdc9244e8c618f3687a06619b63afcbb5c/gemma-3-27b-it-qat-Q4_0.gguf) (unsloth) | `gemma3` | untested |
 | `k2-v2:73b` |  | `llama` | untested |
 | `mistral-medium3.5:128b` | [`fp8`](https://huggingface.co/mistralai/Mistral-Medium-3.5-128B/tree/ff62230e1c990bdf05bbf6efa1c73fefe094ebf4), [`q4_k_m`](https://huggingface.co/unsloth/Mistral-Medium-3.5-128B-GGUF/blob/c8f5b1477e1b22cd2d819157d450f001f7047298/Q4_K_M/Mistral-Medium-3.5-128B-Q4_K_M-00001-of-00003.gguf) (unsloth) | `ministral3` | untested |
 | `devstral2:123b` | [`fp8`](https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512/tree/9e1ea36ef022e0eeee598f0edbd27a54b8e09334), [`q4_k_m`](https://huggingface.co/unsloth/Devstral-2-123B-Instruct-2512-GGUF/blob/1f2bfbe35f7f9071d9b318374bf5eeffefab4459/Q4_K_M/Devstral-2-123B-Instruct-2512-Q4_K_M-00001-of-00002.gguf) (unsloth) | `ministral3` | untested |
@@ -414,6 +417,8 @@ The versions in bold were compared. The others were only checked with a short qu
 | `laguna-m.1:226b` | [`bf16`](https://huggingface.co/poolside/Laguna-M.1/tree/2bf8a4ab6d2e8e1e0d92a41318532a0fee1640d6), [`fp8`](https://huggingface.co/poolside/Laguna-M.1-FP8/tree/3732a656e6f0bf09f90250518d8de9c8e5c54f12) | `laguna` | untested |
 | `gigachat4:708b` | [`bf16`](https://huggingface.co/ai-sage/GigaChat4-708B-A41B-bf16/tree/886d5f3827f3858155af5663bac10fa58417e5a7), [`fp8`](https://huggingface.co/ai-sage/GigaChat4-708B-A41B/tree/4606462222c96128c055763cebb5285a99c8f0e2), [`q4_k_m`](https://huggingface.co/ai-sage/GigaChat4-708B-A41B-GGUF/blob/e2b2e0dffd6a9dfe5a0c012441bb64f91eb0b650/GigaChat4-708B-A41B-Q4_K_M/GigaChat4-708B-A41B-Q4_K_M-00001-of-00009.gguf) | `gigachat4` | untested |
 | `gigachat3.1:702b` | [`bf16`](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-bf16/tree/39c64e29a521c9feb29001d9134f551d160e0820), [`fp8`](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B/tree/50bb0c401d86395c45e0ac79bb1f3d751eadefa6), [`q4_k_m`](https://huggingface.co/ai-sage/GigaChat3.1-702B-A36B-GGUF/blob/da1ffd776aa84fb1422feba51dbbe8795bf857cd/GigaChat3.1-702B-A36B-q4_K_M/GigaChat3.1-702B-A36B-q4_K_M-00001-of-00009.gguf) | `deepseek_v3` | untested |
+| `apertus-v1.5:70b` | [`bf16`](https://huggingface.co/cpral/Apertus-V1.5-70B-ungated/tree/69b7e9278266a1b24271901be00d99b28e38db6a) (cpral), [`fp8`](https://huggingface.co/onprem-ai/Apertus-v1.5-70B-FP8/tree/70378c8df951c9f932e0a28f72e0148d868b5f6b) (onprem-ai) | `apertus1p5` | untested |
+| `tri:21b` | [`f16`](https://huggingface.co/KnutJaegersberg/Tri-21B-fp16/tree/d86bbb35e6125c787299e0bc1e256d3c82076517) (KnutJaegersberg) | `trillion` | untested |
 
 ## Refused because of a setting
 
@@ -431,6 +436,7 @@ The versions in bold were compared. The others were only checked with a short qu
 | `ling2.5:1t` | [`bf16`](https://huggingface.co/inclusionAI/Ling-2.5-1T/tree/9c9d569b9183743eadee7f5ff13c15526fd0c751) | `bailing_hybrid` | `short_conv_kernel_size` |
 | `ling:1t` | [`bf16`](https://huggingface.co/inclusionAI/Ling-1T/tree/9fd8c406bbd60bdad34dcd8be6af6f1896d7e8da), [`q8_0`](https://huggingface.co/unsloth/Ling-1T-GGUF/blob/dfd0505d271ddf411a42474f1045cd36f1b8dc1f/Q8_0/Ling-1T-Q8_0-00001-of-00023.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/Ling-1T-GGUF/blob/dfd0505d271ddf411a42474f1045cd36f1b8dc1f/Q4_K_M/Ling-1T-Q4_K_M-00001-of-00013.gguf) (unsloth) | `bailing_moe` | `rotary_dim`, `using_split_qkv_in_self_attention` |
 | `command-a-plus:219b` | [`bf16`](https://huggingface.co/CohereLabs/command-a-plus-05-2026-bf16/tree/5fb6fde5fd12ff89356aae552e11883bc49f069b), [`fp8`](https://huggingface.co/CohereLabs/command-a-plus-05-2026-fp8/tree/b2773839a95560b2bf0443865b118d6debe2d1b5) | `cohere2_moe` | `adapter_layer_norm_eps`, `alignment_activation_fn`, `alignment_intermediate_size`, `downsample_factor`, `enable_adapter_layer_norm`, `image_token`, `max_splits_per_img`, `vision_feature_select_strategy` |
+| `c4ai-command-a:111b` | [`bf16`](https://huggingface.co/unsloth/c4ai-command-a-03-2025/tree/26b8ba0749d8c9424ad8f9ab45b5e99356d587ac) (unsloth), [`q8_0`](https://huggingface.co/unsloth/c4ai-command-a-03-2025-GGUF/blob/5ca94ecdf2f60896faaf110a93902bcb1eaefd22/Q8_0/c4ai-command-a-03-2025-Q8_0-00001-of-00003.gguf) (unsloth), [`q4_k_m`](https://huggingface.co/unsloth/c4ai-command-a-03-2025-GGUF/blob/5ca94ecdf2f60896faaf110a93902bcb1eaefd22/Q4_K_M/c4ai-command-a-03-2025-Q4_K_M-00001-of-00002.gguf) (unsloth) | `cohere2` | `use_parallel_embedding` |
 | `openpangu-embedded-v1.1:7b` | [`bf16`](https://huggingface.co/openpangu/openPangu-Embedded-7B-V1.1/tree/fc8600e96bf5d81467f7d19210dca41b377560da) | `PanguEmbedded` | `rope_theta` |
 | `k2-horizon:375b` | [`bf16`](https://huggingface.co/IFM/K2-Horizon-375B-A23B/tree/4e365bf667895ab23ed4a052b63c0a4fde474bef), [`fp8`](https://huggingface.co/IFM/K2-Horizon-375B-A23B-FP8/tree/22ce13112e2020facf758fbaa3dcf81b4272eef2) | `k2_horizon` | `rope_head_dim` |
 | `mellum-base:4b` | **[`bf16`](https://huggingface.co/JetBrains/Mellum-4b-base/tree/83cce2605fbdf6a3868627e9b0a5924e0072b94d)**, [`q8_0`](https://huggingface.co/JetBrains/Mellum-4b-base-gguf/blob/7000183cb129702bb2b66485c11f6141771dd6a8/mellum-4b-base.Q8_0.gguf) | `llama` | `max_sequence_length` |

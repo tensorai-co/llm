@@ -20,11 +20,16 @@ models:
     added: 2026-09-15
     type: muse_spark
     parameters: 822B
+    context: 1048576
+    experts: 256
+    layers: [full_attention, sliding_attention]
     input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     gated: true
     support: planned
+    page: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/tree/a604fa753b672b5dca3304d8648cf756120e29db
     versions:
-      bf16: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/tree/a604fa753b672b5dca3304d8648cf756120e29db
+      bf16: https://huggingface.co/unsloth/Muse-Spark-Open-816B-A42B/tree/49cade7b0c6ed297f0434229ac67eea5f9ae1220
 
   - name: muse-glimmer:30b
     added: 2026-08-09
@@ -44,11 +49,15 @@ models:
     added: 2025-04-02
     type: llama4
     parameters: 109B
+    context: 10485760
+    experts: 16
     input_modalities: [text, image]
+    capabilities: [tools]
     gated: true
     support: planned
+    page: https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct/tree/92f3b1597a195b523d8d9e5700e57e4fbb8f20d3
     versions:
-      bf16: https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct/tree/92f3b1597a195b523d8d9e5700e57e4fbb8f20d3
+      bf16: https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct/tree/afd8e498c87bda51c7ea8ec68ea2f7c066e6340b
       q8_0: https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct-GGUF/blob/72a6853f56a66dc13a3a4b6bdc9cf7ee4c364b47/Q8_0/Llama-4-Scout-17B-16E-Instruct-Q8_0-00001-of-00003.gguf
       q4_k_m: https://huggingface.co/unsloth/Llama-4-Scout-17B-16E-Instruct-GGUF/blob/72a6853f56a66dc13a3a4b6bdc9cf7ee4c364b47/Q4_K_M/Llama-4-Scout-17B-16E-Instruct-Q4_K_M-00001-of-00002.gguf
 
@@ -56,10 +65,14 @@ models:
     added: 2025-04-01
     type: llama4
     parameters: 402B
+    context: 1048576
+    experts: 128
     input_modalities: [text, image]
+    capabilities: [tools]
     gated: true
     support: planned
+    page: https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct/tree/73d14711bcc77c16df3470856949c3764056b617
     versions:
-      bf16: https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct/tree/73d14711bcc77c16df3470856949c3764056b617
-      fp8: https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8/tree/94125d2bd83076b21eed33119525e29eaf3894f4
+      bf16: https://huggingface.co/unsloth/Llama-4-Maverick-17B-128E-Instruct/tree/86c5ecb6f2fbddf604c60120125fb202e09f2556
+      fp8: https://huggingface.co/unsloth/Llama-4-Maverick-17B-128E-Instruct-FP8/tree/11f08874d96b79fa0fd2e23b6771ca0db3d0095f
       q4_k_m: https://huggingface.co/unsloth/Llama-4-Maverick-17B-128E-Instruct-GGUF/blob/41032e5471dd6ea5b349062d978626215d6c5bba/Q4_K_M/Llama-4-Maverick-17B-128E-Instruct-Q4_K_M-00001-of-00005.gguf

@@ -137,13 +137,15 @@ models:
     added: 2025-03-01
     type: gemma3
     parameters: 27.4B
+    context: 131072
     input_modalities: [text, image]
     gated: true
-    support: planned
+    support: untested
+    page: https://huggingface.co/google/gemma-3-27b-it/tree/005ad3404e59d6023443cb575daa05336842228a
     versions:
-      bf16: https://huggingface.co/google/gemma-3-27b-it/tree/005ad3404e59d6023443cb575daa05336842228a
+      bf16: https://huggingface.co/unsloth/gemma-3-27b-it/tree/7a5a3053dbd5d1d58e48159e87b9df2fc545a49a
       q8_0: https://huggingface.co/unsloth/gemma-3-27b-it-GGUF/blob/7cd0121f2530b00e42c4df952d4cad4418c0b3c1/gemma-3-27b-it-Q8_0.gguf
-      q4_0: https://huggingface.co/google/gemma-3-27b-it-qat-q4_0-gguf/blob/17cf0f6ad611f1a57a1640daa57eb427d6e67ed6/gemma-3-27b-it-q4_0.gguf
+      q4_0: https://huggingface.co/unsloth/gemma-3-27b-it-qat-GGUF/blob/4b6575bdc9244e8c618f3687a06619b63afcbb5c/gemma-3-27b-it-qat-Q4_0.gguf
 
   - name: gemma3:12b
     added: 2025-03-01

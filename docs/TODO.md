@@ -1,8 +1,8 @@
 # TODO
 
 What is left to do. [Publishers](publishers/README.md) says for each model whether `llm` can run
-it: on 2027-01-02, 234 were compared with the original code, 22 have code but were not compared, and
-102 have no code yet or are refused.
+it: on 2027-01-02, 234 were compared with the original code, 25 have code but were not compared, and
+99 have no code yet or are refused.
 
 ## Start here
 
@@ -20,7 +20,7 @@ What they left open:
 - [ ] Qwen4 describes our test pictures well, but its scores with pictures were not compared.
       NemoChonk, Gemma 3n, Apertus 1.5, Inkling 2 Mini and Muse Glimmer also read pictures, and have
       no code for it.
-- [ ] Jamba Mini 1.7 should work like Jamba 2 Mini, but needs a login.
+- [ ] Jamba Mini 1.7 should work like Jamba 2 Mini, but without a login there are only GGUF files.
 - [ ] Several answers at once with experts: on that A100, Qwen4 wrote 59 tokens/s for one chat, and
       about 110 for 8 together. With gpt-oss 120B, it was 114 and about 210.
 
@@ -31,8 +31,10 @@ Choosing keys is fast enough: with 30,000 tokens in the chat, Qwen4 still wrote 
 - **Too large:** TeleChat 2.5 35B and TeleChat 3 36B only come in `BF16` and have no code.
   HyperCLOVA X Think 32B is refused because of its settings for pictures. K2 MoVA 36B was compared
   with 22 layers, because all of them need more than 46 GB.
-- **Need a login:** Gemma 3 27B, VaultGemma 1B, Tri 21B, PLaMo 3 31B, PLaMo 2.1 8B and Param 1 7B.
-  Param 1 5B, PLaMo 2 8B and PLaMo 3 2B are only there as GGUF files from others.
+- **Need a login,** and nobody has an open copy: VaultGemma 1B, PLaMo 3 31B and PLaMo 2.1 8B.
+- **Only GGUF files without a login:** Jamba Mini 1.7, Param 1 5B, PLaMo 2 8B and PLaMo 3 2B. No open
+  page has their `config.json`, so `llm` would have to read the settings from the GGUF file.
+- **Open copies since 2027-01-02,** not compared yet: Gemma 3 27B and Tri 21B.
 - **Not clear:** the settings of openPangu Embedded 7B say 16,000,000 for its positions, and its
   weights file 1,000,000. Both predict 41,000 tokens equally well.
 

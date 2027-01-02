@@ -21,11 +21,15 @@ models:
     added: 2026-07-24
     type: apertus1p5
     parameters: 72B
+    context: 262144
     input_modalities: [text, image]
+    capabilities: [tools, reasoning]
     gated: true
-    support: planned
+    support: untested
+    page: https://huggingface.co/swiss-ai/Apertus-v1.5-70B/tree/15041c082a9f2f3d03e8a287ed5c6067d9025c2b
     versions:
-      bf16: https://huggingface.co/swiss-ai/Apertus-v1.5-70B/tree/15041c082a9f2f3d03e8a287ed5c6067d9025c2b
+      bf16: https://huggingface.co/cpral/Apertus-V1.5-70B-ungated/tree/69b7e9278266a1b24271901be00d99b28e38db6a
+      fp8: https://huggingface.co/onprem-ai/Apertus-v1.5-70B-FP8/tree/70378c8df951c9f932e0a28f72e0148d868b5f6b
 
   - name: apertus-v1.1:1.5b
     added: 2026-05-03

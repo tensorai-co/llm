@@ -48,10 +48,13 @@ models:
     added: 2025-07-19
     type: trillion
     parameters: 20.7B
+    context: 32768
+    capabilities: [tools]
     gated: true
-    support: planned
+    support: untested
+    page: https://huggingface.co/trillionlabs/Tri-21B/tree/da0351221ef84d6e5e7aa56540db19c0f031be63
     versions:
-      f32: https://huggingface.co/trillionlabs/Tri-21B/tree/da0351221ef84d6e5e7aa56540db19c0f031be63
+      f16: https://huggingface.co/KnutJaegersberg/Tri-21B-fp16/tree/d86bbb35e6125c787299e0bc1e256d3c82076517
 
   - name: tri-base:1.9b
     added: 2025-04-07
