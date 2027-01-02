@@ -2,7 +2,7 @@
 
 use std::cell::{OnceCell, RefCell};
 
-use nn::{Pages, RmsNorm, Sequence, Tensor, add, add_rms_norm};
+use nn::{Device, Pages, RmsNorm, Sequence, Tensor, add, add_rms_norm};
 
 use super::LayerCache;
 
@@ -61,6 +61,14 @@ impl Sum {
             Some(added) => add(&self.x, added),
             None => Ok(self.x),
         }
+    }
+
+    /// The same on another device
+    pub fn moved_to(self, device: &Device) -> nn::Result<Self> {
+        if self.x.device() == device {
+            return Ok(self);
+        }
+        Ok(self.tensor()?.to_device(device)?.into())
     }
 
     /// The tensor, and the same after `norm`.

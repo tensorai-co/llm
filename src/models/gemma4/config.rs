@@ -68,6 +68,8 @@ impl Config {
         }
 
         let (kinds, first_shared) = read_kinds(&mut settings, sizes.layers)?;
+        let sources = (first_shared..sizes.layers).map(|index| source(&kinds, first_shared, index));
+        sizes.together = sources.min().map(|first| first..sizes.layers);
 
         let mut ropes = settings
             .required("rope_parameters")

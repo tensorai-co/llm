@@ -29,9 +29,10 @@ impl Attention {
     pub fn open(
         weights: &Weights,
         name: &str,
-        (config, sizes): (AttentionConfig, &Sizes),
+        (mut config, sizes): (AttentionConfig, &Sizes),
         (index, source): (usize, usize),
     ) -> Result<Self> {
+        config.rope = config.rope.to_device(weights.device())?;
         let (hidden, head_dim) = (sizes.hidden, config.head_dim);
         let results = config.heads * head_dim;
         let keys = config.key_heads * head_dim;

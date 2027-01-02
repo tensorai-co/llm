@@ -40,13 +40,19 @@ impl ModelOptions {
         self
     }
 
+    /// Several devices for one model, see [`Options::devices`].
+    pub fn devices(mut self, devices: &[Device]) -> Self {
+        self.decoder = self.decoder.devices(devices);
+        self
+    }
+
     /// The type to calculate in, see [`Options::dtype`].
     pub fn dtype(mut self, dtype: DType) -> Self {
         self.decoder = self.decoder.dtype(dtype);
         self
     }
 
-    /// The share of the device's memory that can be used. The default is 0.9.
+    /// The share of each device's memory that can be used. The default is 0.9.
     pub fn memory(mut self, share: f32) -> Self {
         self.engine = self.engine.memory(share);
         self

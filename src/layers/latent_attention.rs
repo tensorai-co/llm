@@ -66,7 +66,10 @@ pub(crate) struct LatentAttention {
 }
 
 impl LatentAttention {
-    pub fn open(weights: &Weights, name: &str, config: LatentAttentionConfig) -> Result<Self> {
+    pub fn open(weights: &Weights, name: &str, mut config: LatentAttentionConfig) -> Result<Self> {
+        let rope = config.rope.take();
+        let rope = rope.map(|rope| rope.to_device(weights.device()));
+        config.rope = rope.transpose()?;
         let LatentAttentionConfig {
             hidden,
             heads,

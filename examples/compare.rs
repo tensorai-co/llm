@@ -5,6 +5,8 @@
 //! cargo run --release --features cuda --example compare FOLDER reference.data
 //! ```
 //!
+//! The model is on all GPUs. `CUDA_VISIBLE_DEVICES=0` shows it only the first one.
+//!
 //! With a GGUF file as one more argument, its weights are used, and the rest is still from the
 //! folder.
 
@@ -92,14 +94,16 @@ impl Difference {
 fn check(
     (folder, file): (&str, Option<&Path>),
     dtype: DType,
-    device: &Device,
+    devices: &[Device],
     tokens: &[i32],
     exact: &[f32],
 ) -> llm::Result<()> {
     let start = Instant::now();
-    let options = Decoder::options().device(device).dtype(dtype);
+    let options = Decoder::options().devices(devices).dtype(dtype);
     let decoder = options.open_files(folder, file)?;
-    device.synchronize()?;
+    for device in decoder.devices() {
+        device.synchronize()?;
+    }
     println!("{dtype}: opened in {:.1} s", start.elapsed().as_secs_f64());
     let vocabulary = decoder.vocabulary();
     let cache = |sequences: usize| {
@@ -193,12 +197,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     let reference = SafeTensors::from_bytes(&reference)?;
     let tokens = reference.tensor("tokens")?.values::<i32>()?;
     let exact = reference.tensor("float32")?.values::<f32>()?;
-    let device = Device::best();
-    println!("{} ({} tokens)", device.name(), tokens.len());
+    let gpus = (0..Device::cuda_count()).map(Device::cuda);
+    let mut devices = gpus.collect::<nn::Result<Vec<_>>>()?;
+    if devices.is_empty() {
+        devices.push(Device::cpu());
+    }
+    let names: Vec<_> = devices.iter().map(Device::name).collect();
+    println!("{} ({} tokens)", names.join(", "), tokens.len());
 
     for dtype in [DType::F32, DType::BF16] {
-        match check((folder, file), dtype, &device, &tokens, &exact) {
-            Err(llm::Error::Nn(nn::Error::OutOfMemory { .. })) if dtype == DType::F32 => {
+        match check((folder, file), dtype, &devices, &tokens, &exact) {
+            Err(llm::Error::Nn(nn::Error::OutOfMemory { .. }) | llm::Error::Input(_))
+                if dtype == DType::F32 =>
+            {
                 println!("{dtype}: larger than the memory");
             }
             result => result?,

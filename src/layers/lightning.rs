@@ -38,7 +38,8 @@ pub(crate) struct Lightning {
 }
 
 impl Lightning {
-    pub fn open(weights: &Weights, name: &str, config: LightningConfig) -> Result<Self> {
+    pub fn open(weights: &Weights, name: &str, mut config: LightningConfig) -> Result<Self> {
+        config.rope = config.rope.to_device(weights.device())?;
         let LightningConfig {
             hidden,
             heads,

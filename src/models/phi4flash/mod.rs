@@ -81,11 +81,12 @@ impl Layer for Flash {
 }
 
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
-    let config = Config::read(settings)?;
+    let mut config = Config::read(settings)?;
     weights.rename(&[("model.norm.", "model.final_layernorm.")]);
+    let middle = config.sizes.layers / 2;
+    config.sizes.together = Some(middle + 1..config.sizes.layers);
     let sizes = &config.sizes;
     let hidden = sizes.hidden;
-    let middle = sizes.layers / 2;
     Decoder::build_layers(sizes, weights, |index, name| {
         let attn = format!("{name}.attn");
         let states = || StateSpaceEach::open(weights, &attn, config.states.clone());

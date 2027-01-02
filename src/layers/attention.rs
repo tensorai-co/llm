@@ -170,7 +170,10 @@ pub(crate) struct Attention {
 }
 
 impl Attention {
-    pub fn open(weights: &Weights, name: &str, config: AttentionConfig) -> Result<Self> {
+    pub fn open(weights: &Weights, name: &str, mut config: AttentionConfig) -> Result<Self> {
+        let rope = config.rope.take();
+        let rope = rope.map(|rope| rope.to_device(weights.device()));
+        config.rope = rope.transpose()?;
         let AttentionConfig {
             hidden, head_dim, ..
         } = config;

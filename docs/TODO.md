@@ -6,8 +6,8 @@ they have 70 billion parameters or more, and 117 have no code yet or are refused
 
 ## Start here
 
-**Everything that fits on an A40** (48 GB) is done. Next are several GPUs, so that two cards with
-48 GB can run one larger model.
+**Everything that fits on an A40** (48 GB) is done. Next are the larger models below, on two cards
+with 48 GB each: `Options::devices` spreads the layers over them.
 
 Gemma 3n, Apertus 1.5, Inkling 2 Mini and Muse Glimmer also read pictures. They have no code for it.
 
@@ -45,7 +45,13 @@ of it is read from the start each time. Requests that start the same way should 
 pages. Models with a state also need a copy of it at the right places, and pictures have to be part of
 the comparison.
 
-Later, in no fixed order: several GPUs, video, sound, and guessing several tokens at once.
+**Several GPUs** take turns today: while one works, the others wait. Two steps are left:
+
+- [ ] Keep all of them busy when there are many requests, with one group of requests for each GPU.
+- [ ] Split each layer over the GPUs, so that a single answer is faster. This needs `all_reduce` and
+      `all_gather` in `nn`.
+
+Later, in no fixed order: video, sound, and guessing several tokens at once.
 
 ## Smaller things
 
@@ -64,7 +70,8 @@ Speed and memory:
 Everything else:
 
 - [ ] In `BF16`, the fast kernels sometimes round worse than the portable ones. It is not known yet
-      which operation causes most of it.
+      which operation causes most of it. On an RTX PRO 4500, the tiny `glm4_moe_lite` is 0.21 away, and
+      `gives_the_same_scores_as_transformers` allows 0.2. In `F32`, it is exact.
 - [ ] Strict tools with Nanbeige 4 and 4.1. Their `tokenizer.json` splits `<tool_call>` into several
       tokens, and Transformers 5 does not. Calls without `strict` work.
 - [ ] GGUF files of Raon 1 and GigaChat 4, which pack their weights in ways of their own.
@@ -103,6 +110,8 @@ Everything else:
    python tests/reference.py real FOLDER TEXT reference.data
    cargo run --release --features cuda,fetch --example compare FOLDER reference.data
    ```
+
+   It uses all GPUs, so that two can hold a model in `F32` that is too large for one.
 
    `layers` in place of `real` is for models larger than the memory. In `F32`, all best tokens should
    be the same. Then add its address to `compared` in its `mod.rs`.

@@ -216,6 +216,19 @@ impl File {
         Ok(self.place(name)?.1.dtype)
     }
 
+    /// The bytes that a weight needs on a device. Plain values get this type.
+    pub fn bytes_of(&self, name: &str, dtype: nn::DType) -> usize {
+        let Ok((place, info)) = self.place(name) else {
+            return 0;
+        };
+        let columns = info.dimensions.first().copied().unwrap_or(1) as usize;
+        if !blocks::is_known(info.dtype) {
+            return place.rows * columns * dtype.size();
+        }
+        let (elements, bytes) = (info.dtype.block_elements(), info.dtype.block_bytes());
+        place.rows * (columns as u64 / elements * bytes) as usize
+    }
+
     /// The bytes of a weight, after checking its shape. The file leaves out some
     /// dimensions of 1, and adds others.
     fn read(&self, name: &str, shape: &[usize]) -> Result<Vec<u8>> {

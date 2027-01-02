@@ -45,6 +45,8 @@ impl Config {
         settings.ignore(&["altup_coef_clip"]);
 
         let (kinds, first_shared) = read_kinds(&mut settings, sizes.layers)?;
+        let sources = (first_shared..sizes.layers).map(|index| source(&kinds, first_shared, index));
+        sizes.together = sources.min().map(|first| first..sizes.layers);
         let [full_rope, near_rope] = Rope::read_both(&mut settings, &sizes, device)?;
         let sliding = AttentionConfig {
             heads: sizes.heads,

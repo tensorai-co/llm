@@ -352,7 +352,7 @@ pub(crate) fn open(
     folder: &Path,
     file: Option<&Path>,
     dtype: DType,
-    device: &Device,
+    devices: &[Device],
 ) -> Result<Decoder> {
     let mut settings = Settings::open(folder)?.text()?;
     let model = find(&mut settings)?;
@@ -362,8 +362,8 @@ pub(crate) fn open(
     // This is about the weights in the folder.
     let compact = settings.compact()?;
     let weights = match (file, &model.gguf) {
-        (None, _) => Weights::open(folder, dtype, compact, device)?,
-        (Some(file), Some(names)) => Weights::open_gguf(file, names, dtype, device)?,
+        (None, _) => Weights::open(folder, dtype, compact, devices)?,
+        (Some(file), Some(names)) => Weights::open_gguf(file, names, dtype, devices)?,
         (Some(_), None) => {
             let kind = model.model_type;
             let message = format!("GGUF files for models of the type `{kind}` are not supported");
@@ -402,8 +402,8 @@ fn open_pictures(
     let Some(path) = picture_file(file) else {
         return Ok(None);
     };
-    let (dtype, device) = (weights.dtype(), weights.device());
-    let weights = Weights::open_pictures(&path, &pictures.gguf, dtype, device)?;
+    let (dtype, devices) = (weights.dtype(), weights.devices());
+    let weights = Weights::open_pictures(&path, &pictures.gguf, dtype, devices)?;
     let opened = (pictures.open)(settings, &weights)?;
     weights.finish()?;
     Ok(Some(opened))

@@ -126,6 +126,38 @@ fn many_requests_give_the_same_tokens_as_one() {
     }
 }
 
+/// Each layer and its cache are on one of two devices.
+#[test]
+fn two_devices_give_the_same_tokens_as_one() {
+    let names = match Device::cuda_count() {
+        0 | 1 => ["cpu", "cpu:1"],
+        _ => ["cuda:0", "cuda:1"],
+    };
+    let devices = names.map(|name| name.parse::<Device>().unwrap());
+    // One has states, one shares the cache of some layers, and one has neither.
+    for model in ["qwen3", "qwen3_5", "phi4flash"] {
+        let decoder = open(model, &devices[0]);
+        let prompts = prompts(decoder.vocabulary());
+        let expected = prompts.iter().map(|prompt| alone(&decoder, prompt, 10));
+        let expected: Vec<_> = expected.collect();
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        let options = Decoder::options().dtype(DType::F32).devices(&devices);
+        let both = options.open_files(data.join(model), None).unwrap();
+        assert_eq!(both.devices().len(), 2, "{model}");
+        let engine = Engine::options().step_tokens(64).requests(8).start(both);
+        let engine = engine.unwrap();
+        let start = |prompt: &Vec<u32>| {
+            let request = Request::new(prompt.clone()).max_tokens(10);
+            engine.generate(request).unwrap()
+        };
+        let running: Vec<_> = prompts.iter().map(start).collect();
+        for (i, generation) in running.into_iter().enumerate() {
+            let tokens = generation.wait().unwrap().tokens;
+            assert_eq!(tokens, expected[i], "{model}: {i}");
+        }
+    }
+}
+
 #[test]
 fn repeats_less_with_a_penalty() {
     for device in devices() {

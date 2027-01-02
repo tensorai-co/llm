@@ -44,9 +44,10 @@ impl Differential {
     pub fn open(
         weights: &Weights,
         name: &str,
-        config: DifferentialConfig,
+        mut config: DifferentialConfig,
         index: usize,
     ) -> Result<Self> {
+        config.rope = config.rope.to_device(weights.device())?;
         let DifferentialConfig {
             hidden,
             groups,

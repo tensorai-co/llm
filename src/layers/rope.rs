@@ -1,6 +1,6 @@
 use std::f64::consts::PI;
 
-use nn::{Device, Embedding, Tensor, affine, mul, rope, rope_interleaved};
+use nn::{Device, Tensor, affine, embedding, mul, rope, rope_interleaved};
 use serde_json::{Map, Value};
 
 use crate::{
@@ -27,7 +27,7 @@ pub(crate) struct Rope {
     /// `scale` away from the others.
     rest: Option<Tensor>,
     /// One more factor for the queries at each position
-    sharpness: Option<Embedding>,
+    sharpness: Option<Tensor>,
 }
 
 impl Rope {
@@ -164,6 +164,18 @@ impl Rope {
         })
     }
 
+    /// The same on another device. Models make it only once, and each layer needs it where it is.
+    pub fn to_device(&self, device: &Device) -> nn::Result<Self> {
+        let other = |x: &Option<Tensor>| x.as_ref().map(|x| x.to_device(device)).transpose();
+        Ok(Self {
+            frequencies: self.frequencies.to_device(device)?,
+            spatial: other(&self.spatial)?,
+            rest: other(&self.rest)?,
+            sharpness: other(&self.sharpness)?,
+            ..*self
+        })
+    }
+
     /// The setting `rope_theta`
     pub fn base(&self) -> f64 {
         self.base
@@ -211,7 +223,7 @@ impl Rope {
             y = mul(&y, &factors.cast(y.dtype())?)?;
         }
         match &self.sharpness {
-            Some(factors) => mul(&y, &factors.forward(positions)?.cast(y.dtype())?),
+            Some(factors) => mul(&y, &embedding(positions, factors)?.cast(y.dtype())?),
             None => Ok(y),
         }
     }
@@ -277,7 +289,7 @@ fn spatial(frequencies: &[f32], sections: [usize; 3]) -> Vec<f32> {
 
 /// Later positions can get sharper attention, in steps of the length that the model was
 /// first trained on.
-fn sharpness(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Option<Embedding>> {
+fn sharpness(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<Option<Tensor>> {
     let Some(beta) = settings.optional::<f64>("llama_4_scaling_beta")? else {
         return Ok(None);
     };
@@ -287,7 +299,7 @@ fn sharpness(settings: &mut Settings, sizes: &Sizes, device: &Device) -> Result<
     let factor = |position| (1.0 + beta * (1.0 + (position / step) as f64).ln()) as f32;
     let factors: Vec<_> = (0..sizes.context).map(factor).collect();
     let factors = Tensor::from_slice(&factors, [sizes.context, 1], device)?;
-    Ok(Some(Embedding::new(factors)))
+    Ok(Some(factors))
 }
 
 /// Slower turns, for more positions than the model was first trained on. And the factors

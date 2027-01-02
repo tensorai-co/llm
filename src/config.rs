@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{ops::Range, path::Path};
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -546,6 +546,8 @@ pub(crate) struct Sizes {
     /// The most positions the model was made for
     pub context: usize,
     pub layers: usize,
+    /// Layers that read the cache of another one in this range, so they are on one device
+    pub together: Option<Range<usize>>,
     pub hidden: usize,
     pub heads: usize,
     /// Several query heads can share a key head.
@@ -589,6 +591,7 @@ impl Sizes {
             unused_scores: 0,
             context: settings.size("max_position_embeddings")?,
             layers: settings.size("num_hidden_layers")?,
+            together: None,
             hidden,
             heads,
             key_heads,

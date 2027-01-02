@@ -255,6 +255,22 @@ Without them, the model runs as its publisher recommends in `generation_config.j
 in `BF16` and uses up to 90% of the GPU's memory. What the model does not need becomes the
 cache. If it gets full, the newest requests wait and continue later.
 
+A model that is too large for one GPU can use several:
+
+```rust,no_run
+use llm::{Model, nn::Device};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let gpus = [Device::cuda(0)?, Device::cuda(1)?];
+    let model = Model::options().devices(&gpus).open("qwen3.5:27b")?;
+    Ok(())
+}
+```
+
+Each GPU gets some of the layers, as many as its free memory has room for. They work one after the
+other, so this gives more memory, but not more speed. The first one also has everything besides the
+layers. The layers of Dory, Dory 2, HRM-Text, Inkling 2 with loops and Sage NCP stay together on it, and need at most 20 GB.
+
 ### Text from users
 
 Chats are written with control tokens such as `<|im_start|>`, which say who is speaking.

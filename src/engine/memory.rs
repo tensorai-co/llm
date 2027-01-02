@@ -1,6 +1,6 @@
 //! How much memory a model leaves for the cache.
 
-use nn::{Pages, Tensor, embedding};
+use nn::{Device, Memory, Pages, Tensor, embedding};
 
 use super::{EngineOptions, PAGE};
 use crate::{Cache, Decoder, Result, decoder::Per};
@@ -35,50 +35,70 @@ impl EngineOptions {
             return Ok((pages, self.requests.min(most)));
         };
         if !has_states {
-            return Ok((small.fits(Per::Position, left) / PAGE, self.requests));
+            return Ok((small.fits(Per::Position, &left) / PAGE, self.requests));
         }
+        // What is left on each device after another part of the cache
+        let after = |per, count| -> Vec<_> {
+            let after = |(device, bytes): &(Device, usize)| {
+                let needs = small.needs(per, device, count);
+                (device.clone(), bytes.saturating_sub(needs))
+            };
+            left.iter().map(after).collect()
+        };
         if let Some(pages) = pages {
-            let left = left.saturating_sub(small.needs(Per::Position, pages * PAGE));
-            let sequences = small.fits(Per::Sequence, left).min(self.requests);
+            let left = after(Per::Position, pages * PAGE);
+            let sequences = small.fits(Per::Sequence, &left).min(self.requests);
             return Ok((pages, sequences));
         }
-        let needs = |count| {
-            small.needs(Per::Sequence, count) + small.needs(Per::Position, count * REQUEST_TOKENS)
+        let has_room = |count| {
+            left.iter().all(|(device, bytes)| {
+                let states = small.needs(Per::Sequence, device, count);
+                let positions = small.needs(Per::Position, device, count * REQUEST_TOKENS);
+                states + positions <= *bytes
+            })
         };
-        let sequences = (1..=self.requests)
-            .rev()
-            .find(|&count| needs(count) <= left);
+        let sequences = (1..=self.requests).rev().find(|&count| has_room(count));
         let sequences = sequences.unwrap_or(1);
-        let left = left.saturating_sub(small.needs(Per::Sequence, sequences));
-        Ok((small.fits(Per::Position, left) / PAGE, sequences))
+        let left = after(Per::Sequence, sequences);
+        Ok((small.fits(Per::Position, &left) / PAGE, sequences))
     }
 
-    /// The bytes that the cache can have, if the device has its own memory.
-    fn memory_left(&self, decoder: &Decoder, small: &Cache) -> Result<Option<usize>> {
+    /// The bytes that the cache can have on each device, if they have their own memory.
+    fn memory_left(
+        &self,
+        decoder: &Decoder,
+        small: &Cache,
+    ) -> Result<Option<Vec<(Device, usize)>>> {
         let device = decoder.device();
-        // A model that ran here before may have left some.
-        device.release_memory()?;
-        let Some(before) = device.memory()? else {
-            return Ok(None);
-        };
+        let mut devices = Vec::new();
+        for device in decoder.devices() {
+            // A model that ran here before may have left some.
+            device.release_memory()?;
+            let Some(before) = device.memory()? else {
+                return Ok(None);
+            };
+            devices.push((device, before));
+        }
         // What is taken since then, also if it is not used anymore
-        let taken = || -> Result<usize> {
+        let taken = |(device, before): &(&Device, Memory)| -> Result<usize> {
             device.synchronize()?;
             let now = device.memory()?.map_or(0, |memory| memory.free);
             Ok(before.free.saturating_sub(now))
         };
+        // Only the main device looks at pictures.
+        let main = &devices[0];
         let (mut for_pictures, mut for_vectors) = (0, 0);
         if let Some(cut) = decoder.cut() {
             let most = cut.most_groups();
             let patches = cut.empty(most.min(PICTURE_TOKENS));
             let vectors = decoder.look(&patches)?;
             let times = most.div_ceil(patches.groups());
-            let most_taken = taken()?;
+            let most_taken = taken(main)?;
             for_vectors = vectors.len() * vectors.dtype().size() * times;
             drop(vectors);
             device.release_memory()?;
             // Kernels stay, and don't grow with the picture.
-            let kernels = taken()?;
+            let kernels = taken(main)?;
             for_pictures = kernels + most_taken.saturating_sub(kernels) * times;
         }
         // The largest step shows how much memory the model needs while it runs. What
@@ -95,10 +115,18 @@ impl EngineOptions {
         let last = Tensor::from_slice(&vec![0; self.requests], [self.requests], device)?;
         decoder.scores(&embedding(&last, &rows)?)?;
 
-        // A picture is turned into vectors before a step, never at the same time. If the memory of
-        // one is in the way of the other, `nn` gives it back.
-        let needs = taken()?.max(for_pictures) + for_vectors;
-        let keep = before.total as f64 * f64::from(1.0 - self.memory);
-        Ok(Some(before.free.saturating_sub(keep as usize + needs)))
+        let left = devices.iter().enumerate().map(|(index, both)| {
+            let (device, before) = both;
+            let mut needs = taken(both)?;
+            if index == 0 {
+                // A picture is turned into vectors before a step, never at the same time. If the
+                // memory of one is in the way of the other, `nn` gives it back.
+                needs = needs.max(for_pictures) + for_vectors;
+            }
+            let keep = before.total as f64 * f64::from(1.0 - self.memory);
+            let left = before.free.saturating_sub(keep as usize + needs);
+            Ok(((*device).clone(), left))
+        });
+        left.collect::<Result<_>>().map(Some)
     }
 }

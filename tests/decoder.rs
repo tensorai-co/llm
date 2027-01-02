@@ -113,6 +113,69 @@ fn sequence(pages: &[usize], cached: usize, new: usize) -> Sequence {
 
 const LIMIT: f32 = 2e-3;
 
+/// Two devices of the same kind: GPUs, if there are two, and otherwise the processor twice
+fn pair() -> [Device; 2] {
+    let parse = |name: &str| name.parse().unwrap();
+    if Device::cuda_count() > 1 {
+        return ["cuda:0", "cuda:1"].map(parse);
+    }
+    ["cpu", "cpu:1"].map(parse)
+}
+
+/// The layers of every kind of model work on two devices as they do on one.
+#[test]
+fn several_devices_give_the_same_scores() {
+    let devices = pair();
+    // A GPU joins an addition with the norm after it, which rounds only once. Between two GPUs,
+    // the addition comes first.
+    let limit = if Device::cuda_count() > 1 { 1e-4 } else { 0.0 };
+    let mut alone = Vec::new();
+    for model in MODELS.iter().map(|model| model.model_type) {
+        let tokens = Expected::read(model).tokens;
+        let all = tokens.len();
+        let pages: Vec<_> = (0..all.div_ceil(PAGE)).collect();
+        // First some tokens together, and then the others one by one
+        let first = all / 2;
+        let steps = std::iter::once((0, first)).chain((first..all).map(|at| (at, 1)));
+        let steps: Vec<_> = steps.collect();
+        let scores = |decoder: &Decoder| -> Vec<Vec<f32>> {
+            let cache = decoder.cache(pages.len() * PAGE, 1).unwrap();
+            let step = |&(at, new): &(usize, usize)| {
+                let sequences = [sequence(&pages, at, new)];
+                let scores = run(decoder, &cache, &tokens[at..at + new], &sequences);
+                scores.cast(DType::F32).unwrap().to_vec().unwrap()
+            };
+            steps.iter().map(step).collect()
+        };
+        let one = open(model, DType::F32, &devices[0]);
+        let options = Decoder::options().dtype(DType::F32).devices(&devices);
+        let both = options.open_files(folder(model), None);
+        let both = both.unwrap_or_else(|error| panic!("{model}: {error}"));
+        assert_eq!(both.device(), &devices[0]);
+        if both.devices().len() == 1 {
+            alone.push(model);
+        }
+        let (one, both) = (scores(&one).concat(), scores(&both).concat());
+        let differences = one.iter().zip(&both).map(|(a, b)| (a - b).abs());
+        let most = differences.fold(0.0, f32::max);
+        assert!(one.len() == both.len() && most <= limit, "{model}: {most}");
+    }
+    // These open all layers as one, and stay on the main device.
+    let expected = ["dory", "dory2", "hrm_text", "inkling2_loop", "sage_ncp"];
+    assert_eq!(alone, expected);
+}
+
+#[test]
+fn devices_have_to_be_different() {
+    let cpu = Device::cpu();
+    let open = |devices: &[Device]| {
+        let options = Decoder::options().devices(devices);
+        options.open_files(folder("qwen3"), None)
+    };
+    assert!(matches!(open(&[]), Err(Error::Input(_))));
+    assert!(matches!(open(&[cpu.clone(), cpu]), Err(Error::Input(_))));
+}
+
 #[test]
 fn gives_the_same_scores_as_transformers() {
     for model in MODELS.iter().map(|model| model.model_type) {

@@ -34,7 +34,8 @@ pub(super) struct Attention {
 }
 
 impl Attention {
-    pub fn open(weights: &Weights, name: &str, config: AttentionConfig) -> Result<Self> {
+    pub fn open(weights: &Weights, name: &str, mut config: AttentionConfig) -> Result<Self> {
+        config.rope = config.rope.to_device(weights.device())?;
         let AttentionConfig {
             hidden,
             heads,

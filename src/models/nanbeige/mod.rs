@@ -54,7 +54,10 @@ impl Layer for Pass {
 fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
     let mut config = Config::read(settings, weights.device())?;
     let sizes = &config.sizes;
-    let open = |index| -> Result<_> {
+    let count = sizes.layers;
+    let places = weights.spread(count, None)?;
+    let open = |index: usize| -> Result<_> {
+        weights.go_to(places[index]);
         let name = format!("model.layers.{index}");
         let attention = format!("{name}.self_attn");
         let attention = Attention::open(weights, &attention, config.attention.clone())?;
@@ -64,12 +67,15 @@ fn build(settings: Settings, weights: &Weights) -> Result<Decoder> {
             weights, &name, sizes, &BEFORE, parts,
         )?))
     };
-    let count = sizes.layers;
     let layers: Vec<_> = (0..count).map(open).collect::<Result<_>>()?;
+    // It comes before the first layer of each pass.
+    weights.go_to(places[0]);
     let norm = Arc::new(weights.norm("model.norm", sizes.hidden, sizes.norm)?);
     // Each pass needs a cache of its own.
     config.sizes.layers = count * config.times;
+    weights.go_to(0);
     Decoder::build_layers(&config.sizes, weights, |index, _| {
+        weights.go_to(places[index % count]);
         let starts_again = index > 0 && index.is_multiple_of(count);
         Ok(Box::new(Pass {
             layer: layers[index % count].clone(),

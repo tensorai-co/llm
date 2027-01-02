@@ -2,7 +2,7 @@ mod blocks;
 mod gguf;
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
     ops::Range,
     path::Path,
@@ -17,7 +17,7 @@ use safetensors::{Checkpoint, Dtype};
 use crate::{
     Error, Result,
     config::{Compact, Norm},
-    decoder::{AnyNorm, GatedNorm, GroupNorm},
+    decoder::{AnyNorm, GatedNorm, GroupNorm, PLENTY, place},
 };
 
 pub(crate) use self::gguf::{Names, PictureNames};
@@ -30,7 +30,10 @@ enum Files {
 /// The weights of a model, copied to the device one by one.
 pub(crate) struct Weights<'a> {
     files: Files,
-    device: &'a Device,
+    /// The first one has everything besides the layers.
+    devices: &'a [Device],
+    /// Which of them gets what is read next
+    current: Cell<usize>,
     dtype: DType,
     /// How weights with 8 bits or less are stored
     compact: Option<Compact>,
@@ -46,7 +49,7 @@ impl<'a> Weights<'a> {
         folder: &Path,
         dtype: DType,
         compact: Option<Compact>,
-        device: &'a Device,
+        devices: &'a [Device],
     ) -> Result<Self> {
         let files = Checkpoint::open(folder)?;
         // NVIDIA has these for a cache in 8 bits. Here, it has the type the model runs in.
@@ -56,7 +59,8 @@ impl<'a> Weights<'a> {
         let unused = unused.collect();
         Ok(Self {
             files: Files::Safetensors(files),
-            device,
+            devices,
+            current: Cell::new(0),
             dtype,
             compact,
             unused: RefCell::new(unused),
@@ -66,11 +70,16 @@ impl<'a> Weights<'a> {
     }
 
     /// Opens a GGUF file, or the first of several.
-    pub fn open_gguf(path: &Path, names: &Names, dtype: DType, device: &'a Device) -> Result<Self> {
+    pub fn open_gguf(
+        path: &Path,
+        names: &Names,
+        dtype: DType,
+        devices: &'a [Device],
+    ) -> Result<Self> {
         Ok(Self::from_gguf(
             gguf::File::open(path, names)?,
             dtype,
-            device,
+            devices,
         ))
     }
 
@@ -79,17 +88,18 @@ impl<'a> Weights<'a> {
         path: &Path,
         names: &PictureNames,
         dtype: DType,
-        device: &'a Device,
+        devices: &'a [Device],
     ) -> Result<Self> {
         let file = gguf::File::open_pictures(path, names)?;
-        Ok(Self::from_gguf(file, dtype, device))
+        Ok(Self::from_gguf(file, dtype, devices))
     }
 
-    fn from_gguf(file: gguf::File, dtype: DType, device: &'a Device) -> Self {
+    fn from_gguf(file: gguf::File, dtype: DType, devices: &'a [Device]) -> Self {
         Self {
             unused: RefCell::new(file.names()),
             files: Files::Gguf(file),
-            device,
+            devices,
+            current: Cell::new(0),
             dtype,
             compact: None,
             renamed: RefCell::default(),
@@ -103,8 +113,99 @@ impl<'a> Weights<'a> {
         matches!(self.files, Files::Gguf(_))
     }
 
-    pub fn device(&self) -> &Device {
-        self.device
+    /// Where the weights go that are read next
+    pub fn device(&self) -> &'a Device {
+        &self.devices[self.current.get()]
+    }
+
+    pub fn devices(&self) -> &'a [Device] {
+        self.devices
+    }
+
+    /// The number of [`device`](Self::device)
+    pub fn device_number(&self) -> usize {
+        self.current.get()
+    }
+
+    /// Everything after this goes to the device with this number.
+    pub fn go_to(&self, device: usize) {
+        self.current.set(device);
+    }
+
+    /// Chooses a device for each of `count` layers, by the sizes of their weights. Those in
+    /// `together` get the same one.
+    pub fn spread(&self, count: usize, together: Option<&Range<usize>>) -> Result<Vec<usize>> {
+        /// What the cache can have in the end, with the usual settings of the engine
+        const USABLE: f64 = 0.9;
+        let (sizes, rest) = self.layer_sizes(count);
+        // Some models have read their layers before, all on the first device.
+        if self.devices.len() == 1 || sizes.iter().all(|&size| size == 0) {
+            return Ok(vec![0; count]);
+        }
+        let mut free = Vec::new();
+        for device in self.devices {
+            // A model that ran here before may have left some.
+            device.release_memory()?;
+            let left = device.memory()?.map_or(PLENTY, |memory| {
+                let kept = memory.total as f64 * (1.0 - USABLE);
+                memory.free.saturating_sub(kept as usize)
+            });
+            free.push(left);
+        }
+        free[0] = free[0].saturating_sub(rest);
+        place(&sizes, together, &free).ok_or_else(|| {
+            let gb = |bytes: usize| bytes as f64 / 1e9;
+            Error::Input(format!(
+                "the layers need {:.1} GB, but the {} devices have only {:.1} GB for them",
+                gb(sizes.iter().sum()),
+                free.len(),
+                gb(free.iter().sum())
+            ))
+        })
+    }
+
+    /// The bytes of each layer, and of everything else that was not read yet.
+    fn layer_sizes(&self, count: usize) -> (Vec<usize>, usize) {
+        let (mut sizes, mut rest) = (vec![0; count], 0);
+        let renamed = self.renamed.borrow();
+        let rename = |name: String, (from, to): &(&str, &str)| name.replace(from, to);
+        let start = renamed.iter().fold("model.layers.0.".to_owned(), rename);
+        let start = start.strip_suffix("0.").unwrap_or("model.layers.");
+        for name in self.unused.borrow().iter() {
+            let bytes = self.bytes_of(name);
+            // Larger models have the part for text inside of something else.
+            let mut number = None;
+            for start in [start, "model.layers.", "language_model.layers."] {
+                number = number.or_else(|| {
+                    let (_, rest) = name.split_once(start)?;
+                    rest.split('.').next()?.parse::<usize>().ok()
+                });
+            }
+            match number.map(|number| sizes.get_mut(number)) {
+                Some(Some(size)) => *size += bytes,
+                // Later ones only guess several tokens at once, and nothing reads them.
+                Some(None) => {}
+                None => rest += bytes,
+            }
+        }
+        (sizes, rest)
+    }
+
+    /// The bytes that a weight will need on the device
+    fn bytes_of(&self, name: &str) -> usize {
+        let Files::Safetensors(files) = &self.files else {
+            let Files::Gguf(file) = &self.files else {
+                return 0;
+            };
+            return file.bytes_of(name, self.dtype);
+        };
+        let Some(info) = files.get(name) else {
+            return 0;
+        };
+        match float(info.dtype) {
+            Some(_) => info.shape.iter().product::<usize>() * self.dtype.size(),
+            None => info.byte_len() as usize,
+        }
     }
 
     /// The type the model runs in.
@@ -197,14 +298,14 @@ impl<'a> Weights<'a> {
         let Files::Gguf(file) = &self.files else {
             let (bytes, found) = self.read(weights)?;
             let stored = float(found).ok_or_else(|| unsupported(&weights[0].0, found))?;
-            return Ok(Tensor::from_bytes(&bytes, stored, shape, self.device)?.cast(dtype)?);
+            return Ok(Tensor::from_bytes(&bytes, stored, shape, self.device())?.cast(dtype)?);
         };
         let mut values = Vec::new();
         for (name, shape) in weights {
             values.extend(file.values(name, shape)?);
             self.ignore(name);
         }
-        Ok(Tensor::from_slice(&values, shape, self.device)?.cast(dtype)?)
+        Ok(Tensor::from_slice(&values, shape, self.device())?.cast(dtype)?)
     }
 
     /// A weight, converted to the type the model runs in.
@@ -269,7 +370,7 @@ impl<'a> Weights<'a> {
                 &bytes,
                 DType::F8E4M3,
                 shape,
-                self.device,
+                self.device(),
             )?),
             (_, dtype) => Err(unsupported(name, dtype)),
         }
@@ -335,17 +436,17 @@ impl<'a> Weights<'a> {
         let place = if self.has(&long) { &long } else { name };
         let (bytes, dtype) = self.read(&[(place.to_owned(), shape.to_vec())])?;
         if let Some(stored) = float(dtype) {
-            let values = Tensor::from_bytes(&bytes, stored, shape, self.device)?;
+            let values = Tensor::from_bytes(&bytes, stored, shape, self.device())?;
             return Ok(values.cast(self.dtype)?.into());
         }
         if (self.compact, dtype) != (Some(Compact::Row), Dtype::F8_E4M3) {
             return Err(unsupported(place, dtype));
         }
-        let codes = Tensor::from_bytes(&bytes, DType::F8E4M3, shape, self.device)?;
+        let codes = Tensor::from_bytes(&bytes, DType::F8E4M3, shape, self.device())?;
         let (name, shape) = (format!("{name}.weight_scale"), [count, rows, 1]);
         let (bytes, dtype) = self.read(&[(name.clone(), shape.to_vec())])?;
         let stored = float(dtype).ok_or_else(|| unsupported(&name, dtype))?;
-        let scales = Tensor::from_bytes(&bytes, stored, shape, self.device)?;
+        let scales = Tensor::from_bytes(&bytes, stored, shape, self.device())?;
         Ok(Quantized::new(Format::F8E4M3, codes, scales, [1, columns])?
             .prepare()?
             .into())
@@ -443,8 +544,8 @@ impl<'a> Weights<'a> {
             let scale = if multiplies { scale } else { scale.recip() };
             scales.extend(std::iter::repeat_n(scale, *out));
         }
-        let codes = Tensor::from_bytes(&codes, DType::U8, [rows, r#in / 2], self.device)?;
-        let scales = Tensor::from_slice(&scales, [rows, 1], self.device)?;
+        let codes = Tensor::from_bytes(&codes, DType::U8, [rows, r#in / 2], self.device())?;
+        let scales = Tensor::from_slice(&scales, [rows, 1], self.device())?;
         let weight = Quantized::new(Format::I4, codes, scales, [1, r#in])?;
         Ok(Some(weight.prepare()?))
     }
@@ -472,7 +573,7 @@ impl<'a> Weights<'a> {
         if let Files::Gguf(file) = &self.files
             && order.is_none()
         {
-            return match file.quantized(&shapes, &shape, self.device)? {
+            return match file.quantized(&shapes, &shape, self.device())? {
                 Some(weight) => {
                     shapes.iter().for_each(|(name, _)| self.ignore(name));
                     Ok(weight.into())
@@ -485,11 +586,11 @@ impl<'a> Weights<'a> {
             bytes = reorder(&bytes, rows.iter().sum(), order.iter().cloned());
         }
         if let Some(stored) = float(dtype) {
-            let values = Tensor::from_bytes(&bytes, stored, shape.clone(), self.device)?;
+            let values = Tensor::from_bytes(&bytes, stored, shape.clone(), self.device())?;
             let Some(factors) = self.row_factors(parts) else {
                 return Ok(values.cast(self.dtype)?.into());
             };
-            let rows = Tensor::from_slice(&factors, [factors.len(), 1], self.device)?;
+            let rows = Tensor::from_slice(&factors, [factors.len(), 1], self.device())?;
             let values = values.reshape([factors.len(), r#in])?.cast(DType::F32)?;
             let values = mul(&values, &rows)?.cast(self.dtype)?;
             return Ok(values.reshape(shape)?.into());
@@ -505,7 +606,7 @@ impl<'a> Weights<'a> {
         if block.contains(&0) {
             return Err(Error::Config("`weight_block_size` cannot be 0".into()));
         }
-        let codes = Tensor::from_bytes(&bytes, DType::F8E4M3, shape, self.device)?;
+        let codes = Tensor::from_bytes(&bytes, DType::F8E4M3, shape, self.device())?;
         // Only the last part of each matrix can end inside of a block.
         let each = parts.len() / first.iter().product::<usize>().max(1);
         let is_torn = |rows: &[usize]| rows[..rows.len() - 1].iter().any(|out| out % block[0] != 0);
@@ -559,7 +660,7 @@ impl<'a> Weights<'a> {
             bytes = reorder(&bytes, blocks.iter().sum(), order);
         }
         let blocks = whole(&blocks, columns);
-        let scales = Tensor::from_bytes(&bytes, stored, blocks, self.device)?;
+        let scales = Tensor::from_bytes(&bytes, stored, blocks, self.device())?;
         Ok(Quantized::new(Format::F8E4M3, codes, scales, block)?
             .prepare()?
             .into())
@@ -607,7 +708,7 @@ impl<'a> Weights<'a> {
         let shapes: Vec<_> = parts.iter().map(whole).collect();
         let weight = self.values(&shapes, &[channels, window], self.dtype)?;
         let weight = weight.transpose(0, 1)?;
-        let packed = Tensor::zeros([window, channels], self.dtype, self.device)?;
+        let packed = Tensor::zeros([window, channels], self.dtype, self.device())?;
         packed.copy_from(&weight)?;
         Ok(packed)
     }
@@ -617,11 +718,11 @@ impl<'a> Weights<'a> {
         if norm.unit {
             // The length is the root of the sum, and not of the mean.
             let weight = vec![(size as f32).sqrt().recip(); size];
-            let weight = Tensor::from_slice(&weight, [size], self.device)?;
+            let weight = Tensor::from_slice(&weight, [size], self.device())?;
             return Ok(RmsNorm::new(weight, norm.eps / size as f32));
         }
         if norm.is_plain {
-            let weight = Tensor::from_slice(&vec![1.0; size], [size], self.device)?;
+            let weight = Tensor::from_slice(&vec![1.0; size], [size], self.device())?;
             return Ok(RmsNorm::new(weight.cast(self.dtype)?, norm.eps));
         }
         let name = format!("{name}.weight");
